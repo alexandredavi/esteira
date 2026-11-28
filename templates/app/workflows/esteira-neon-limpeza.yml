@@ -1,0 +1,45 @@
+name: esteira-neon-limpeza
+
+# Apaga o branch do Neon do preview quando o PR fecha (com ou sem merge).
+#
+# A integração Neon da Vercel cria um branch preview/<branch-do-git> para cada preview, mas só o apaga quando a
+# Vercel apaga o último deploy daquele branch. A Vercel guarda os 20 últimos previews (e o resto por até 6 meses),
+# então num projeto pequeno o branch nunca é apagado. No plano gratuito, o limite de branches do Neon chega depois
+# de alguns PRs, e todo preview novo falha com "Branch limit reached".
+#
+# Precisa (Settings → Secrets and variables → Actions):
+# - variável NEON_PROJECT_ID: o "Neon ID" do banco (Vercel → Storage → o banco) ou Project settings no Neon;
+# - secret NEON_API_KEY: chave de API do Neon (Account settings → API keys), criada pela pessoa.
+# Sem eles, o workflow só avisa. Nunca apaga o branch de produção nem um branch protegido.
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  limpar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Apagar o branch preview/<branch> do Neon
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          BRANCH: preview/${{ github.head_ref }}
+        run: |
+          if [ -z "$NEON_API_KEY" ] || [ -z "$NEON_PROJECT_ID" ]; then
+            echo "::warning::Sem NEON_API_KEY ou NEON_PROJECT_ID: o branch $BRANCH do Neon não foi apagado (veja docs/deploy.md)."
+            exit 0
+          fi
+          api="https://console.neon.tech/api/v2/projects/${NEON_PROJECT_ID}/branches"
+          busca=$(jq -rn --arg b "$BRANCH" '$b|@uri')
+          lista=$(curl -fsS -H "Authorization: Bearer $NEON_API_KEY" -H "Accept: application/json" "$api?search=$busca")
+          id=$(printf '%s' "$lista" | jq -r --arg b "$BRANCH" '.branches[]? | select(.name == $b and (.default | not) and ((.protected // false) | not)) | .id' | head -n1)
+          if [ -z "$id" ]; then
+            echo "Nenhum branch $BRANCH no Neon: nada a apagar."
+            exit 0
+          fi
+          curl -fsS -X DELETE -H "Authorization: Bearer $NEON_API_KEY" -H "Accept: application/json" "$api/$id" > /dev/null
+          echo "Branch $BRANCH ($id) apagado do Neon."

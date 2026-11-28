@@ -112,6 +112,9 @@ test("F4: ensure deploy — migrate.mjs, runbook e build que migra antes (idempo
   assert.equal(r.ok, true, r.error);
   assert.ok(existsSync(join(dir, "scripts/esteira/migrate.mjs")));
   assert.match(read(dir, "docs/deploy.md"), /## Rollback/);
+  assert.match(read(dir, "docs/deploy.md"), /NEON_API_KEY/);
+  assert.match(read(dir, ".github/workflows/esteira-neon-limpeza.yml"), /types: \[closed\]/);
+  assert.ok(r.paths.includes(".github/workflows/esteira-neon-limpeza.yml"));
   assert.equal(JSON.parse(read(dir, "package.json")).scripts.build, "node scripts/esteira/migrate.mjs && next build");
   ensure("deploy", { cwd: dir, "skip-install": true });
   assert.equal(JSON.parse(read(dir, "package.json")).scripts.build, "node scripts/esteira/migrate.mjs && next build");

@@ -2,7 +2,7 @@
 // Estado dos deploys do produto, lido do GitHub (onde a integração da Vercel reporta).
 //
 // node deploy-status.mjs [--cwd repo]
-// → JSON { ok, vercel, production, previews[], buildMigrates, notes[] }
+// → JSON { ok, vercel, production, previews[], buildMigrates, limpezaNeon, notes[] }
 //
 // Fontes (validadas no dry-run da F6 — a integração atual da Vercel NÃO usa a API de Deployments):
 // - estado: o commit status com contexto "Vercel" do commit (main para produção, head do PR para preview);
@@ -39,6 +39,18 @@ export function previewUrl(cwd, pr) {
   return null;
 }
 
+/** O workflow que apaga o branch do Neon ao fechar o PR está instalado e configurado? (só nomes, nunca valores) */
+export function limpezaDoNeon(cwd) {
+  const workflow = existsSync(join(cwd, ".github/workflows/esteira-neon-limpeza.yml"));
+  const nomes = (r) => { try { return r.ok ? JSON.parse(r.out || "[]").map((x) => x.name) : null; } catch { return null; } };
+  const secrets = nomes(gh(cwd, "secret", "list", "--json", "name"));
+  const vars = nomes(gh(cwd, "variable", "list", "--json", "name"));
+  const falta = [];
+  if (!secrets?.includes("NEON_API_KEY")) falta.push("o secret NEON_API_KEY");
+  if (!vars?.includes("NEON_PROJECT_ID")) falta.push("a variável NEON_PROJECT_ID");
+  return { workflow, pronta: workflow && falta.length === 0, falta };
+}
+
 export function deployStatus(opts = {}) {
   const cwd = resolve(opts.cwd ?? process.cwd());
   const notes = [];
@@ -64,9 +76,13 @@ export function deployStatus(opts = {}) {
     return { pr: pr.number, title: pr.title, ref: pr.headRefName, state: st?.state ?? "sem deploy", url: st ? previewUrl(cwd, pr.number) : null, inspect: st?.inspect ?? null };
   });
 
+  const limpezaNeon = limpezaDoNeon(cwd);
+  if (limpezaNeon.workflow && !limpezaNeon.pronta) {
+    notes.push(`Limpeza dos branches de preview do Neon ainda sem configuração (falta ${limpezaNeon.falta.join(" e ")}): sem ela, o Neon chega ao limite de branches depois de alguns PRs e os previews falham. Veja docs/deploy.md.`);
+  }
   const connected = Boolean(prodStatus) || previews.some((p) => p.state !== "sem deploy");
   if (!connected) notes.push("Nenhum deploy da Vercel reportado no GitHub: importe o repo em vercel.com/new (veja docs/deploy.md). Commits anteriores à conexão não têm deploy.");
-  return { ok: true, github: "ok", vercel: connected ? "conectada" : "não conectada", production, previews, buildMigrates, notes };
+  return { ok: true, github: "ok", vercel: connected ? "conectada" : "não conectada", production, previews, buildMigrates, limpezaNeon, notes };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

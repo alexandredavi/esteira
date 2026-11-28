@@ -54,12 +54,12 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .
 node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs deploy
 ```
 
-Isso instala `scripts/esteira/migrate.mjs`, muda o `build` para `node scripts/esteira/migrate.mjs && next build` e cria `docs/deploy.md`. No `docs/deploy.md`, troque `{{nome_do_produto}}` pelo nome do produto (do discovery). Confira que nada quebrou: `npm run build`, que localmente só avisa "sem DATABASE_URL: migração pulada" e builda.
+Isso instala `scripts/esteira/migrate.mjs`, muda o `build` para `node scripts/esteira/migrate.mjs && next build`, cria `docs/deploy.md` e o workflow `.github/workflows/esteira-neon-limpeza.yml` (apaga o branch do Neon do preview quando o PR fecha). No `docs/deploy.md`, troque `{{nome_do_produto}}` pelo nome do produto (do discovery). Confira que nada quebrou: `npm run build`, que localmente só avisa "sem DATABASE_URL: migração pulada" e builda.
 
 Se `changed` não estiver vazio, abra o gate:
 
 ```
-node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs --stage deploy --branch chore/deploy --allow-missing --title "chore(deploy): migração no build da Vercel e runbook" --paths scripts/esteira/migrate.mjs,package.json,docs/deploy.md --summary "<resumo sem aspas duplas, crases nem $>"
+node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs --stage deploy --branch chore/deploy --allow-missing --title "chore(deploy): migração no build da Vercel e runbook" --paths scripts/esteira/migrate.mjs,package.json,docs/deploy.md,.github/workflows/esteira-neon-limpeza.yml --summary "<resumo sem aspas duplas, crases nem $>"
 ```
 
 ### 3. Configuração única (a pessoa faz)
@@ -68,7 +68,11 @@ Mostre os passos de "Configuração (uma vez)" do `docs/deploy.md`, **numerados 
 
 > `ESTEIRA_MIGRATE=1` no **Preview** só se a integração Neon cria um branch do banco por preview. Senão o build de um PR migraria o banco de **produção**.
 
-Você não cria conta, não conecta integração e não mexe em variável de ambiente. Isso é da pessoa, nos painéis da Vercel e do Neon.
+E o segundo mais importante:
+
+> Sem `NEON_PROJECT_ID` e `NEON_API_KEY` no GitHub, os branches de preview do Neon nunca são apagados. No plano gratuito, os previews começam a falhar ("Branch limit reached") depois de alguns PRs.
+
+Você não cria conta, não conecta integração, não cria chave nem secret e não mexe em variável de ambiente. Isso é da pessoa, nos painéis da Vercel, do Neon e do GitHub.
 
 ### 4. Verificar
 
@@ -77,6 +81,8 @@ Rode `node ${CLAUDE_PLUGIN_ROOT}/scripts/deploy-status.mjs` e mostre a tabela do
 - `vercel: "não conectada"` → a configuração ainda não foi feita. Diga que é só rodar `/esteira:deploy status` depois de importar o repo na Vercel.
 - Preview com `state: "failure"` → peça o log do build na Vercel. Se aparecer `[esteira] migração falhou`, o problema é a migração.
 - `buildMigrates: false` → o passo 2 não foi mergeado ainda.
+- `limpezaNeon.pronta: false` com `workflow: true` → mostre o que está em `falta` e o passo 4 da configuração do `docs/deploy.md`.
+- Preview com "One or more integration resources failed to provision" → o Neon chegou ao limite de branches. Veja o Diagnóstico do `docs/deploy.md`.
 
 ### 5. Fechar
 

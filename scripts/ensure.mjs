@@ -48,6 +48,7 @@ const FILES = {
   deploy: [
     ["esteira/migrate.mjs", "scripts/esteira/migrate.mjs"],
     ["../deploy.md", "docs/deploy.md"],
+    ["workflows/esteira-neon-limpeza.yml", ".github/workflows/esteira-neon-limpeza.yml"],
   ],
   release: [
     ["workflows/release-please.yml", ".github/workflows/release-please.yml"],

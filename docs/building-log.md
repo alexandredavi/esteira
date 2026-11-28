@@ -351,3 +351,15 @@ Conferi as telas no navegador: o timer conta de verdade, e a vitrine mostra os d
 **O que deu errado / surpreendeu:**
 - Um `\n` dentro de um `node -e` entre aspas simples virou quebra de linha de verdade e quebrou a sintaxe de um teste (o mesmo tipo de erro do F6). Corrigido com o Edit; para código com escapes, uso o Edit, não um script inline.
 - **Não testei o post de verdade** no GitHub: o primeiro `registrar` real cria a issue pública `Diário da esteira — AAAA-MM`. Conferi só, em modo leitura, que o `coletar` e o formato paginado dos comentários (`--paginate --jq '.[]'`, com `author_association`) funcionam contra o GitHub real.
+
+## 2026-11-28 — Branches de preview do Neon esgotando o plano
+
+**O que aconteceu:** no PR do piloto v5 do dryrun (#37), o preview da Vercel falhou sem log de build. Na página do deploy: *"One or more integration resources failed to provision"*, e no passo do Neon: *"Branch limit reached. Upgrade your plan or delete unused branches."*
+
+**Causa:** na integração Neon gerenciada pela Vercel, o branch `preview/<branch>` só é apagado quando a Vercel apaga o **último deploy** daquele branch. A Vercel guarda os 20 últimos previews (e o resto por até 6 meses), então num projeto pequeno nada é apagado. Apagar o branch do Git (o dryrun já apaga no merge) **não** ajuda, e nenhuma configuração da integração resolve. Depois de ~20 PRs, o plano gratuito esgotou.
+
+**Correção na esteira:** a camada de deploy instala o workflow `esteira-neon-limpeza`, que apaga o branch `preview/<branch>` do Neon quando o PR fecha (é o caminho recomendado na doc do Neon). Ele usa a API do Neon com `curl` e `jq`, sem action de terceiros; nunca apaga o branch padrão nem um protegido; o `head_ref` entra só por `env`; sem `NEON_PROJECT_ID`/`NEON_API_KEY`, só avisa. O `deploy-status` avisa quando o workflow existe mas falta a configuração (confere só os nomes, nunca os valores), e o runbook ganhou o passo e o diagnóstico.
+
+**Limpeza no dryrun:** o console do Neon pedia a confirmação do e-mail da conta. Com a aprovação do Alexandre, apaguei pela CLI da Vercel os 13 deploys de preview (todos de PRs fechados; conferi o `target` de cada um antes, e a produção não foi tocada). Pela doc, isso faz o Neon apagar os branches deles na hora.
+
+**Para o vídeo:** um bom momento de "anatomia". A esteira funcionou no dry-run curto e só quebrou com o uso continuado. É o tipo de problema que o diário e o retro existem para pegar.
