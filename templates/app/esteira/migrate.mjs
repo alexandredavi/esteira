@@ -3,11 +3,12 @@
 // Instalado por /esteira:deploy; o script "build" do package.json roda este arquivo antes do `next build`.
 //
 // Só migra quando os DOIS estão definidos no ambiente:
-//   DATABASE_URL       — o banco daquele ambiente (a integração Neon da Vercel define)
+//   DATABASE_URL       — o banco daquele ambiente. A integração Neon-Managed define em Production e,
+//                        em cada preview, entrega a URL do branch `preview/<branch>` daquele PR.
 //   ESTEIRA_MIGRATE=1  — ligado À MÃO, por ambiente, na Vercel:
 //                        • Production: sempre.
-//                        • Preview: SÓ se a integração Neon cria um branch do banco por preview.
-//                          Senão o preview migraria o banco de produção.
+//                        • Preview: sim, porque cada preview tem o seu branch do Neon. Nunca crie uma
+//                          DATABASE_URL à mão no Preview: o preview migraria o banco de produção.
 // Sem isso (dev local, CI, build sem banco), apenas avisa e segue.
 // As migrações são só aditivas e com colunas novas nullable ou com DEFAULT (regra do /esteira:dev):
 // um rollback do deploy não quebra o banco.

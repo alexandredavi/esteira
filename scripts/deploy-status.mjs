@@ -2,13 +2,16 @@
 // Estado dos deploys do produto, lido do GitHub (onde a integração da Vercel reporta).
 //
 // node deploy-status.mjs [--cwd repo]
-// → JSON { ok, vercel, production, previews[], buildMigrates, notes[] }
+// → JSON { ok, vercel, production, previews[], buildMigrates, apagaBranchNoMerge, notes[] }
 //
 // Fontes (validadas no dry-run da F6 — a integração atual da Vercel NÃO usa a API de Deployments):
 // - estado: o commit status com contexto "Vercel" do commit (main para produção, head do PR para preview);
 //   target_url = página do deploy no painel da Vercel.
 // - URL do preview: o comentário do vercel[bot] no PR.
 // production = o deploy do ÚLTIMO commit da main (depois de um Instant Rollback, pode não ser o que está no ar).
+// apagaBranchNoMerge = o GitHub apaga o branch no merge? A integração Neon-Managed só apaga o branch do
+// preview no Neon quando o branch do Git some; sem isso, o plano gratuito chega ao limite de branches.
+// null = não deu para ler (sem permissão de admin no repo, por exemplo).
 
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -64,9 +67,14 @@ export function deployStatus(opts = {}) {
     return { pr: pr.number, title: pr.title, ref: pr.headRefName, state: st?.state ?? "sem deploy", url: st ? previewUrl(cwd, pr.number) : null, inspect: st?.inspect ?? null };
   });
 
+  const repoInfo = api(cwd, "repos/{owner}/{repo}");
+  const apagaBranchNoMerge = typeof repoInfo?.delete_branch_on_merge === "boolean" ? repoInfo.delete_branch_on_merge : null;
+  if (apagaBranchNoMerge === false) {
+    notes.push("O GitHub não apaga o branch no merge: ligue Settings → General → Automatically delete head branches. Sem isso, a integração Neon não apaga os branches dos previews e, depois de alguns PRs, eles falham por limite de branches (veja docs/deploy.md).");
+  }
   const connected = Boolean(prodStatus) || previews.some((p) => p.state !== "sem deploy");
   if (!connected) notes.push("Nenhum deploy da Vercel reportado no GitHub: importe o repo em vercel.com/new (veja docs/deploy.md). Commits anteriores à conexão não têm deploy.");
-  return { ok: true, github: "ok", vercel: connected ? "conectada" : "não conectada", production, previews, buildMigrates, notes };
+  return { ok: true, github: "ok", vercel: connected ? "conectada" : "não conectada", production, previews, buildMigrates, apagaBranchNoMerge, notes };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

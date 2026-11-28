@@ -1,6 +1,6 @@
 ---
 name: deploy
-description: Etapa de deploy da esteira. Instala a migração do banco no build da Vercel e o runbook docs/deploy.md, guia a configuração única (Vercel + Neon com branch por preview + ESTEIRA_MIGRATE por ambiente) e mostra o estado dos deploys (produção e preview de cada PR) e como fazer rollback. Use quando a pessoa disser "/esteira:deploy", "configurar o deploy", "como está o deploy", "fazer rollback", ou no episódio de deploy.
+description: Etapa de deploy da esteira. Instala a migração do banco no build da Vercel e o runbook docs/deploy.md, guia a configuração única (Vercel + integração Neon-Managed com branch por preview e limpeza automática + ESTEIRA_MIGRATE por ambiente) e mostra o estado dos deploys (produção e preview de cada PR) e como fazer rollback. Use quando a pessoa disser "/esteira:deploy", "configurar o deploy", "como está o deploy", "fazer rollback", ou no episódio de deploy.
 argument-hint: "[status | rollback] — padrão: instalar/verificar"
 allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/deploy-status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/deploy-status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) Read Edit Glob Grep Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) Write
 ---
@@ -66,9 +66,15 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs --stage deploy --branch chore/deploy
 
 Mostre os passos de "Configuração (uma vez)" do `docs/deploy.md`, **numerados e curtos**, e destaque o mais importante:
 
-> `ESTEIRA_MIGRATE=1` no **Preview** só se a integração Neon cria um branch do banco por preview. Senão o build de um PR migraria o banco de **produção**.
+> A integração é a **Neon-Managed** (no console do Neon: *Integrations* → *Vercel* → *Link Existing Neon Account*), com **Automatically delete obsolete Neon branches** ligado. Não o banco criado pelo *Storage* da Vercel: nele, o branch de cada PR só é apagado quando a Vercel apaga o deploy, e o plano gratuito do Neon (10 branches) acaba depois de alguns PRs ("Branch limit reached").
 
-Você não cria conta, não conecta integração e não mexe em variável de ambiente. Isso é da pessoa, nos painéis da Vercel e do Neon.
+E o segundo mais importante:
+
+> `ESTEIRA_MIGRATE=1` no **Preview** só porque cada preview tem o seu branch do Neon. Nunca uma `DATABASE_URL` criada à mão no Preview: o build de um PR migraria o banco de **produção**.
+
+Nada disso precisa de chave do Neon no GitHub: a limpeza é da própria integração, quando o branch do Git é apagado (*Automatically delete head branches* no GitHub).
+
+Você não cria conta, não conecta integração, não cria chave e não mexe em variável de ambiente nem em configuração do repo. Isso é da pessoa, nos painéis da Vercel, do Neon e do GitHub.
 
 ### 4. Verificar
 
@@ -77,6 +83,8 @@ Rode `node ${CLAUDE_PLUGIN_ROOT}/scripts/deploy-status.mjs` e mostre a tabela do
 - `vercel: "não conectada"` → a configuração ainda não foi feita. Diga que é só rodar `/esteira:deploy status` depois de importar o repo na Vercel.
 - Preview com `state: "failure"` → peça o log do build na Vercel. Se aparecer `[esteira] migração falhou`, o problema é a migração.
 - `buildMigrates: false` → o passo 2 não foi mergeado ainda.
+- `apagaBranchNoMerge: false` → mostre o passo 4 da configuração do `docs/deploy.md`: sem ele, a integração Neon não apaga os branches dos previews.
+- Preview com "One or more integration resources failed to provision" ou "Branch limit reached" → o Neon chegou ao limite de branches. Veja o Diagnóstico do `docs/deploy.md`.
 
 ### 5. Fechar
 
