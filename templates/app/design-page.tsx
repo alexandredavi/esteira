@@ -1,5 +1,5 @@
 // Vitrine do Design System — gerada por /esteira:design-system. Rota: /design
-// Mostra os tokens e os componentes do DS nos temas claro e escuro, lado a lado.
+// Mostra a assinatura do produto e os tokens e componentes do DS nos temas claro e escuro, lado a lado.
 // Só usa tokens semânticos: a regra esteira-ds/no-raw-styles vale aqui também.
 import type { Metadata } from "next";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -13,6 +13,19 @@ import { Separator } from "@/components/ui/separator";
 export const metadata: Metadata = { title: "Design System" };
 
 const PRODUCT = "{{nome_do_produto}}";
+const ASSINATURA = "{{descricao_da_assinatura}}";
+
+// Assinatura: o elemento visual que é só deste produto (docs/design/README.md, seção Direção de arte).
+// O /esteira:design-system troca este bloco pela assinatura de verdade, com dados realistas do domínio.
+function Assinatura() {
+  return (
+    <section aria-label="Assinatura" className="flex flex-col gap-2 rounded-xl border bg-card p-6 text-card-foreground">
+      <p className="text-sm text-muted-foreground">Assinatura</p>
+      <p className="font-mono text-6xl font-semibold tracking-tight tabular-nums">00:47:12</p>
+      <p className="text-sm text-muted-foreground">{ASSINATURA}</p>
+    </section>
+  );
+}
 
 const SWATCHES: { token: string; className: string }[] = [
   { token: "background", className: "bg-background" },
@@ -113,6 +126,7 @@ export default function DesignPage() {
         <p className="text-sm text-muted-foreground">Design System</p>
         <h1 className="font-heading text-3xl font-semibold tracking-tight">{PRODUCT}</h1>
       </div>
+      <Assinatura />
       <div className="grid gap-6 lg:grid-cols-2">
         <Showcase theme="claro" />
         <Showcase theme="escuro" />

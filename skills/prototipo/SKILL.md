@@ -1,8 +1,8 @@
 ---
 name: prototipo
-description: Etapa de protótipo da esteira. Para uma ou mais stories do backlog, constrói telas navegáveis no próprio app (Next.js + componentes e tokens do Design System), com dados mock e os estados vazio/carregando/erro, mapeia cada critério de aceite para onde ele aparece, preenche a seção Design da spec e abre o PR de gate (o merge aplica design:approved). Use quando a pessoa disser "/esteira:prototipo", "prototipar a story #N", "fazer as telas", ou quando o /esteira:status indicar esta etapa.
+description: Etapa de protótipo da esteira. Para uma ou mais stories do backlog, constrói telas navegáveis no próprio app (Next.js + componentes e tokens do Design System), com dados mock e os estados vazio/carregando/erro, mapeia cada critério de aceite para onde ele aparece, faz a autocrítica visual com capturas de tela contra o guia anti-genérico, preenche a seção Design da spec e abre o PR de gate (o merge aplica design:approved). Use quando a pessoa disser "/esteira:prototipo", "prototipar a story #N", "fazer as telas", ou quando o /esteira:status indicar esta etapa.
 argument-hint: "[número(s) da(s) story(ies) — padrão: a próxima do backlog]"
-allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) Bash(npx shadcn@4.23.1 add *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) PowerShell(npx shadcn@4.23.1 add *) Bash(git rm *) PowerShell(git rm *) Read Write Edit Glob Grep AskUserQuestion
+allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) Bash(npx shadcn@4.23.1 add *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) PowerShell(npx shadcn@4.23.1 add *) Bash(git rm *) PowerShell(git rm *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs *) Read Write Edit Glob Grep AskUserQuestion
 ---
 
 # /esteira:prototipo
@@ -27,13 +27,14 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .
 - `sync` com `blocking: true` → mostre o `reason` e pergunte antes de seguir.
 - `artifacts.designSystem.merged` é `false` → o protótipo depende do DS aprovado. Mostre o `next` e **pare**.
 - Escolha das stories: os números de `$ARGUMENTS`, ou a primeira story com `stage: "backlog"` em `stories[]`.
-  - Story com `stage: "design-review"` → já há um PR de protótipo aberto. Pergunte se é para revisar. Para revisar: `node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs . --to design/<n>-<slug>`, ajuste e rode o passo 6 de novo.
+  - Story com `stage: "design-review"` → já há um PR de protótipo aberto. Pergunte se é para revisar. Para revisar: `node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs . --to design/<n>-<slug>`, ajuste, refaça a autocrítica visual (passo 4) e rode o passo 7 de novo.
   - Story num estágio além de `design-review` → já passou desta etapa. Diga isso e pare.
 
 Leia com a ferramenta **Read**:
 
 - A spec da story: `docs/specs/<n>-<slug>.md`. Sem GitHub, a prévia simulada fica em `.esteira/specs-preview/`; avise que é simulada.
-- `docs/design/README.md` (regras e componentes do DS) e `docs/product/discovery.md` (persona e tom de voz).
+- `docs/design/README.md` (regras e componentes do DS, **regras da personalidade e assinatura**) e `docs/product/discovery.md` (persona e tom de voz).
+- `${CLAUDE_PLUGIN_ROOT}/skills/design-system/anti-generico.md`: os clichês G1–G17 que o protótipo não pode ter.
 - `src/components/ui/` (o que já existe) e `src/app/` (rotas e o shell que já existem, para reaproveitar).
 
 ## 1. Plano de telas
@@ -43,6 +44,8 @@ Antes de escrever código, monte e mostre:
 - **Rotas**: rotas reais do app (ex.: `src/app/(app)/timer/page.tsx`). Reaproveite as que já existem.
 - **Mapa de critérios**: para cada `AC-<n>.<k>`, onde e como ver no protótipo (rota + estado + ação). **Todo AC precisa aparecer.**
 - **Estados**: `padrao`, `vazio`, `carregando` e `erro`, escolhidos pela URL com `?estado=<nome>`, para a pessoa revisora ver cada um no preview.
+- **Ação principal**: a única coisa que cada tela pede primeiro (G8). O resto é secundário.
+- **Assinatura**: onde o elemento de assinatura do DS aparece nestas telas, se fizer sentido.
 - **Componentes**: os do DS que vai usar e os que faltam. Para os que faltam do catálogo do shadcn, use `npx shadcn@4.23.1 add <nome> -y`. Componente próprio só se nenhuma combinação servir, e isso precisa ser justificado.
 
 Interativo: confirme o plano numa rodada rápida (AskUserQuestion). Sem como perguntar: siga.
@@ -77,6 +80,8 @@ Regras do código:
 - **Interação** em client components (`"use client"`) com estado local (`useState`): o protótipo precisa *funcionar* (ex.: iniciar e parar o timer de verdade), só que em memória.
 - **DS**: só tokens semânticos. A regra `esteira-ds/no-raw-styles` reprova a paleta crua, valores arbitrários de cor, espaçamento, fonte e raio, e cor em `style`. Números de horas e valores levam `tabular-nums`.
 - **Texto** em PT-BR, no tom de voz do DS. Acessível: `Label` em todo campo, botões com texto ou `aria-label`.
+- **Anti-genérico**: nada dos clichês G1–G17. Card só para o que é uma unidade (G4); nada de grade de três iguais (G5), hero de landing (G6) ou KPIs que a story não pediu (G7). Siga as regras da personalidade do README do DS.
+- **Mocks com cara de verdade** (G15, G16): nomes brasileiros variados, clientes plausíveis do nicho da persona, valores e durações quebrados (R$ 1.287,40, 00:47:12), datas espalhadas na semana. Nada de "Fulano", "Acme", "Item 1" ou números redondos.
 
 ## 3. Verificar
 
@@ -90,7 +95,23 @@ npm run build
 
 Os três precisam passar. O `build` pega o que lint e tipos não pegam, como dado de runtime fora de `<Suspense>`. Corrija e rode de novo. Não desligue a regra do DS nem use `eslint-disable`.
 
-## 4. Preencher a seção Design da spec
+## 4. Autocrítica visual
+
+Lint e build não veem se a tela ficou genérica. Tire as capturas de **cada rota em cada estado** (desktop e celular), com as rotas **sem a barra inicial** e entre aspas (a raiz é `.`):
+
+```
+node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs --rotas "timer,timer?estado=vazio,timer?estado=carregando,timer?estado=erro"
+```
+
+O script sobe o app já buildado e devolve os caminhos dos PNGs. Então:
+
+1. `avisos` com HTTP 4xx/5xx ou erro no console → corrija antes de seguir.
+2. **Abra cada PNG com a ferramenta Read** e confira contra G1–G17, as regras da personalidade e a assinatura do README do DS. Confira também a hierarquia (a ação principal salta aos olhos?) e o celular (nada cortado ou espremido).
+3. Corrija o que cair num clichê, rode `npm run build` e tire as capturas de novo. No máximo duas rodadas.
+
+`ok: false` (ex.: nenhum Chrome ou Edge na máquina) → diga isso, faça a autocrítica lendo o código das telas e registre que não houve captura.
+
+## 5. Preencher a seção Design da spec
 
 Na spec da story, troque o conteúdo de `## Design` (o comentário e o `_Pendente._`) por:
 
@@ -113,28 +134,32 @@ Na spec da story, troque o conteúdo de `## Design` (o comentário e o `_Pendent
 
 ### Mocks
 `src/lib/mocks/<dominio>.ts` — <o que simulam>. O /esteira:dev troca por dados reais.
+
+### Autocrítica visual
+<uma linha por achado e o que mudou, ex.: "G5 — /timer — grade de 3 cards de resumo → virou uma linha de totais"; ou "Nenhum clichê encontrado". Clichê mantido de propósito: o item e o motivo do discovery. Sem captura: diga isso.>
 ```
 
 Não mexa nas seções Produto e Técnica. No frontmatter da spec, troque `status: backlog` por `status: design` (acrescente a linha se ela não existir): é como o git registra que o protótipo foi aprovado quando o PR é mergeado.
 
-## 5. Conferir a cobertura
+## 6. Conferir a cobertura
 
 Releia o mapa: todo `AC-<n>.<k>` da seção Produto tem uma linha em "Como ver cada critério"? Se faltar algum, volte ao passo 2.
 
-## 6. Abrir o gate
+## 7. Abrir o gate
 
 ```
-node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs --stage prototipo --branch design/<n>-<slug> --stories <n>[,<m>] --title "chore(prototipo): #<n> <título da story>" --paths src,<caminho da spec>,package.json,package-lock.json,components.json --summary "<resumo sem aspas duplas, crases nem $: rotas, quantos ACs cobertos, estados>"
+node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs --stage prototipo --branch design/<n>-<slug> --stories <n>[,<m>] --title "chore(prototipo): #<n> <título da story>" --paths src,<caminho da spec>,package.json,package-lock.json,components.json --summary "<resumo sem aspas duplas, crases nem $: rotas, quantos ACs cobertos, estados e a autocrítica visual>"
 ```
 
 `package.json`, `package-lock.json` e `components.json` vão sempre: um `npx shadcn add` pode instalar dependências, e sem elas o `npm ci` do CI e da Vercel quebra. Se nada mudou neles, o gate não os inclui no commit. Com várias stories, use a primeira no nome do branch e todas em `--stories`. Leia o JSON: `opened: true` → link. `opened: false` → `reason`. `ok: false` → `error`.
 
-## 7. Fechar
+## 8. Fechar
 
 Responda curto:
 
 - Rotas criadas e o mapa `AC → onde ver`
 - Links de estado (`?estado=vazio` etc.)
+- Autocrítica visual: o que foi achado e mudado
 - Link do PR e: "Abra o **preview** do PR (o comentário da Vercel aparece em 1 a 2 minutos) ou rode `npm run dev`. **Revise e mergeie. O merge é o gate**, e a story recebe `design:approved`. Depois, rode `/esteira:spec`."
 
 Não rode a próxima etapa.

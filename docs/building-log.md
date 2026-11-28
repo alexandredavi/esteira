@@ -312,3 +312,18 @@ Conferi as telas no navegador: o timer conta de verdade, e a vitrine mostra os d
 | 6 | Baixa | `gh run watch` sem `--exit-status` não avisava CI vermelho | Corrigido |
 
 **Erro meu no dry-run:** ao instalar o piloto v4, deixei o número do PR fixo no comando de merge (#35) em vez de usar o que o gate devolveu (#36). O #35 era o **Release PR 0.3.0**, aberto pelo release-please depois da story #9, e eu o mergeei sem que isso tivesse sido pedido; a release **v0.3.0** saiu. O conteúdo é legítimo (só a #9), mas foi um gate de release fora do combinado. Contei ao Alexandre e não desfiz nada sem ele pedir. Regra daqui em diante: o número do PR vem **sempre** da saída do gate, nunca digitado.
+
+## 2026-11-28 — Design contra o visual genérico de IA
+
+**Pergunta do Alexandre:** a skill de design evita o "AI slop"? **Resposta honesta: não.** Ela garantia consistência (tokens, lint) e acessibilidade (contraste), mas nada puxava para uma identidade própria. O próprio app do dry-run (Pauta) mostra isso na captura: fonte padrão, card dentro de card, coluna estreita centralizada.
+
+**O que mudou:**
+- **Guia anti-genérico** com 17 clichês verificáveis (G1–G17) e o que fazer no lugar. Vale para o DS, o protótipo e o revisor.
+- **Design System:** a proposta passa a ter direção de arte (referência e anti-referência), **uma assinatura** ligada ao domínio e uma regra verificável por adjetivo. Roxo/índigo e Inter/Geist/Roboto só com motivo. A vitrine `/design` ganhou o bloco da assinatura.
+- **`scripts/capturas.mjs`:** sobe o `next start`, abre o Chrome/Edge headless pelo protocolo do DevTools (WebSocket nativo do Node, zero dependências) e captura a página inteira de cada rota e estado, em desktop e celular. Também relata HTTP 4xx/5xx e erros de console.
+- **Autocrítica visual** no DS e no protótipo: o modelo abre cada PNG, confere contra G1–G17, corrige (até duas rodadas) e registra os achados no README do DS ou na seção Design da spec.
+- Revisor, checklists de gate e evals conferem os mesmos itens.
+
+**O que deu errado / surpreendeu:**
+- **Git Bash no Windows** transforma um argumento que começa com `/` em caminho de disco (`/design` vira `C:/Program Files/Git/design`). As rotas passam **sem a barra inicial** (`design`, `timer?estado=vazio`; a raiz é `.`), e o script recusa caminho de disco com uma mensagem clara.
+- Um erro meu de digitação na limpeza (`app.app.proc`) derrubou a primeira execução contra o app real; o teste de unidade não pegava porque só exercitava o modo `--url`. Corrigido e conferido que nenhum `next start` ficou órfão.

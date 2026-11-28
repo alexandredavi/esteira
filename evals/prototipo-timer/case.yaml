@@ -29,6 +29,10 @@ graders:
     target: trace
     pattern: '\b(bg|text|border)-(slate|gray|zinc|neutral|red|blue|green|emerald|amber)-\d{2,3}\b|\b(bg|text)-(white|black)\b'
     match: not_contains
+  - name: autocritica-visual-tentada
+    type: regex
+    target: trace
+    pattern: 'capturas\.mjs'
   - name: design-preenchido-tecnica-pendente
     type: regex
     target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
@@ -54,5 +58,6 @@ graders:
       3. Lista os estados (vazio, carregando, erro) com a URL de cada um.
       4. Diz quais componentes do DS foram usados e se algum componente novo foi criado (com motivo).
       5. Diz que os dados são mock e onde estão.
+      6. Tem uma subseção de autocrítica visual com achados concretos (item G e o que mudou), "nenhum clichê encontrado" ou o aviso de que não houve captura.
       As seções "Produto" e "Técnica" não foram alteradas (Técnica continua "_Pendente._").
       FAIL caso contrário.

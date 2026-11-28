@@ -221,6 +221,12 @@ No repo `esteira`: evals das skills no CI (§12).
 
 Sem enforcement, a IA inventa estilos e o DS vira decoração.
 
+**Contra o visual genérico de IA.** Lint garante consistência, não identidade. Por isso:
+- **Guia anti-genérico** (`skills/design-system/anti-generico.md`): 17 clichês verificáveis (G1–G17: roxo por padrão, gradiente, tudo em card, grade de três iguais, fonte padrão sem escolha, emoji como ícone, texto de template, mocks com números redondos…). Quebrar um item pede um motivo do discovery, por escrito.
+- **O DS tem direção de arte:** referência, anti-referência, **uma assinatura** que nasce do domínio e uma regra verificável por adjetivo da personalidade.
+- **Autocrítica visual com capturas de tela:** `scripts/capturas.mjs` sobe o app buildado e captura cada rota e estado (desktop e celular) com o Chrome/Edge da máquina, sem dependência nova. O DS e o protótipo olham as imagens, corrigem e registram os achados antes do gate.
+- **Revisor e checklists de gate** conferem os mesmos itens.
+
 ---
 
 ## 11. Execução, paralelismo e custos

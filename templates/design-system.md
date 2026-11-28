@@ -6,6 +6,21 @@
 
 <!-- Personalidade em 3 adjetivos, com uma frase cada sobre como aparece na interface. Tom de voz dos textos (ex.: direto, caloroso, sem jargão). -->
 
+### Regras da personalidade
+
+<!-- Uma regra verificável na tela para cada adjetivo. Ex.: "Preciso → horas e valores sempre em tabular-nums, alinhados à direita". -->
+
+| Adjetivo | Regra na tela |
+|---|---|
+
+### Direção de arte
+
+<!-- Referência: 1 ou 2 linguagens visuais concretas (inspiração, não cópia). Anti-referência: "nunca parece …". Assinatura: o elemento visual que é só deste produto, de onde ele vem no domínio e onde aparece (vitrine /design e telas). -->
+
+- **Referência:**
+- **Anti-referência:**
+- **Assinatura:**
+
 ## 2. Princípios
 
 <!-- 3 ou 4 princípios de design que decidem empates. Ex.: "Um toque para registrar", "Números sempre legíveis". -->
@@ -44,3 +59,8 @@
 - Use só tokens semânticos (`bg-primary`, `text-muted-foreground`, `rounded-lg`). A regra `esteira-ds/no-raw-styles` barra no lint cores da paleta crua, valores arbitrários de cor, espaçamento, fonte e raio, e cor em `style={{}}`.
 - Antes de criar um componente novo, combine os de `src/components/ui`. Se um componente novo for necessário, ele entra em `src/components/` e é justificado na seção Design da spec.
 - Um token novo é uma mudança de DS: entra em `globals.css` (claro e escuro), passa pelo contraste e é documentado aqui.
+- As telas seguem o guia anti-genérico da esteira (clichês G1–G17). Quebrar um item pede um motivo do discovery, escrito na seção Design da spec.
+
+## 8. Autocrítica visual
+
+<!-- Resultado das capturas da vitrine /design contra o guia anti-genérico: uma linha por achado ("G10 — fonte Inter sem motivo → trocada por …") ou "Nenhum clichê encontrado". Se não houve captura (sem Chrome/Edge), diga isso. -->
