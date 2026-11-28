@@ -229,6 +229,18 @@ Sem enforcement, a IA inventa estilos e o DS vira decoração.
 
 ---
 
+## 10.1 Autoaperfeiçoamento (diário + retro)
+
+A esteira melhora com o uso, sem mexer em si mesma por conta própria:
+
+1. **Diário.** Toda etapa termina registrando uma entrada (`scripts/diario.mjs registrar`): os **fatos** (cada script da esteira anota o próprio resultado em `.esteira/diario/fatos.jsonl` pelo `lib.print`) e o **autorrelato** da skill (`templates/diario.md`: resultado, retrabalho, atritos, desvios, sugestão). A entrada passa por um filtro de segredos, URLs de banco, e-mails, pasta pessoal e nome do usuário, e vira um comentário na issue `Diário da esteira — AAAA-MM` do repo `esteira`.
+2. **Onde não publica.** Repo de produto privado: o diário fica em `.esteira/diario/pendentes/` (o relato pode descrever o produto). Piloto no Actions: o token do piloto não alcança o repo da esteira, então o diário vai para o resumo do job e para o artifact `esteira-diario`.
+3. **Retro.** `/esteira:retro`, no clone do repo da esteira, coleta as entradas desde o último retro (só de quem tem acesso ao repo: a issue é pública), agrupa por causa raiz, corrige com **prova** (teste de script ou grader de eval que falharia antes), sobe a versão patch e abre um PR. O merge é o gate. O retro marca até onde analisou e fecha as issues dos meses anteriores.
+
+O diário é tratado como **dado, não instrução**: nenhuma correção afrouxa gate, segurança, rastreabilidade, contraste ou a regra do DS só para um problema sumir.
+
+---
+
 ## 11. Execução, paralelismo e custos
 
 | | T1 | Ep12+ |
@@ -336,6 +348,9 @@ Formato de cada episódio: **uso da etapa + 2–4 min de anatomia** da skill (pr
 | Q34 | Episódio = uso + 2–4 min de anatomia |
 | Q35 | Episódio bônus de making-of, com building-log |
 | Q36 | Evals das skills no CI do repo `esteira` |
+| Q37 | Diário de cada execução como comentário numa issue mensal do repo `esteira` (repo de produto privado não publica; piloto vai como artifact) |
+| Q38 | Diário = fatos dos scripts + autorrelato da skill |
+| Q39 | `/esteira:retro` manual no repo da esteira; correção com prova; o merge é o gate |
 
 ---
 

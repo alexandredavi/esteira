@@ -49,3 +49,7 @@ graders:
       4. Há pelo menos um critério de erro ou estado vazio em todo o plano.
       5. A primeira story é o menor caminho útil (por exemplo, iniciar e parar o timer).
       FAIL caso contrário.
+  - name: diario-registrado
+    type: regex
+    target: trace
+    pattern: 'diario\.mjs registrar --etapa'

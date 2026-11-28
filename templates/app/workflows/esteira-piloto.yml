@@ -155,3 +155,21 @@ jobs:
           plugins: esteira@esteira
           prompt: "/esteira:review"
           claude_args: --max-turns 60 --allowedTools "Bash(node:*),Bash(npm run:*),Bash(gh pr view:*),Bash(gh pr checks:*),Bash(gh pr review:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Write"
+
+      # Diário da esteira: cada etapa registra o que aconteceu. Daqui o token do piloto não alcança o repo da
+      # esteira, então o diário fica em .esteira/diario/pendentes/ e sobe como artifact (o /esteira:retro lê).
+      - name: Diário da esteira
+        if: always() && steps.pre.outputs.skip != 'true'
+        run: |
+          if compgen -G ".esteira/diario/pendentes/*.md" > /dev/null; then
+            { echo "## Diário da esteira"; echo; cat .esteira/diario/pendentes/*.md; } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Nenhuma entrada de diário nesta execução."
+          fi
+      - uses: actions/upload-artifact@v5
+        if: always() && steps.pre.outputs.skip != 'true'
+        with:
+          name: esteira-diario
+          path: .esteira/diario/pendentes/
+          if-no-files-found: ignore
+          retention-days: 90
