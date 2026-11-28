@@ -351,3 +351,22 @@ Conferi as telas no navegador: o timer conta de verdade, e a vitrine mostra os d
 **O que deu errado / surpreendeu:**
 - Um `\n` dentro de um `node -e` entre aspas simples virou quebra de linha de verdade e quebrou a sintaxe de um teste (o mesmo tipo de erro do F6). Corrigido com o Edit; para código com escapes, uso o Edit, não um script inline.
 - **Não testei o post de verdade** no GitHub: o primeiro `registrar` real cria a issue pública `Diário da esteira — AAAA-MM`. Conferi só, em modo leitura, que o `coletar` e o formato paginado dos comentários (`--paginate --jq '.[]'`, com `author_association`) funcionam contra o GitHub real.
+
+## 2026-11-28 — Branches de preview do Neon esgotando o plano
+
+**O que aconteceu:** no PR do piloto v5 do dryrun (#37), o preview da Vercel falhou sem log de build: *"One or more integration resources failed to provision"* e, no passo do Neon, *"Branch limit reached"*. O dryrun teve 22 PRs em menos de 3 horas, a maioria de docs, design e chore.
+
+**Causa:** a esteira usava o banco criado pelo *Storage* da Vercel (integração Vercel-Managed). Nela, o branch `preview/<branch>` só é apagado quando a Vercel apaga o deploy. No Hobby, os previews ficam 30 dias. A integração não tem opção de apagar o branch nem TTL, e o plano gratuito do Neon tem 10 branches por projeto. Apagar o branch do Git (o dryrun já apaga no merge) não ajudava.
+
+**Opções pesadas:** um workflow com `NEON_API_KEY` no PR de fechamento (era a recomendação da doc; descartado pelo Alexandre, que não quer credencial de banco no CI); encurtar a retenção da Vercel (não acompanha o ritmo da esteira, já que o job leva até 48 h); TTL do Neon (é por branch, sem padrão de projeto, então precisaria de automação com chave); preview sem banco remoto (perde dado real e o teste da migração no Neon); um branch de staging compartilhado (PRs colidem nas migrações, e uma variável errada aponta para a produção).
+
+**Decisão:** a integração **Neon-Managed** (conta do Neon ligada à Vercel), com *Automatically delete obsolete Neon branches*. Ela apaga o branch do preview quando o branch do Git é mergeado ou apagado, no próximo preview, sem CI e sem depender da retenção da Vercel. O runbook (`docs/deploy.md`), a skill e o checklist do gate mudaram para ela. O `deploy-status` avisa quando o GitHub não apaga o branch no merge, porque a limpeza depende disso. O Development fica desligado na integração para um `vercel env pull` não trazer a URL da produção para o dev local.
+
+**Validado no dryrun (2026-11-28):** a troca exigiu uma organização nova no Neon, gerenciada pelo próprio Neon e no plano Free. Isso porque o banco Vercel-Managed não muda de integração e a organização "Vercel: …" não permite criar projetos. O banco antigo foi desconectado do projeto da Vercel, mas não apagado.
+- Produção: o redeploy da `main` logou `[esteira] migrando (production)` e `migrações aplicadas` no projeto Neon novo.
+- Preview: o PR de teste #38 ganhou o branch `preview/chore/teste-neon-preview`, e o build logou `[esteira] migrando (preview)` e `migrações aplicadas`. A URL do branch chega já no build.
+- Limpeza: o #38 foi fechado sem merge, com o branch do Git apagado. O preview do PR seguinte (#39) fez a integração apagar o `preview/chore/teste-neon-preview`, sem CI e sem chave.
+- Surpresas:
+  - O "Install from Vercel Marketplace" abre uma janela pop-up do Neon, que o Alexandre completou à mão.
+  - Ficou um branch `vercel-dev` para o Development, que ocupa uma das 10 vagas. O runbook manda deixá-lo desligado.
+  - A página de branches do Neon ainda diz que o branch "será apagado quando o deploy da Vercel for apagado", um texto genérico. A limpeza pelo branch do Git funcionou mesmo assim.

@@ -1,6 +1,9 @@
 // Acesso ao banco — instalado pela esteira (/esteira:dev). Um único ponto de entrada: getDb().
 //
-// - Com DATABASE_URL (Neon, em preview e produção): Postgres serverless via HTTP.
+// - Com DATABASE_URL (Neon, em preview e produção): Postgres serverless via HTTP. Cada preview usa o
+//   branch `preview/<branch>` do Neon (integração Neon-Managed, /esteira:deploy). Atenção: se a integração
+//   também definir DATABASE_URL em Development, um `vercel env pull` traz a URL da PRODUÇÃO para o
+//   .env.local; o docs/deploy.md manda deixar o Development desligado.
 // - Sem DATABASE_URL (dev local, testes, CI): PGlite, um Postgres em processo. Em memória por padrão;
 //   PGLITE_DIR=.esteira/pglite guarda os dados entre reinícios do `npm run dev`.
 //   As migrações de ./drizzle são aplicadas na primeira conexão.

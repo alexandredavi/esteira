@@ -61,3 +61,23 @@ test("revisão F6: 'Vercel Preview Comments' verde não mascara o deploy que fal
   assert.equal(r.previews[0].inspect, "https://vercel.com/eu/app/FORK");
   assert.equal(r.production.inspect, "https://vercel.com/eu/app/PROD");
 });
+
+test("Neon-Managed: avisa quando o GitHub não apaga o branch no merge (a limpeza do Neon depende disso)", () => {
+  const rotas = (apaga) => JSON.stringify({ "repos/{owner}/{repo}/commits/main/status": { statuses: [vercel("success", "PROD")] }, "repos/{owner}/{repo}": { delete_branch_on_merge: apaga } });
+  process.env.ESTEIRA_FAKE_GH_API = rotas(false);
+  let r = deployStatus({ cwd: repo() });
+  assert.equal(r.apagaBranchNoMerge, false);
+  assert.equal(r.notes.length, 1);
+  assert.match(r.notes[0], /Automatically delete head branches/);
+
+  process.env.ESTEIRA_FAKE_GH_API = rotas(true);
+  r = deployStatus({ cwd: repo() });
+  assert.equal(r.apagaBranchNoMerge, true);
+  assert.deepEqual(r.notes, []);
+
+  // Sem permissão para ler o repo: desconhecido, sem aviso falso.
+  process.env.ESTEIRA_FAKE_GH_API = JSON.stringify({ "repos/{owner}/{repo}/commits/main/status": { statuses: [vercel("success", "PROD")] } });
+  r = deployStatus({ cwd: repo() });
+  assert.equal(r.apagaBranchNoMerge, null);
+  assert.deepEqual(r.notes, []);
+});
