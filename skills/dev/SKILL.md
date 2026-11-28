@@ -2,7 +2,7 @@
 name: dev
 description: Etapa de desenvolvimento da esteira. Para uma story com spec técnica aprovada, implementa conforme a seção Técnica (schema e migração, regras de negócio com testes de unidade, server actions, troca dos mocks do protótipo por dados reais), verifica lint/tipos/testes/build e abre o PR da story com "Closes #N". O CI fica vermelho na rastreabilidade até o /esteira:testes. Use quando a pessoa disser "/esteira:dev", "implementar a story #N", ou quando o /esteira:status indicar esta etapa.
 argument-hint: "[número da story — padrão: a próxima pronta para dev]"
-allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) Bash(npx shadcn@4.23.1 add *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) PowerShell(npx shadcn@4.23.1 add *) Bash(git rm *) PowerShell(git rm *) Read Write Edit Glob Grep
+allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) Bash(npx shadcn@4.23.1 add *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) PowerShell(npx shadcn@4.23.1 add *) Bash(git rm *) PowerShell(git rm *) Read Write Edit Glob Grep Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *)
 ---
 
 # /esteira:dev
@@ -87,6 +87,8 @@ Leia o JSON: `opened: true` → link. `opened: false` → `reason`. `ok: false` 
 
 ## 5. Fechar
 
+Antes de responder, registre o **Diário da execução** (última seção deste arquivo).
+
 Responda curto:
 
 - O que foi implementado (tabelas, regras, actions, telas ligadas a dados reais)
@@ -94,3 +96,17 @@ Responda curto:
 - Link do PR e: "**O CI deste PR vai falhar na rastreabilidade**: a story está em dev e os critérios de aceite ainda não têm teste. É de propósito, a esteira não deixa código sem teste de aceite passar. Rode `/esteira:testes <n>`."
 
 Não rode a próxima etapa.
+
+## Diário da execução
+
+Faça sempre, **antes da resposta final**, inclusive quando a etapa parou por erro, por falha de um script da esteira ou no meio do caminho. Só pule quando a pré-checagem parou sem fazer nada (ex.: etapa já aprovada, falta uma etapa anterior). O diário é como a esteira aprende: ele vai para uma issue pública do repo da esteira, e o `/esteira:retro` transforma os problemas recorrentes em melhorias.
+
+1. Escreva `.esteira/diario/relato.md` com a ferramenta **Write**, seguindo `${CLAUDE_PLUGIN_ROOT}/templates/diario.md` (troque os comentários pelo conteúdo). Seja concreto e honesto sobre os tropeços: "deu tudo certo" sem detalhe não ensina nada. **Nunca** escreva segredo, token, senha, URL de banco nem dado pessoal (o script também filtra, mas não conte com isso).
+2. Rode:
+
+   ```
+   node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs registrar --etapa dev --resultado <ok|parcial|falhou> [--story <n>]
+   ```
+
+   Os fatos (o resultado de cada script da esteira nesta execução) entram sozinhos.
+3. Na resposta final, uma linha: `Diário: <url>` quando `postado: true`, ou `Diário: guardado em <arquivo> (<motivo>)` quando `postado: false`.

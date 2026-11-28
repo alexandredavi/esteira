@@ -2,7 +2,7 @@
 name: prototipo
 description: Etapa de protótipo da esteira. Para uma ou mais stories do backlog, constrói telas navegáveis no próprio app (Next.js + componentes e tokens do Design System), com dados mock e os estados vazio/carregando/erro, mapeia cada critério de aceite para onde ele aparece, faz a autocrítica visual com capturas de tela contra o guia anti-genérico, preenche a seção Design da spec e abre o PR de gate (o merge aplica design:approved). Use quando a pessoa disser "/esteira:prototipo", "prototipar a story #N", "fazer as telas", ou quando o /esteira:status indicar esta etapa.
 argument-hint: "[número(s) da(s) story(ies) — padrão: a próxima do backlog]"
-allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) Bash(npx shadcn@4.23.1 add *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) PowerShell(npx shadcn@4.23.1 add *) Bash(git rm *) PowerShell(git rm *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs *) Read Write Edit Glob Grep AskUserQuestion
+allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) Bash(npx shadcn@4.23.1 add *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) PowerShell(npx shadcn@4.23.1 add *) Bash(git rm *) PowerShell(git rm *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs *) Read Write Edit Glob Grep AskUserQuestion Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *)
 ---
 
 # /esteira:prototipo
@@ -155,6 +155,8 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs --stage prototipo --branch design/<n
 
 ## 8. Fechar
 
+Antes de responder, registre o **Diário da execução** (última seção deste arquivo).
+
 Responda curto:
 
 - Rotas criadas e o mapa `AC → onde ver`
@@ -163,3 +165,17 @@ Responda curto:
 - Link do PR e: "Abra o **preview** do PR (o comentário da Vercel aparece em 1 a 2 minutos) ou rode `npm run dev`. **Revise e mergeie. O merge é o gate**, e a story recebe `design:approved`. Depois, rode `/esteira:spec`."
 
 Não rode a próxima etapa.
+
+## Diário da execução
+
+Faça sempre, **antes da resposta final**, inclusive quando a etapa parou por erro, por falha de um script da esteira ou no meio do caminho. Só pule quando a pré-checagem parou sem fazer nada (ex.: etapa já aprovada, falta uma etapa anterior). O diário é como a esteira aprende: ele vai para uma issue pública do repo da esteira, e o `/esteira:retro` transforma os problemas recorrentes em melhorias.
+
+1. Escreva `.esteira/diario/relato.md` com a ferramenta **Write**, seguindo `${CLAUDE_PLUGIN_ROOT}/templates/diario.md` (troque os comentários pelo conteúdo). Seja concreto e honesto sobre os tropeços: "deu tudo certo" sem detalhe não ensina nada. **Nunca** escreva segredo, token, senha, URL de banco nem dado pessoal (o script também filtra, mas não conte com isso).
+2. Rode:
+
+   ```
+   node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs registrar --etapa prototipo --resultado <ok|parcial|falhou> [--story <n>]
+   ```
+
+   Os fatos (o resultado de cada script da esteira nesta execução) entram sozinhos.
+3. Na resposta final, uma linha: `Diário: <url>` quando `postado: true`, ou `Diário: guardado em <arquivo> (<motivo>)` quando `postado: false`.

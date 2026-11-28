@@ -2,7 +2,7 @@
 name: review
 description: Etapa de review da esteira. Revisa o PR de uma story numa sessão sem contexto de quem escreveu, com o checklist do revisor da esteira (spec × código, dados, segurança, testes de aceite, DS, Next 16), confere o CI e a rastreabilidade, publica o resultado como comentário de review no PR e devolve a decisão de merge para a pessoa (o gate humano). Use quando a pessoa disser "/esteira:review", "revisar o PR #N", ou quando o /esteira:status indicar esta etapa.
 argument-hint: "[número do PR — padrão: o PR da story em review]"
-allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(gh pr view *) Bash(gh pr checks *) Bash(gh pr review *) Bash(git diff *) Bash(git log *) Bash(git show *) Bash(npm run *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(gh pr view *) PowerShell(gh pr checks *) PowerShell(gh pr review *) PowerShell(git diff *) PowerShell(git log *) PowerShell(git show *) PowerShell(npm run *) Read Write Glob Grep
+allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(gh pr view *) Bash(gh pr checks *) Bash(gh pr review *) Bash(git diff *) Bash(git log *) Bash(git show *) Bash(npm run *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(gh pr view *) PowerShell(gh pr checks *) PowerShell(gh pr review *) PowerShell(git diff *) PowerShell(git log *) PowerShell(git show *) PowerShell(npm run *) Read Write Glob Grep Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *)
 ---
 
 # /esteira:review
@@ -73,6 +73,8 @@ gh pr review <PR> --comment --body-file .esteira/review-<PR>.md
 
 ## 4. Fechar
 
+Antes de responder, registre o **Diário da execução** (última seção deste arquivo).
+
 Responda curto:
 
 - Checagens (CI, rastreabilidade, lint, tipos, unidade)
@@ -83,3 +85,17 @@ Responda curto:
   - **Sem bloqueio e CI verde** → "**A decisão é sua: revise o preview e mergeie o PR. O merge é o gate**, e a issue fecha sozinha. Depois, `/esteira:status` mostra a próxima story."
 
 Não mergeie, não aprove e não corrija código nesta etapa.
+
+## Diário da execução
+
+Faça sempre, **antes da resposta final**, inclusive quando a etapa parou por erro, por falha de um script da esteira ou no meio do caminho. Só pule quando a pré-checagem parou sem fazer nada (ex.: etapa já aprovada, falta uma etapa anterior). O diário é como a esteira aprende: ele vai para uma issue pública do repo da esteira, e o `/esteira:retro` transforma os problemas recorrentes em melhorias.
+
+1. Escreva `.esteira/diario/relato.md` com a ferramenta **Write**, seguindo `${CLAUDE_PLUGIN_ROOT}/templates/diario.md` (troque os comentários pelo conteúdo). Seja concreto e honesto sobre os tropeços: "deu tudo certo" sem detalhe não ensina nada. **Nunca** escreva segredo, token, senha, URL de banco nem dado pessoal (o script também filtra, mas não conte com isso).
+2. Rode:
+
+   ```
+   node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs registrar --etapa review --resultado <ok|parcial|falhou> [--story <n>]
+   ```
+
+   Os fatos (o resultado de cada script da esteira nesta execução) entram sozinhos.
+3. Na resposta final, uma linha: `Diário: <url>` quando `postado: true`, ou `Diário: guardado em <arquivo> (<motivo>)` quando `postado: false`.

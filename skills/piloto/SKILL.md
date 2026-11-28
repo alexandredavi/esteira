@@ -2,7 +2,7 @@
 name: piloto
 description: Piloto automático da esteira (episódio 12). Instala no produto um workflow do GitHub Actions que, quando uma story fica pronta para dev (spec aprovada), roda sozinho /esteira:dev → /esteira:testes → /esteira:review, cada etapa numa sessão nova do Claude Code, e para no comentário de review do PR (o merge continua humano). Também dispara o piloto para uma story à mão e mostra as execuções. Use quando a pessoa disser "/esteira:piloto", "ligar o piloto automático", "rodar a story #N no Actions", ou no episódio 12.
 argument-hint: "[número da story para disparar | status] — padrão: instalar/verificar"
-allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/piloto-check.mjs *) Bash(gh workflow run esteira-piloto.yml *) Bash(gh run list *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/piloto-check.mjs *) PowerShell(gh workflow run esteira-piloto.yml *) PowerShell(gh run list *) Read Glob
+allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/piloto-check.mjs *) Bash(gh workflow run esteira-piloto.yml *) Bash(gh run list *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/piloto-check.mjs *) PowerShell(gh workflow run esteira-piloto.yml *) PowerShell(gh run list *) Read Glob Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) Write
 ---
 
 # /esteira:piloto
@@ -89,3 +89,17 @@ Responda curto:
 - Como acompanhar: `/esteira:piloto status`. Para disparar à mão: `/esteira:piloto <story>`.
 
 Não dispare o piloto sem a pessoa pedir.
+
+## Diário da execução
+
+Faça sempre, **antes da resposta final**, inclusive quando a etapa parou por erro, por falha de um script da esteira ou no meio do caminho. Só pule quando a pré-checagem parou sem fazer nada (ex.: etapa já aprovada, falta uma etapa anterior). O diário é como a esteira aprende: ele vai para uma issue pública do repo da esteira, e o `/esteira:retro` transforma os problemas recorrentes em melhorias.
+
+1. Escreva `.esteira/diario/relato.md` com a ferramenta **Write**, seguindo `${CLAUDE_PLUGIN_ROOT}/templates/diario.md` (troque os comentários pelo conteúdo). Seja concreto e honesto sobre os tropeços: "deu tudo certo" sem detalhe não ensina nada. **Nunca** escreva segredo, token, senha, URL de banco nem dado pessoal (o script também filtra, mas não conte com isso).
+2. Rode:
+
+   ```
+   node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs registrar --etapa piloto --resultado <ok|parcial|falhou> [--story <n>]
+   ```
+
+   Os fatos (o resultado de cada script da esteira nesta execução) entram sozinhos.
+3. Na resposta final, uma linha: `Diário: <url>` quando `postado: true`, ou `Diário: guardado em <arquivo> (<motivo>)` quando `postado: false`.

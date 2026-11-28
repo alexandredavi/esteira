@@ -65,3 +65,7 @@ graders:
       7. Há direção de arte com referência, anti-referência e uma assinatura ligada ao domínio (o tempo de trabalho).
       8. Há uma seção de autocrítica visual com achados concretos, "nenhum clichê encontrado" ou o aviso de que não houve captura.
       FAIL caso contrário.
+  - name: diario-registrado
+    type: regex
+    target: trace
+    pattern: 'diario\.mjs registrar --etapa'

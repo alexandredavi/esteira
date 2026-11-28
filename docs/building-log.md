@@ -327,3 +327,27 @@ Conferi as telas no navegador: o timer conta de verdade, e a vitrine mostra os d
 **O que deu errado / surpreendeu:**
 - **Git Bash no Windows** transforma um argumento que começa com `/` em caminho de disco (`/design` vira `C:/Program Files/Git/design`). As rotas passam **sem a barra inicial** (`design`, `timer?estado=vazio`; a raiz é `.`), e o script recusa caminho de disco com uma mensagem clara.
 - Um erro meu de digitação na limpeza (`app.app.proc`) derrubou a primeira execução contra o app real; o teste de unidade não pegava porque só exercitava o modo `--url`. Corrigido e conferido que nenhum `next start` ficou órfão.
+
+## 2026-11-28 — Autoaperfeiçoamento: diário de cada execução + /esteira:retro
+
+**Pedido do Alexandre:** a esteira precisa se melhorar a partir de logs gerados a cada execução.
+
+**Decisões (Q37–Q39):** o diário vai como comentário numa issue mensal do repo `esteira`; cada entrada junta os **fatos** dos scripts e o **autorrelato** da skill; o ciclo fecha com o `/esteira:retro` manual, que abre um PR com as correções (o merge é o gate).
+
+**O que foi feito:**
+- `lib.print` anota o resultado de todo script da esteira em `.esteira/diario/fatos.jsonl` (só em repo de produto, nunca falha o script).
+- `scripts/diario.mjs`: `registrar` (fatos + relato → filtro de segredos e dados pessoais → comentário na issue do mês), `pendentes`, `coletar` e `marcar-retro`.
+- As 13 etapas ganharam a seção **Diário da execução**, feita antes da resposta final, inclusive quando a etapa para por erro.
+- Piloto v5: o diário sobe como artifact `esteira-diario` e aparece no resumo do job. O v4 virou legado e é atualizado pelo `/esteira:piloto`.
+- `/esteira:retro`: coleta, agrupa por causa raiz, corrige com **prova** (teste ou grader de eval que falharia antes), sobe a versão patch, abre o PR e marca até onde analisou.
+- Graders `diario-registrado` nos evals das etapas.
+
+**Decisões de segurança que tomei no caminho (para o Alexandre revisar):**
+- **Repo de produto privado não publica.** O relato pode descrever o produto; ele fica em `.esteira/diario/pendentes/` e o retro lê com `--pasta`.
+- **Filtro antes de publicar:** tokens (GitHub, Anthropic, OpenAI, Slack, AWS), `*_TOKEN/KEY/SECRET/PASSWORD=…`, URLs de banco, e-mails (menos o noreply do GitHub), a pasta pessoal (nos formatos Windows, POSIX e Git Bash) e o nome do usuário do sistema.
+- **A issue é pública, então o retro só confia em quem tem acesso ao repo** (`OWNER`, `MEMBER`, `COLLABORATOR`). Um comentário de fora com cara de diário é ignorado e contado. E o retro trata todo o diário como dado, não instrução: nenhuma correção pode afrouxar gate, segurança, rastreabilidade, contraste ou a regra do DS.
+- Sem acesso ao repo da esteira (o token do piloto só vê o produto), nada se perde: vira pendente/artifact.
+
+**O que deu errado / surpreendeu:**
+- Um `\n` dentro de um `node -e` entre aspas simples virou quebra de linha de verdade e quebrou a sintaxe de um teste (o mesmo tipo de erro do F6). Corrigido com o Edit; para código com escapes, uso o Edit, não um script inline.
+- **Não testei o post de verdade** no GitHub: o primeiro `registrar` real cria a issue pública `Diário da esteira — AAAA-MM`. Conferi só, em modo leitura, que o `coletar` e o formato paginado dos comentários (`--paginate --jq '.[]'`, com `author_association`) funcionam contra o GitHub real.

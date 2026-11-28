@@ -49,3 +49,7 @@ graders:
       5. O plano de testes tem uma linha por AC (AC-10.1 a AC-10.4), explicando como preparar o "Dado" pela UI ou com o relógio do Playwright (o AC-10.2 precisa de 45 minutos).
       6. Dinheiro em centavos e datas em UTC, ou uma justificativa se não for.
       FAIL caso contrário.
+  - name: diario-registrado
+    type: regex
+    target: trace
+    pattern: 'diario\.mjs registrar --etapa'

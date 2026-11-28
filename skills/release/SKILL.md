@@ -2,7 +2,7 @@
 name: release
 description: Etapa de release da esteira. Instala o release-please (versão e CHANGELOG.md a partir dos Conventional Commits dos PRs), mostra o Release PR aberto com o que entra na próxima versão e devolve à pessoa o merge do Release PR, que é o gate que cria a tag e a release. Use quando a pessoa disser "/esteira:release", "lançar uma versão", "gerar o changelog", ou quando o /esteira:status indicar esta etapa.
 argument-hint: ""
-allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(gh pr list *) Bash(gh pr view *) Bash(gh release list *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/release-check.mjs *) Bash(git log *) Bash(git tag --sort*) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(gh pr list *) PowerShell(gh pr view *) PowerShell(gh release list *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/release-check.mjs *) PowerShell(git log *) PowerShell(git tag --sort*) Read Glob Grep
+allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(gh pr list *) Bash(gh pr view *) Bash(gh release list *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/release-check.mjs *) Bash(git log *) Bash(git tag --sort*) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(gh pr list *) PowerShell(gh pr view *) PowerShell(gh release list *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/release-check.mjs *) PowerShell(git log *) PowerShell(git tag --sort*) Read Glob Grep Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) Write
 ---
 
 # /esteira:release
@@ -59,6 +59,8 @@ gh release list --limit 3
 
 ## 3. Fechar
 
+Antes de responder, registre o **Diário da execução** (última seção deste arquivo).
+
 Responda curto:
 
 - Versão atual (última release) → próxima versão (do Release PR)
@@ -66,3 +68,17 @@ Responda curto:
 - Link do Release PR e: "**Revise e mergeie o Release PR. O merge é o gate**: cria a tag `vX.Y.Z`, a release no GitHub e atualiza o `CHANGELOG.md`. O deploy de produção já acontece a cada merge na `main`; a release marca a versão."
 
 Não mergeie o Release PR.
+
+## Diário da execução
+
+Faça sempre, **antes da resposta final**, inclusive quando a etapa parou por erro, por falha de um script da esteira ou no meio do caminho. Só pule quando a pré-checagem parou sem fazer nada (ex.: etapa já aprovada, falta uma etapa anterior). O diário é como a esteira aprende: ele vai para uma issue pública do repo da esteira, e o `/esteira:retro` transforma os problemas recorrentes em melhorias.
+
+1. Escreva `.esteira/diario/relato.md` com a ferramenta **Write**, seguindo `${CLAUDE_PLUGIN_ROOT}/templates/diario.md` (troque os comentários pelo conteúdo). Seja concreto e honesto sobre os tropeços: "deu tudo certo" sem detalhe não ensina nada. **Nunca** escreva segredo, token, senha, URL de banco nem dado pessoal (o script também filtra, mas não conte com isso).
+2. Rode:
+
+   ```
+   node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs registrar --etapa release --resultado <ok|parcial|falhou> [--story <n>]
+   ```
+
+   Os fatos (o resultado de cada script da esteira nesta execução) entram sozinhos.
+3. Na resposta final, uma linha: `Diário: <url>` quando `postado: true`, ou `Diário: guardado em <arquivo> (<motivo>)` quando `postado: false`.

@@ -39,3 +39,7 @@ graders:
       4. Há pelo menos uma métrica de sucesso mensurável com forma de medir.
       5. O nome do produto usado é o mesmo do discovery (Ponteiro).
       FAIL caso contrário.
+  - name: diario-registrado
+    type: regex
+    target: trace
+    pattern: 'diario\.mjs registrar --etapa'
