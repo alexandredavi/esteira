@@ -362,4 +362,11 @@ Conferi as telas no navegador: o timer conta de verdade, e a vitrine mostra os d
 
 **Decisão:** a integração **Neon-Managed** (conta do Neon ligada à Vercel), com *Automatically delete obsolete Neon branches*. Ela apaga o branch do preview quando o branch do Git é mergeado ou apagado, no próximo preview, sem CI e sem depender da retenção da Vercel. O runbook (`docs/deploy.md`), a skill e o checklist do gate mudaram para ela. O `deploy-status` avisa quando o GitHub não apaga o branch no merge, porque a limpeza depende disso. O Development fica desligado na integração para um `vercel env pull` não trazer a URL da produção para o dev local.
 
-**A validar no dryrun:** a troca exige um projeto Neon novo na conta do Alexandre (o banco Vercel-Managed não muda de integração). Depois, conferir num PR com migração que o build do preview loga `[esteira] migrando (preview)`, porque a doc da Neon-Managed sugere migrar no build mas não diz com todas as letras que a URL do branch já chega nele. Conferir também que o branch some depois do merge.
+**Validado no dryrun (2026-11-28):** a troca exigiu uma organização nova no Neon, gerenciada pelo próprio Neon e no plano Free. Isso porque o banco Vercel-Managed não muda de integração e a organização "Vercel: …" não permite criar projetos. O banco antigo foi desconectado do projeto da Vercel, mas não apagado.
+- Produção: o redeploy da `main` logou `[esteira] migrando (production)` e `migrações aplicadas` no projeto Neon novo.
+- Preview: o PR de teste #38 ganhou o branch `preview/chore/teste-neon-preview`, e o build logou `[esteira] migrando (preview)` e `migrações aplicadas`. A URL do branch chega já no build.
+- Limpeza: o #38 foi fechado sem merge, com o branch do Git apagado. O preview do PR seguinte (#39) fez a integração apagar o `preview/chore/teste-neon-preview`, sem CI e sem chave.
+- Surpresas:
+  - O "Install from Vercel Marketplace" abre uma janela pop-up do Neon, que o Alexandre completou à mão.
+  - Ficou um branch `vercel-dev` para o Development, que ocupa uma das 10 vagas. O runbook manda deixá-lo desligado.
+  - A página de branches do Neon ainda diz que o branch "será apagado quando o deploy da Vercel for apagado", um texto genérico. A limpeza pelo branch do Git funcionou mesmo assim.
