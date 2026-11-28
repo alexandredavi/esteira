@@ -1,8 +1,8 @@
 ---
 name: design-system
-description: Etapa de Design System da esteira. A partir do discovery aprovado, define a identidade visual (cores em tokens oklch claro/escuro, tipografia, raio), aplica no tema do shadcn em globals.css, verifica o contraste WCAG, gera a vitrine /design e docs/design/README.md, e abre o PR de gate. Use quando a pessoa disser "/esteira:design-system", "criar o design system", "definir a identidade visual", ou quando o /esteira:status indicar esta etapa.
+description: Etapa de Design System da esteira. A partir do discovery aprovado, define a identidade visual (direção de arte, assinatura, cores em tokens oklch claro/escuro, tipografia, raio), aplica no tema do shadcn em globals.css, verifica o contraste WCAG, gera a vitrine /design e docs/design/README.md, faz a autocrítica visual contra o guia anti-genérico, e abre o PR de gate. Use quando a pessoa disser "/esteira:design-system", "criar o design system", "definir a identidade visual", ou quando o /esteira:status indicar esta etapa.
 argument-hint: "[orientação de marca, opcional — ex.: 'verde, sóbrio, cantos retos']"
-allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/contrast.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/contrast.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) Read Write Edit Glob Grep AskUserQuestion
+allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/contrast.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/contrast.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs *) Read Write Edit Glob Grep AskUserQuestion
 ---
 
 # /esteira:design-system
@@ -28,19 +28,23 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .
 - `artifacts.app.merged` é `false` → falta o app. Mostre o `next` (`/esteira:setup`) e **pare**.
 - `artifacts.discovery.merged` é `false` → a identidade depende do discovery. Mostre o `next` e pare.
 - `artifacts.designSystem.merged` é `true` → já aprovado. Mostre o `next` e pare.
-- `artifacts.designSystem.pendingPr` → pergunte se é para revisar. Para revisar: `node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs . --to design/system`, ajuste e rode o passo 6 de novo.
+- `artifacts.designSystem.pendingPr` → pergunte se é para revisar. Para revisar: `node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs . --to design/system`, ajuste e rode os passos 6 e 7 de novo.
 
 Leia com a ferramenta **Read**: `docs/product/discovery.md`, `components.json` (o campo `tailwind.css` diz onde está o `globals.css`, normalmente `src/app/globals.css`), o próprio `globals.css` e `src/app/layout.tsx`. Liste `src/components/ui/`.
 
 ## 1. Proposta (uma rodada)
 
+Leia antes `${CLAUDE_PLUGIN_ROOT}/skills/design-system/anti-generico.md` com **Read**. O DS não pode ser "o shadcn padrão com outra cor": a proposta precisa de uma direção própria, que nasce do discovery.
+
 A partir da persona, do problema, da proposta de valor e do nome no discovery, monte uma proposta com:
 
-1. **Personalidade**: 3 adjetivos, com uma frase cada.
-2. **Cor primária**: 3 opções, cada uma com nome, valor `oklch(L C H)` e o porquê. Recomende uma.
-3. **Tipografia**: 2 opções de família do Google Fonts (via `next/font/google`), legíveis em PT-BR e com números tabulares. Recomende uma. Uma família só é o padrão; uma segunda família para títulos é opcional.
-4. **Raio** (`--radius`): 0.375rem (sóbrio), 0.625rem (padrão) ou 0.875rem (amigável).
-5. **Densidade**: compacta ou confortável.
+1. **Personalidade**: 3 adjetivos. Cada um vira **uma regra que dá para conferir na tela** (ex.: "Preciso → horas e valores sempre em números tabulares, alinhados à direita").
+2. **Direção de arte**: uma **referência** (1 ou 2 linguagens visuais concretas, de preferência de fora do nicho, ex.: "painel de horários de estação de trem", "caderno de anotações de campo") e uma **anti-referência** ("nunca parece …"). Inspiração, não cópia: nada de logotipo, nome ou tela de outro produto.
+3. **Assinatura**: **um** elemento visual que é só deste produto e nasce do domínio (no time tracker: o tempo correndo, grande, em números tabulares). Diga como ele usa os tokens e a escala do Tailwind.
+4. **Cor primária**: 3 opções, cada uma com nome, valor `oklch(L C H)` e o porquê ligado ao discovery. Recomende uma. Matiz entre 250 e 310 (roxo/índigo) só com motivo do discovery (clichê G1).
+5. **Tipografia**: 2 opções do Google Fonts (via `next/font/google`), legíveis em PT-BR e com números tabulares. Recomende uma. Inter, Geist e Roboto só com motivo (G10). Diga a escala: o título tem pelo menos o dobro do tamanho do corpo (G11). Uma segunda família para títulos ou para a assinatura (ex.: uma mono) é opcional.
+6. **Raio** (`--radius`): 0.375rem (sóbrio), 0.625rem (padrão) ou 0.875rem (amigável).
+7. **Densidade**: compacta ou confortável.
 
 Faça **uma única rodada** com AskUserQuestion, com a sua recomendação primeiro, para que "sim" aceite tudo. **Sem como perguntar**: siga com as recomendações e registre isso na seção Identidade do README.
 
@@ -69,11 +73,12 @@ Em `src/app/layout.tsx`:
 
 - Troque a fonte pela escolhida, via `next/font/google`, com `variable: "--font-sans"` (e `subsets: ["latin"]`).
 - Fonte de títulos diferente (opcional): carregue a segunda família com `variable: "--font-display"`, aplique as duas variáveis no `<html>` e, no `@theme inline` do `globals.css`, troque `--font-heading: var(--font-sans);` por `--font-heading: var(--font-display);`.
+- Fonte mono para a assinatura (opcional): carregue com `variable: "--font-mono"` e aplique no `<html>`; a classe `font-mono` passa a usá-la.
 - `lang="pt-BR"`. Em `metadata`, `title` é o nome do produto e `description` é a proposta de valor em uma frase.
 
 ## 5. Vitrine e documentação
 
-1. Leia `${CLAUDE_PLUGIN_ROOT}/templates/app/design-page.tsx` com **Read** e escreva em `src/app/design/page.tsx`, trocando `{{nome_do_produto}}`. Não acrescente estilos crus.
+1. Leia `${CLAUDE_PLUGIN_ROOT}/templates/app/design-page.tsx` com **Read** e escreva em `src/app/design/page.tsx`, trocando `{{nome_do_produto}}` e `{{descricao_da_assinatura}}` (uma frase: o que é a assinatura e por quê). Troque também o conteúdo do componente `Assinatura` pelo elemento de assinatura de verdade, com dados realistas do domínio. Não acrescente estilos crus.
 2. Leia `${CLAUDE_PLUGIN_ROOT}/templates/design-system.md` com **Read** e escreva `docs/design/README.md`: preencha todas as seções, troque os `{{…}}`, **remova os comentários `<!-- -->`** e copie a tabela de contraste do passo 3.
 
 Verifique com a ferramenta **Bash**:
@@ -86,19 +91,32 @@ npm run build
 
 Os três precisam passar.
 
-## 6. Abrir o gate
+## 6. Autocrítica visual
+
+Lint e build não veem se o DS ficou genérico. Olhe a vitrine:
 
 ```
-node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs --stage design-system --branch design/system --title "chore(design): Design System do <Nome>" --paths <globals.css>,src/app/layout.tsx,src/app/design,docs/design --summary "<resumo sem aspas duplas, crases nem $: personalidade, primária, fonte, raio e contraste aprovado>"
+node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs --rotas design
+```
+
+O script sobe o app já buildado, tira as capturas (desktop e celular) e devolve os caminhos dos PNGs. **Abra cada PNG com a ferramenta Read** e confira contra o guia anti-genérico (G1–G17), as regras da personalidade e a assinatura. Corrija o que cair num clichê, rode `npm run build` e tire as capturas de novo (no máximo duas rodadas). Registre na seção "Autocrítica visual" do README uma linha por achado e o que mudou.
+
+`ok: false` (ex.: nenhum Chrome ou Edge na máquina) → diga isso, faça a autocrítica lendo o código da vitrine e escreva no README que não houve captura.
+
+## 7. Abrir o gate
+
+```
+node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs --stage design-system --branch design/system --title "chore(design): Design System do <Nome>" --paths <globals.css>,src/app/layout.tsx,src/app/design,docs/design --summary "<resumo sem aspas duplas, crases nem $: personalidade, direção de arte, assinatura, primária, fonte, raio, contraste aprovado e autocrítica visual>"
 ```
 
 `<globals.css>` é o caminho do `components.json` (ex.: `src/app/globals.css`). Leia o JSON: `opened: true` → link. `opened: false` → `reason`. `ok: false` → `error`.
 
-## 7. Fechar
+## 8. Fechar
 
 Responda curto:
 
-- Personalidade (3 adjetivos), primária (nome e oklch), fonte e raio
+- Personalidade (3 adjetivos), direção de arte, assinatura, primária (nome e oklch), fonte e raio
+- Autocrítica visual: o que foi achado e mudado
 - Contraste: menor razão no claro e no escuro
 - Como ver: a rota `/design` no preview do PR ou em `npm run dev`
 - Link do PR e: "**Revise e mergeie o PR. O merge é o gate.** Depois, rode `/esteira:prototipo`."

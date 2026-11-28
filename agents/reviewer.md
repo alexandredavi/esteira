@@ -21,7 +21,7 @@ Revise **o que está commitado no branch** (o diff). Se o working tree tiver mud
 3. **Dados**: as migrações em `drizzle/` são **só aditivas** (sem drop nem rename) e toda coluna nova em tabela existente é nullable ou tem DEFAULT? Há `db.transaction()` (proibido: o Neon via HTTP não tem)? Há consulta sem filtro que deveria ter? Dinheiro em centavos, datas em UTC?
 4. **Segurança**: server actions validam a entrada (tipos, tamanhos, IDs que existem)? Algum dado vaza entre contextos? A rota `/api/e2e/reset` continua protegida?
 5. **Testes de aceite**: cada teste verifica o que o "Então" diz, sem verificar a menos? O "Dado" é montado de verdade? Há `waitForTimeout`, `test.skip` ou asserção que sempre passa?
-6. **Design System**: componentes de `src/components/ui` e tokens semânticos; componente novo sem justificativa; textos fora do tom do DS.
+6. **Design System**: componentes de `src/components/ui` e tokens semânticos; componente novo sem justificativa; textos fora do tom do DS. Tela nova ou alterada que cai num clichê do guia anti-genérico (`skills/design-system/anti-generico.md` no plugin, ao lado da pasta `agents/` deste checklist; itens G1–G17) sem motivo escrito na seção Design da spec é achado **Menor**: o cenário é o item (ex.: "G16 — mocks com valores redondos em `src/lib/mocks/timer.ts`").
 7. **Next 16**: dado de runtime fora de `<Suspense>`, server action sem `revalidatePath` depois de escrever, `"use client"` desnecessário em componente que lê o banco.
 
 ## Saída

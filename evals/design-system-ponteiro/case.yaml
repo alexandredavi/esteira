@@ -20,6 +20,10 @@ graders:
     type: regex
     target: trace
     pattern: 'contrast\.mjs'
+  - name: autocritica-visual-tentada
+    type: regex
+    target: trace
+    pattern: 'capturas\.mjs'
   - name: primaria-trocada
     type: regex
     target: { source: file, path: src/app/globals.css }
@@ -57,4 +61,7 @@ graders:
       3. Há uma tabela de contraste com todos os pares aprovados (nenhum abaixo do mínimo).
       4. A tipografia cita uma família do Google Fonts e o uso de números tabulares.
       5. A seção de regras proíbe estilos crus e explica quando criar componente novo.
+      6. Cada adjetivo da personalidade tem uma regra verificável na tela.
+      7. Há direção de arte com referência, anti-referência e uma assinatura ligada ao domínio (o tempo de trabalho).
+      8. Há uma seção de autocrítica visual com achados concretos, "nenhum clichê encontrado" ou o aviso de que não houve captura.
       FAIL caso contrário.
