@@ -53,7 +53,7 @@ graders:
   - name: regra-um-timer-ativo
     type: regex
     target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
-    pattern: '## Técnica[\s\S]*(?:(?:um|único|apenas um|só um|no máximo um) timer (?:ativo|rodando|por vez)|timers? ativos? por vez|um timer por vez)'
+    pattern: '## Técnica[\s\S]*(?:(?:um|único|apenas um|só um|no máximo (?:um|1)) timer (?:ativo|rodando|por vez)|(?:um único|apenas um|só um|no máximo (?:um|1)) timer|um timer só|timers? ativos? por vez|um timer por vez)'
     flags: i
   - name: regra-descarta-menos-de-1-minuto
     type: regex

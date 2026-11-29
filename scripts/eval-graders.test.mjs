@@ -54,7 +54,7 @@ const MUTACOES = {
     "plano-cobre-todos-os-acs": (t) => t.replace(/AC-10\.4/g, "AC-10.x"),
     "modelo-tem-registros-e-projetos": semLinhasNaSecao("### Modelo de dados", /registro|lan[cç]amento/i),
     "modelo-com-tipos-e-regras": trocaNaSecao("### Modelo de dados", /\|\s*Tipo\s*\|/, "| Formato |"),
-    "regra-um-timer-ativo": (t) => t.replace(/(?:um|único|apenas um|só um|no máximo um) timer (?:ativo|rodando|por vez)|timers? ativos? por vez|um timer por vez/gi, "timer"),
+    "regra-um-timer-ativo": (t) => t.replace(/(?:um|único|apenas um|só um|no máximo (?:um|1)) timer (?:ativo|rodando|por vez)|(?:um único|apenas um|só um|no máximo (?:um|1)) timer|um timer só|timers? ativos? por vez|um timer por vez/gi, "timer"),
     "regra-descarta-menos-de-1-minuto": (t) =>
       t.replace(/menos de (?:1|um) min|<\s*1\s*min|>=\s*(?:1\b|60\b)|59\s*s/gi, "pouco tempo"),
     "regras-sao-funcoes-de-dominio-com-db": trocaNaSecao("### Regras de negócio", /\(db\b/g, "(input"),
