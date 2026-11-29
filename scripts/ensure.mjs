@@ -214,9 +214,9 @@ export function ensure(feature, opts = {}) {
     applyUpgrade(".github/workflows/esteira-gates.yml", upgradeGates);
     applyUpgrade(".github/workflows/esteira-piloto.yml", (cur) => upgradeWorkflow(cur, {
       latest: "esteira-piloto.yml",
-      legacy: ["esteira-piloto-v1.yml", "esteira-piloto-v2.yml", "esteira-piloto-v3.yml", "esteira-piloto-v4.yml", "esteira-piloto-v5.yml"],
-      keepIf: (c) => c.includes("allowed_bots") && c.includes("ESTEIRA_PILOTO_TOKEN") && c.includes("steps.pre.outputs.skip") && c.includes("esteira-diario") && c.includes("shadcn@4.23.1 view"),
-      note: "O esteira-piloto.yml foi customizado: compare com o template da esteira (allowed_bots: github-actions, ESTEIRA_PILOTO_TOKEN só nos passos que precisam, pré-checagem da story, a espera pelo CI antes do review, o artifact esteira-diario no fim e as consultas ao shadcn (search, view e info) liberadas no passo de dev).",
+      legacy: ["esteira-piloto-v1.yml", "esteira-piloto-v2.yml", "esteira-piloto-v3.yml", "esteira-piloto-v4.yml", "esteira-piloto-v5.yml", "esteira-piloto-v6.yml"],
+      keepIf: (c) => c.includes("allowed_bots") && c.includes("ESTEIRA_PILOTO_TOKEN") && c.includes("steps.pre.outputs.skip") && c.includes("esteira-diario") && c.includes("shadcn@4.23.1 view") && c.includes("gh issue create"),
+      note: "O esteira-piloto.yml foi customizado: compare com o template da esteira (allowed_bots: github-actions, ESTEIRA_PILOTO_TOKEN só nos passos que precisam, pré-checagem da story, a espera pelo CI antes do review, o artifact esteira-diario no fim, as consultas ao shadcn (search, view e info) liberadas no passo de dev e o gh issue create liberado no passo de review, para o review abrir uma issue por achado Importante).",
     }));
   }
 

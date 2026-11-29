@@ -515,3 +515,17 @@ Os três foram configurados no dryrun, no escopo local.
 **Fora deste PR:** o piloto ainda não libera `gh issue create` no passo de review. Este PR foi escrito com o #16 aberto, que levou o `esteira-piloto.yml` de v5 a v6, e mexer nele aqui criaria duas versões "v6". Agora que o #16 entrou, isso vira um PR próprio (v7). Enquanto isso, no piloto, o review lista os Importantes numa seção "A abrir como issue". O bug do try/catch no Pauta continua aberto.
 
 **Ao mesclar a main (#16, #18, #19, #20):** o `autonomia.test.mjs` do #19 barrou o juiz do `review-consistencia`, que tinha uma lista de três critérios. O citar o arquivo e o apontar o formato `{ sucesso, mensagem }` viraram regex (`achado-cita-a-action`, `formato-de-resultado-apontado`), e o juiz ficou com uma pergunta: a regra repetida fora do domínio é Importante ou Bloqueia? O `eval-graders.test.mjs` pediu uma saída ruim para o `regras-no-formato-da-rastreabilidade`: a mutação tira as crases do caminho, que é o que o `traceability.mjs` precisa para achar a regra. As seis specs reais do #19 passam no grader.
+
+## 2026-11-29 — Piloto v7: o review headless abre as issues dos achados Importantes
+
+**O que faltava:** desde a 0.2.0, achado **Importante** vira issue no `/esteira:review`, porque não segura o merge e se perdia no comentário (o do PR #23 do Pauta nunca foi corrigido). No piloto, o passo de review não tinha `gh issue create` nas ferramentas permitidas: o comando era negado e o review caía na seção "A abrir como issue", que depende de alguém ler o comentário, o mesmo problema de antes. Ficou fora do #17 porque o #16 estava levando o mesmo workflow de v5 a v6.
+
+**O que mudou (versão 0.2.1):**
+
+| Mudança | Prova |
+|---|---|
+| `esteira-piloto.yml` v7: o passo de review libera `Bash(gh issue create:*)`. Só criar: nada de editar, fechar ou comentar issues, e dev e testes continuam sem `gh issue` | `scripts/ensure.test.mjs` ("piloto v7: só o passo de review libera gh issue create"): lê os `claude_args` de cada passo, barra `gh issue edit/close/…`, `gh issue:*` e `gh:*`, e confere que, fora a permissão e os comentários, o arquivo é a v6 |
+| A v6 foi para `legacy/esteira-piloto-v6.yml`. O `ensure piloto` (chamado pelo `/esteira:piloto`) troca a v6 sem customização pela v7; a v6 customizada fica como está e o aviso diz que falta o `gh issue create` no review | `scripts/ensure.test.mjs` ("v6 sem customização vira v7; v6 customizada fica e gera aviso; v7 customizada fica sem aviso"), e a v6 entrou no laço que atualiza v2…v6. Tirar a v6 da lista de legados reprova os dois testes |
+| `skills/review/SKILL.md`: no piloto v7 as issues também são abertas. A seção "A abrir como issue" fica para quem roda sem GitHub ou com o comando negado (piloto anterior à v7), e aí o review sugere atualizar com `/esteira:piloto` | Só texto. O grader `importante-fica-para-issue` do eval `review-consistencia` (sem GitHub) continua cobrando a seção |
+
+**O token:** o review usa `ESTEIRA_PILOTO_TOKEN` (o `/esteira:piloto` já pede Issues em Read and write) ou o `github.token`, que tem `issues: write` no job. Nenhuma permissão nova no workflow.
