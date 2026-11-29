@@ -448,3 +448,9 @@ Os três foram configurados no dryrun, no escopo local.
 - O login do Neon MCP falhou com "authorization request expired or is invalid". Recriar o servidor e logar de novo, já com a sessão do console aberta, resolveu.
 - O Next DevTools estourou os 30 s de conexão na primeira vez, porque o `npx` baixa o pacote. No Windows, o comando precisa de `cmd /c`.
 - **O plano supunha o `shadcn docs` e eu só descobri rodando contra o app do dryrun.** O `docs --json` devolve só dois links (doc e exemplo), e ler links exigiria WebFetch. Ele saiu, e o `view` entrou no lugar. O `search` sem registry falha ("No registries are configured"): precisa de `@shadcn`.
+- **O eval `design-system-ponteiro` reprovou duas rodadas seguidas no CI deste PR, sem relação com o shadcn** (o modelo não chegou a consultá-lo).
+  - O sandbox nega o `npm run lint`, e a skill de DS não dizia o que fazer.
+  - Numa rodada, o modelo não registrou o diário; na outra, parou antes do `docs/design/README.md`.
+  - A skill ganhou a mesma regra de "comando negado pelo ambiente" que o protótipo já tinha: termina vitrine, README, autocrítica pelo código e diário, diz o que não foi verificado e não abre o gate.
+  - A prova são os graders `readme-sem-placeholders` e `diario-registrado` do eval, que falharam antes.
+  - O `status-repo-vazio` reprovava pelo mesmo motivo de confusão e foi corrigido no #18.

@@ -91,6 +91,8 @@ npm run build
 
 Os três precisam passar.
 
+**Comando negado pelo ambiente** (permissão recusada, sem `node_modules`, sem rede): **não pare no meio.** Termine a vitrine e o `docs/design/README.md` (passo 5), faça a autocrítica lendo o código da vitrine (passo 6, sem captura) e registre o diário. Diga claramente, no fechamento, no README e no diário, o que **não foi verificado**. Não abra o gate (passo 7) sem os três verdes: diga o que falta para a pessoa rodar.
+
 ## 6. Autocrítica visual
 
 Lint e build não veem se o DS ficou genérico. Olhe a vitrine:
