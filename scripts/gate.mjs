@@ -11,7 +11,7 @@
 //
 // Sempre imprime JSON. Sem git ou sem GitHub, não falha: diz o que ficou salvo e o que falta.
 
-import { existsSync, readFileSync, writeFileSync, mkdtempSync, mkdirSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, mkdtempSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
@@ -56,6 +56,16 @@ export function parseGateMarker(body) {
   return { stage: m[1], stories: m[2] ? m[2].split(",").map(Number) : [] };
 }
 
+// Caminho que saiu do disco mas o git conhece (no HEAD ou no index): uma remoção que o gate tem que commitar,
+// como os arquivos esteira-* que o migrar.mjs apaga. Caminho que nunca foi rastreado continua sendo "não encontrado".
+export function removido(cwd, p) {
+  if (existsSync(join(cwd, p))) return false;
+  const noHead = git(cwd, "ls-tree", "-r", "--name-only", "HEAD", "--", p);
+  if (noHead.ok && noHead.out !== "") return true;
+  const noIndex = git(cwd, "ls-files", "--", p);
+  return noIndex.ok && noIndex.out !== "";
+}
+
 const TEMPLATES = fileURLToPath(new URL("../templates/gates/", import.meta.url));
 
 // Lê um arquivo ou diretório (recursivo) do working tree: [{ path, content }].
@@ -90,7 +100,7 @@ export function openGate(opts) {
   const cwd = resolve(opts.cwd ?? process.cwd());
   const { stage, branch, title } = opts;
   const allowMissing = Boolean(opts["allow-missing"]);
-  const paths = list(opts.paths).filter((p) => !allowMissing || existsSync(join(resolve(opts.cwd ?? process.cwd()), p)));
+  const paths = list(opts.paths).filter((p) => !allowMissing || existsSync(join(cwd, p)) || removido(cwd, p));
   const stories = list(opts.stories).map(Number);
   const closes = list(opts.closes);
   if ([...stories, ...closes.map(Number)].some((n) => !Number.isInteger(n) || n <= 0)) {
@@ -99,7 +109,8 @@ export function openGate(opts) {
   if (!stage || !branch || !title || paths.length === 0) {
     return { ok: false, error: "Obrigatórios: --stage, --branch, --title, --paths" };
   }
-  const missing = paths.filter((p) => !existsSync(join(cwd, p)));
+  const removidos = paths.filter((p) => removido(cwd, p));
+  const missing = paths.filter((p) => !existsSync(join(cwd, p)) && !removidos.includes(p));
   if (missing.length) return { ok: false, error: `Arquivos não encontrados: ${missing.join(", ")}` };
 
   // Lida do working tree, que é a versão que vai para o commit.
@@ -150,6 +161,8 @@ export function openGate(opts) {
         return { ok: false, error: `Não consegui trocar para o branch ${branch}: ${sw.err}` };
       }
       for (const f of snapshot) { mkdirSync(dirname(join(cwd, f.path)), { recursive: true }); writeFileSync(join(cwd, f.path), f.content); }
+      // O stash levou as remoções junto e não é reaplicado: apaga de novo o que tinha saído do disco.
+      for (const p of removidos) rmSync(join(cwd, p), { recursive: true, force: true });
       if (hadChanges) git(cwd, "stash", "drop");
     } else {
       const sw = git(cwd, "switch", "-c", branch, ...pontoDePartida(cwd, baseBranch));
@@ -157,8 +170,16 @@ export function openGate(opts) {
     }
   }
 
-  const add = git(cwd, "add", "--", ...paths);
-  if (!add.ok) return { ok: false, error: `git add falhou: ${add.err}` };
+  // git add -A leva as remoções; o que já saiu do index (git rm) não casa com o git add e vai pelo git rm --cached.
+  const noDisco = paths.filter((p) => !removidos.includes(p));
+  if (noDisco.length) {
+    const add = git(cwd, "add", "-A", "--", ...noDisco);
+    if (!add.ok) return { ok: false, error: `git add falhou: ${add.err}` };
+  }
+  if (removidos.length) {
+    const rm = git(cwd, "rm", "-r", "--cached", "--quiet", "--ignore-unmatch", "--", ...removidos);
+    if (!rm.ok) return { ok: false, error: `git rm falhou: ${rm.err}` };
+  }
   // Só os caminhos da etapa entram no commit, mesmo que haja outras coisas no stage.
   const nothingStaged = git(cwd, "diff", "--cached", "--quiet", "--", ...paths).ok;
   let committed = false;
