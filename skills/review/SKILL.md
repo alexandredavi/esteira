@@ -1,8 +1,8 @@
 ---
 name: review
-description: Etapa de review da esteira. Revisa o PR de uma story numa sessão sem contexto de quem escreveu, com o checklist do revisor da esteira (spec × código, dados, segurança, testes de aceite, DS, Next 16 e consistência com o código que já existe), confere o CI e a rastreabilidade, publica o resultado como comentário de review no PR, abre issue para cada achado Importante e devolve a decisão de merge para a pessoa (o gate humano). Use quando a pessoa disser "/esteira:review", "revisar o PR #N", ou quando o /esteira:status indicar esta etapa.
-argument-hint: "[número do PR — padrão: o PR da story em review]"
-allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(gh pr view *) Bash(gh pr checks *) Bash(gh pr review *) Bash(gh issue create *) Bash(git diff *) Bash(git log *) Bash(git show *) Bash(npm run *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(gh pr view *) PowerShell(gh pr checks *) PowerShell(gh pr review *) PowerShell(gh issue create *) PowerShell(git diff *) PowerShell(git log *) PowerShell(git show *) PowerShell(npm run *) Read Write Glob Grep Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *)
+description: Etapa de review da esteira. Revisa o PR de uma story (e dá parecer no PR de gate de spec) numa sessão sem contexto de quem escreveu, com o checklist do revisor da esteira (spec × código, dados, segurança, testes de aceite, DS, Next 16 e consistência com o código que já existe), confere o CI e a rastreabilidade, publica o resultado como comentário de review no PR, abre issue para cada achado Importante e devolve a decisão de merge para a pessoa (o gate humano). Use quando a pessoa disser "/esteira:review", "revisar o PR #N", ou quando o /esteira:status indicar esta etapa.
+argument-hint: "[número do PR — padrão: o PR da story em review; aceita também um PR de gate de spec]"
+allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.mjs *) Bash(gh pr view *) Bash(gh pr checks *) Bash(gh pr review *) Bash(gh issue create *) Bash(git diff *) Bash(git log *) Bash(git show *) Bash(npm run *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(gh pr view *) PowerShell(gh pr checks *) PowerShell(gh pr review *) PowerShell(gh issue create *) PowerShell(git diff *) PowerShell(git log *) PowerShell(git show *) PowerShell(npm run *) Read Write Glob Grep Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *)
 ---
 
 # /esteira:review
@@ -26,6 +26,10 @@ PR pedido: `$ARGUMENTS`
 2. Com GitHub: `gh pr view <PR> --json number,title,url,headRefName,body,author` e `gh pr checks <PR>`. Guarde o `headRefName` e a situação do CI.
    **Sem GitHub** (`github` diferente de `"ok"`): a revisão é local. O "PR" é o branch `feat/<n>-<slug>` contra o branch padrão, e o resultado fica só em arquivo.
 3. `node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs . --to <headRefName>`. Com `blocking: true`, mostre o `reason` e pergunte.
+4. Procure no corpo do PR o marcador `<!-- esteira:gate stage=<etapa> … -->`:
+   - `stage=spec` → é um **PR de gate de spec**: siga a seção **Parecer no gate de spec** (no fim deste arquivo) no lugar dos passos 1 a 4.
+   - outra etapa que não `dev` (discovery, prd, prototipo…) → diga que o parecer dessa etapa ainda não existe (o plano está em `docs/revisao-assistida.md` do repo da esteira) e **pare**.
+   - sem marcador, ou `stage=dev` → é o PR de uma story: siga os passos abaixo.
 
 Ache a story pelo `Closes #<n>` do corpo do PR ou pelo nome do branch (`feat/<n>-…`) e leia a spec `docs/specs/<n>-<slug>.md`.
 
@@ -99,6 +103,42 @@ Responda curto:
   - **Sem bloqueio e CI verde** → "**A decisão é sua: revise o preview e mergeie o PR. O merge é o gate**, e a issue fecha sozinha. Depois, `/esteira:status` mostra a próxima story."
 
 Não mergeie, não aprove e não corrija código nesta etapa.
+
+## Parecer no gate de spec
+
+O PR de spec só tem documento: não há código, CI de produto nem rastreabilidade a conferir. Seu papel é **facilitar a decisão da pessoa**: dizer o que já está conferido, julgar o que a máquina não confere e separar o que só ela pode decidir. Você não aprova nem mergeia; ela decide.
+
+Se esta conversa escreveu a spec, diga isso e peça para rodar numa sessão nova: não dê parecer sobre o próprio trabalho.
+
+1. Ache a story pelo marcador (`stories=<n>`) e rode com a ferramenta **Bash**:
+
+   ```
+   node ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.mjs docs/specs/<n>-<slug>.md
+   ```
+
+2. Leia com a ferramenta **Read**: a spec inteira; `docs/product/prd.md`; o código do protótipo citado na seção Design (rotas, `src/lib/types/*`, `src/lib/mocks/*`); `src/db/schema.ts`, se existir; a seção Técnica das outras specs com status `spec`, `dev` ou `done`; `docs/arquitetura.md`, se existir; e o checklist `${CLAUDE_PLUGIN_ROOT}/templates/gates/spec.md`.
+3. Para **cada item do checklist**, dê ✅, ⚠️ ou ❌ com a **evidência** (a subseção e o trecho, ou o arquivo e a linha):
+   - Item que o `spec-check` confere: cite o resultado dele e não refaça a conferência.
+   - Item que pede julgamento (os de `pedeJulgamento` no JSON): julgue com evidência. Uma contradição entre a Técnica e um AC é ❌; uma escolha defensável que diverge do padrão sem justificativa é ⚠️.
+4. **O que só você decide** (no máximo 3): escolhas de produto ou trade-offs que a spec fez e que mudam o que a pessoa vai ver ou pagar. Exemplos: arredondar para baixo, descartar dados, travar um limite, adiar um estado. Para cada um, a pergunta em uma linha e a sua recomendação. Se não houver nenhum, diga "nenhuma decisão de produto nova".
+5. **Recomendação:** "mergear", ou "ajustar antes" com a lista do que ajustar. É uma recomendação: a decisão é da pessoa.
+6. Escreva `.esteira/parecer-<PR>.md` com a ferramenta Write:
+
+   ```
+   ## Parecer da esteira — gate de spec #<n> <título da story>
+
+   | Item do checklist | Parecer | Evidência |
+   |---|---|---|
+
+   ### O que só você decide
+   ### Recomendação
+
+   ---
+   Parecer por IA, numa sessão sem contexto de quem escreveu a spec. **A decisão de merge é sua.**
+   ```
+
+   Com GitHub, publique: `gh pr review <PR> --comment --body-file .esteira/parecer-<PR>.md`.
+7. Registre o **Diário da execução** com `--etapa review` e responda curto: o resultado do `spec-check`, os ❌ e ⚠️, as decisões que são da pessoa, a recomendação e o link do parecer. Termine com: "**A decisão é sua: mergeie o PR para aprovar a spec**, ou peça os ajustes com `/esteira:spec <n>`."
 
 ## Diário da execução
 

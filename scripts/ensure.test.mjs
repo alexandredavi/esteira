@@ -169,12 +169,13 @@ test("dry-run F5: piloto v1 e v2 são atualizados; o atual libera só o bot gith
   assert.doesNotMatch(wf, /allowed_bots: "\*"|allowed_bots: \*/);
   assert.match(wf, /ESTEIRA_PILOTO_TOKEN/);
   assert.match(wf, /name: Esperar o CI do PR[\s\S]*name: Review/);
-  for (const v of ["esteira-piloto-v2.yml", "esteira-piloto-v3.yml", "esteira-piloto-v4.yml"]) {
+  for (const v of ["esteira-piloto-v2.yml", "esteira-piloto-v3.yml", "esteira-piloto-v4.yml", "esteira-piloto-v5.yml"]) {
     writeFileSync(join(dir, ".github/workflows/esteira-piloto.yml"), readFileSync(new URL("../templates/app/workflows/legacy/" + v, import.meta.url), "utf8"));
     ensure("piloto", { cwd: dir, "skip-install": true });
     const cur = read(dir, ".github/workflows/esteira-piloto.yml");
     assert.match(cur, /steps.pre.outputs.skip/, v);
     assert.match(cur, /name: esteira-diario/, v);
+    assert.match(cur, /Bash\(npx shadcn@4\.23\.1 view:\*\)/, v);
     // o token nunca fica no env do job inteiro (npm ci, dependências)
     assert.ok(!cur.split("steps:")[0].includes("secrets.ESTEIRA_PILOTO_TOKEN"), `${v}: token no env do job`);
   }

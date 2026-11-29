@@ -27,7 +27,7 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs $ARGUMENTS .
 - `summary` — contagem de épicos e stories por estágio
 - `stories[]` — `number`, `title`, `stage` (`backlog` → `design-review` → `design-approved` → `spec-review` → `ready-for-dev` → `in-review` → `done`), `pr` (o PR de gate ou de dev aberto)
 - `piloto` — `true` quando o piloto automático está instalado no branch padrão
-- `next` — `action` (`run` | `merge` | `wait` | `setup`), `command`, `reason`
+- `next` — `action` (`run` | `merge` | `wait` | `github`), `command`, `reason`. O próximo passo é sempre o `next.command`. Não confunda o comando `/esteira:setup` (a etapa que monta o app) com conectar o GitHub (`action: "github"`).
 
 Não reinterprete o estado por conta própria: o script é a fonte da verdade. Se ele falhar, mostre o erro e pare.
 
@@ -52,7 +52,8 @@ Responda em PT-BR, curto, neste formato:
 
 - `action: "merge"` → o próximo passo é **seu merge** (é o gate humano): no PR indicado (mostre o link) ou, sem GitHub, do `next.branch` no branch padrão. Depois do merge, o comando seguinte destrava.
 - `action: "wait"` → **o piloto cuida desta etapa** no GitHub Actions (dev e testes depois do merge da spec). Diga para acompanhar a aba Actions e o PR `feat/<n>-…`, e que o `next.command` (`--local`) é só para quando o piloto não rodou ou falhou: rodar os dois ao mesmo tempo duplica o trabalho.
-- `action: "setup"` → explique o que configurar (`gh auth login`, criar o repo no GitHub e o remoto) antes de seguir.
+- `action: "github"` → não há comando: explique o que configurar (`gh auth login`, criar o repo no GitHub e o remoto) antes de seguir para o backlog.
+- `action: "run"` com `github` diferente de `"ok"` (antes do backlog) → o próximo passo **continua** sendo o `next.command`. Setup, discovery e PRD funcionam sem GitHub: o gate vira um branch local. Acrescente uma linha avisando que o GitHub será necessário a partir do backlog. Não trate isso como erro nem como contradição.
 - Se houver stories, liste até 5 abaixo da tabela com `#número título — estágio`, priorizando as que estão em review e prontas para dev.
 
 Não rode o próximo comando automaticamente — só indique.

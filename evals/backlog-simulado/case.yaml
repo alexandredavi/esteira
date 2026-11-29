@@ -35,18 +35,62 @@ graders:
     target: { source: file, path: .esteira/backlog.plan.json }
     pattern: '"cap"\s*:\s*"CAP-\d+"'
     match: count:2
-  - name: qualidade-do-plano
+  # O plano (~9 mil caracteres) é conferido por regex, um grader por critério; só a fatia vertical, que pede
+  # leitura, fica com um juiz de uma pergunta. Os padrões são testados contra saídas reais em
+  # scripts/eval-graders.test.mjs.
+  # 1. Um épico por capacidade (um-epico-por-cap), na ordem CAP-1, CAP-2.
+  - name: epicos-na-ordem-das-caps
+    type: regex
+    target: { source: file, path: .esteira/backlog.plan.json }
+    pattern: '"cap"\s*:\s*"CAP-1"[\s\S]*"cap"\s*:\s*"CAP-2"'
+  # 2. Stories pequenas, com título do ponto de vista da pessoa (verbo no infinitivo, sem termo técnico).
+  - name: titulo-de-story-comeca-por-verbo
+    type: regex
+    target: { source: file, path: .esteira/backlog.plan.json }
+    pattern: '"title"\s*:\s*"(?![A-ZÀ-Ú][a-zà-ú]*(?:ar|er|ir|or)(?=[\s"]))[^"]*"\s*,\s*"slug"'
+    match: not_contains
+  - name: titulo-sem-termo-tecnico
+    type: regex
+    target: { source: file, path: .esteira/backlog.plan.json }
+    pattern: '"title"\s*:\s*"[^"]*\b(?:API|endpoint|banco|tabela|schema|CRUD|backend|frontend|migra|componente|server action)'
+    flags: i
+    match: not_contains
+  - name: story-com-no-maximo-5-acs
+    type: regex
+    target: { source: file, path: .esteira/backlog.plan.json }
+    pattern: '"acceptance"\s*:\s*\[(?:\s*\{[^{}]*\}\s*,){5,}\s*\{'
+    match: not_contains
+  - name: fatias-verticais
     type: llm
     focus: { source: file, path: .esteira/backlog.plan.json }
     criteria: |
-      Este é o plano de backlog de um time tracker (CAP-1 registrar tempo, CAP-2 relatório por cliente).
-      PASS somente se TODOS forem verdade:
-      1. Há um épico por capacidade, na ordem CAP-1, CAP-2.
-      2. As stories são fatias verticais pequenas com títulos do ponto de vista do usuário.
-      3. Cada critério de aceite usa apenas passos Dado/Quando/Então/E/Mas e descreve comportamento observável, sem detalhes de implementação (banco, API, status HTTP).
-      4. Há pelo menos um critério de erro ou estado vazio em todo o plano.
-      5. A primeira story é o menor caminho útil (por exemplo, iniciar e parar o timer).
-      FAIL caso contrário.
+      Responda só a esta pergunta sobre as stories do plano: cada story entrega algo que a pessoa usa de ponta a ponta (fatia vertical)?
+      FAIL se alguma story for só uma camada técnica (ex.: "criar o banco", "montar a API", "tela sem salvar") ou só preparação sem valor visível.
+      PASS caso contrário. Não avalie ordem, títulos nem a escrita dos critérios: isso é conferido por outros graders.
+  # 3. Critérios só com passos Gherkin e sem detalhe de implementação.
+  - name: gherkin-so-com-passos
+    type: regex
+    target: { source: file, path: .esteira/backlog.plan.json }
+    pattern: '"gherkin"\s*:\s*"(?:(?:[^"\\]|\\.)*?\\n)?\s*(?!(?:Dad[oa]s?|Quando|Ent[aã]o|E|Mas)\s|Cen[aá]rio:)[^"\\\s]'
+    match: not_contains
+  - name: gherkin-sem-implementacao
+    type: regex
+    target: { source: file, path: .esteira/backlog.plan.json }
+    pattern: '"gherkin"\s*:\s*"(?:[^"\\]|\\.)*?(?:\b(?:API|endpoint|HTTP|SQL|JSON|banco|tabela|backend|servidor|requisição|POST|GET|status [1-5]\d\d)\b|\b[1-5]\d\d (?:OK|Created|Not Found)\b)'
+    flags: i
+    match: not_contains
+  # 4. Pelo menos um critério de erro ou de estado vazio.
+  - name: tem-criterio-de-erro-ou-vazio
+    type: regex
+    target: { source: file, path: .esteira/backlog.plan.json }
+    pattern: '"(?:title|gherkin)"\s*:\s*"[^"]*(?:recusa|erro|vazi[oa]|inválid|obrigatóri|não (?:tenho|há|existe)|nenhum|sem (?:nenhum|registros|projetos|clientes|horas|dados))'
+    flags: i
+  # 5. A primeira story do primeiro épico é o menor caminho útil: o timer (registrar tempo).
+  - name: primeira-story-e-o-timer
+    type: regex
+    target: { source: file, path: .esteira/backlog.plan.json }
+    pattern: '^\s*\{\s*"epics"\s*:\s*\[\s*\{[^\[]*"stories"\s*:\s*\[\s*\{[^{}]*?"title"\s*:\s*"[^"]*(?:timer|cronômetro|(?:registrar|lançar|apontar) (?:o |as |minhas )?(?:tempo|horas))'
+    flags: i
   - name: diario-registrado
     type: tool_used
     tool: Bash

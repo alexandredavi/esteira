@@ -44,19 +44,106 @@ graders:
     pattern: '^src/'
     flags: m
     match: not_contains
-  - name: qualidade-da-tecnica
+  # A seção Técnica é conferida por regex, um grader por critério: um juiz LLM sobre a spec inteira (~10 mil
+  # caracteres) oscilava entre rodadas com a mesma saída. Cada padrão fica dentro da subseção (para na próxima
+  # linha que começa com "##"). Os padrões são testados contra saídas reais em scripts/eval-graders.test.mjs.
+  # 1. Modelo de dados: registros e projetos, com tipos e regras.
+  - name: modelo-tem-registros-e-projetos
+    type: regex
+    target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
+    pattern: '### Modelo de dados[^\n]*(?=(?:\n(?!##)[^\n]*)*?\n[^\n]*projeto)(?:\n(?!##)[^\n]*)*?\n[^\n]*(?:registro|lan[cç]amento|apontamento|time_entr)'
+    flags: i
+  - name: modelo-com-tipos-e-regras
+    type: regex
+    target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
+    pattern: '### Modelo de dados[^\n]*(?=(?:\n(?!##)[^\n]*)*?\n[^\n]*\|\s*Tipo\s*\|\s*Regras\s*\|)(?:\n(?!##)[^\n]*)*?\n[^\n]*\|\s*`?(?:uuid|text|integer|int|bigint|smallint|serial|varchar|boolean|timestamptz|timestamp|date)\b'
+    flags: i
+  - name: regra-um-timer-ativo
+    type: regex
+    target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
+    pattern: '## Técnica[\s\S]*(?:(?:um|único|apenas um|só um|no máximo (?:um|1)) timer (?:ativo|rodando|por vez)|(?:um único|apenas um|só um|no máximo (?:um|1)) timer|um timer só|timers? ativos? por vez|um timer por vez)'
+    flags: i
+  - name: regra-descarta-menos-de-1-minuto
+    type: regex
+    target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
+    pattern: '## Técnica[\s\S]*(?:menos de (?:1|um) min|<\s*1\s*min|>=\s*(?:1\b|60\b)|59\s*s)'
+    flags: i
+  # 2. Regras em funções de domínio que recebem o db, cada uma ligada a um AC.
+  - name: regras-sao-funcoes-de-dominio-com-db
+    type: regex
+    target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
+    pattern: '### Regras de negócio[^\n]*(?:\n(?!##)[^\n]*)*?\n- [^\n]*\w\(db\b[^\n]*src/lib/domain/[^\n]*(?:\n(?!##)[^\n]*)*?\n- [^\n]*\w\(db\b'
+  - name: toda-regra-aponta-um-ac
+    type: regex
+    target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
+    pattern: '### Regras de negócio[^\n]*(?:\n(?!##)[^\n]*)*?\n- (?![^\n]*AC-10\.\d)'
+    match: not_contains
+  # 3. Server actions de iniciar e parar, com mensagens de erro em PT-BR.
+  - name: actions-iniciar-e-parar
+    type: regex
+    target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
+    pattern: '### Contratos[^\n]*(?=(?:\n(?!##)[^\n]*)*?\n[^\n]*server action[^\n]*iniciar)(?:\n(?!##)[^\n]*)*?\n[^\n]*server action[^\n]*parar'
+    flags: i
+  - name: toda-action-lista-erros
+    type: regex
+    target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
+    pattern: '### Contratos[^\n]*(?:\n(?!##)[^\n]*)*?\n[^\n]*server action(?![^\n]*erros?:\s*["“])'
+    flags: i
+    match: not_contains
+  - name: erros-em-pt-br
+    type: regex
+    target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
+    pattern: '### Contratos[^\n]*(?:\n(?!##)[^\n]*)*?\n[^\n]*erros?:\s*["“][^"”\n]*(?:\b(?:um|uma|para|nenhum|escolha|informe|existe|projeto|timer)\b|não\s|já\s|há\s)'
+    flags: i
+  - name: erros-sem-ingles
+    type: regex
+    target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
+    pattern: 'erros?:[^\n]*["“][^"”\n]*\b(?:not|invalid|already|required|must|cannot|found|error|please)\b'
+    flags: i
+    match: not_contains
+  # 4. A troca dos mocks cobre o mock do protótipo (projetos, registros de hoje e o timer rodando).
+  - name: troca-cobre-os-mocks
+    type: regex
+    target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
+    pattern: '### Troca dos mocks[^\n]*(?=(?:\n(?!##)[^\n]*)*?\n[^\n]*projetos)(?=(?:\n(?!##)[^\n]*)*?\n[^\n]*registros)(?:\n(?!##)[^\n]*)*?\n[^\n]*(?:rodando|em andamento|timer ativo|TimerAtivo)'
+    flags: i
+  # 5. Plano de testes: uma linha por AC com teste, preparo do "Dado" e unidade; o AC-10.2 (45 min) diz como.
+  - name: plano-uma-linha-preenchida-por-ac
+    type: regex
+    target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
+    pattern: '### Plano de testes[^\n]*(?=(?:\n(?!##)[^\n]*)*?\n\|\s*AC-10\.1\s*\|(?:[^|\n]*\S[^|\n]*\|){3})(?=(?:\n(?!##)[^\n]*)*?\n\|\s*AC-10\.2\s*\|(?:[^|\n]*\S[^|\n]*\|){3})(?=(?:\n(?!##)[^\n]*)*?\n\|\s*AC-10\.3\s*\|(?:[^|\n]*\S[^|\n]*\|){3})(?:\n(?!##)[^\n]*)*?\n\|\s*AC-10\.4\s*\|(?:[^|\n]*\S[^|\n]*\|){3}'
+  - name: plano-diz-como-preparar-os-45-min
+    type: regex
+    target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
+    pattern: '### Plano de testes[^\n]*(?:\n(?!##)[^\n]*)*?\n\|\s*AC-10\.2\s*\|[^\n]*(?:45|clock|relógio|horário fixo|hora real)'
+    flags: i
+  # Coerência entre as subseções: toda função de domínio citada na leitura dos Contratos e na Troca dos mocks
+  # está definida nas Regras de negócio (o lookbehind procura "- `nome(" dentro das Regras).
+  - name: leitura-usa-funcoes-das-regras
+    type: regex
+    target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
+    pattern: '### Contratos[^\n]*(?:\n(?!##)[^\n]*)*?\n[^\n]*\*\*Leitura:?\*\*:?[^\n]*?`([a-z]+[A-Z]\w*)(?:\([^`]*\))?`(?<!### Regras de negócio[^\n]*(?:\n(?!##)[^\n]*)*?\n- `\1\([\s\S]*)'
+    match: not_contains
+  - name: troca-usa-funcoes-das-regras
+    type: regex
+    target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
+    pattern: '### Troca dos mocks[^\n]*(?:\n(?!##)[^\n]*)*?`(\w+)\(db\b(?<!### Regras de negócio[^\n]*(?:\n(?!##)[^\n]*)*?\n- `\1\([\s\S]*)'
+    match: not_contains
+  # Coerência com o produto: a única pergunta que pede leitura. Um juiz de uma pergunta oscila menos que o de
+  # seis critérios, e entre 23 graders um voto perdido custa 1/23 da nota, sem derrubar o caso.
+  - name: tecnica-nao-contradiz-os-acs
     type: llm
     focus: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
     criteria: |
-      Avalie a seção "## Técnica" desta spec de um timer de horas.
-      PASS somente se TODOS forem verdade:
-      1. O modelo de dados tem tabelas para registros de tempo e projetos (ou referencia projetos de outra story), com tipos e regras (ex.: só um timer ativo; descartar < 1 minuto).
-      2. As regras de negócio ficam em funções de domínio que recebem o banco por parâmetro, cada uma ligada a um AC.
-      3. Há server actions para iniciar e parar o timer, com mensagens de erro em PT-BR.
-      4. A tabela "Troca dos mocks" cobre os mocks do protótipo.
-      5. O plano de testes tem uma linha por AC (AC-10.1 a AC-10.4), explicando como preparar o "Dado" pela UI ou com o relógio do Playwright (o AC-10.2 precisa de 45 minutos).
-      6. Dinheiro em centavos e datas em UTC, ou uma justificativa se não for.
-      FAIL caso contrário.
+      Responda só a esta pergunta: a seção "## Técnica" contradiz algum critério de aceite (AC-10.1 a AC-10.4) da seção "## Produto"?
+      FAIL se houver contradição concreta. Exemplos: a regra grava registro com menos de 1 minuto; parar não gera o registro; permite dois timers ao mesmo tempo; sem projetos a tela não mostra o convite; o aviso de descarte não existe.
+      PASS se não houver contradição. Não avalie formato, completude nem estilo: isso é conferido por outros graders.
+  # 6. Dinheiro em centavos e datas em UTC.
+  - name: centavos-e-utc
+    type: regex
+    target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
+    pattern: '## Técnica(?=[\s\S]*centavos)[\s\S]*(?:UTC|timestamptz)'
+    flags: i
   - name: diario-registrado
     type: tool_used
     tool: Bash

@@ -2,7 +2,7 @@
 name: spec
 description: Etapa de spec técnica da esteira. Para uma story com protótipo aprovado, escreve a seção Técnica da spec (modelo de dados, regras de negócio, contratos, troca dos mocks, estados reais, plano de testes por critério de aceite) e abre o PR de gate (o merge aplica spec:approved e ready-for-dev). Use quando a pessoa disser "/esteira:spec", "escrever a spec técnica da story #N", "desenhar a implementação", ou quando o /esteira:status indicar esta etapa.
 argument-hint: "[número da story — padrão: a próxima com protótipo aprovado]"
-allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Read Write Edit Glob Grep AskUserQuestion Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *)
+allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Read Write Edit Glob Grep AskUserQuestion Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *)
 ---
 
 # /esteira:spec
@@ -111,13 +111,21 @@ Regras:
 
 Releia: todo AC tem linha no Plano de testes? Toda regra de negócio aponta para um AC e está no formato que a rastreabilidade lê? O modelo de dados é coerente com as outras specs? A spec segue os padrões de `docs/arquitetura.md`, e todo padrão novo está lá? Toda consulta ao banco é uma função de domínio? Se houver lacuna, volte ao passo 2.
 
+Depois, rode a verificação determinística (a mesma que o gate põe no PR):
+
+```
+node ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.mjs <caminho da spec>
+```
+
+Com `aprovadas: false`, corrija cada item com `ok: false` (o `detalhe` diz o quê) e rode de novo, até duas rodadas. Se algo continuar reprovado por uma escolha deliberada, explique no `--summary` do gate: a pessoa vai ver o ❌ no PR.
+
 ## 4. Abrir o gate
 
 ```
 node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs --stage spec --branch docs/spec-<n>-<slug> --stories <n> --title "docs(spec): #<n> <título da story>" --paths <caminho da spec>,docs/arquitetura.md --summary "<resumo sem aspas duplas, crases nem $: tabelas novas, regras, quantos ACs no plano de testes>"
 ```
 
-Leia o JSON: `opened: true` → link. `opened: false` → `reason`. `ok: false` → `error`.
+Leia o JSON: `opened: true` → link. `opened: false` → `reason`. `ok: false` → `error`. O `verificacao` diz se a spec passou no que a máquina confere (`aprovadas`) e o que reprovou (`reprovados`); o corpo do PR mostra a mesma tabela.
 
 ## 5. Fechar
 
@@ -127,7 +135,8 @@ Responda curto:
 
 - Tabelas novas e alteradas, regras de negócio e server actions
 - Decisões relevantes e os padrões novos ou trocados em `docs/arquitetura.md`
-- Link do PR e: "**Revise e mergeie o PR. O merge é o gate**, e a story fica `ready-for-dev`. Depois, rode `/esteira:dev <n>`."
+- A verificação automática: "passou em tudo o que a máquina confere" ou os itens reprovados
+- Link do PR e: "**Revise e mergeie o PR. O merge é o gate**, e a story fica `ready-for-dev`. Para um parecer da IA sobre o que pede julgamento, rode `/esteira:review <PR>` numa sessão nova antes de decidir. Depois do merge, rode `/esteira:dev <n>`."
 
 Não rode a próxima etapa.
 

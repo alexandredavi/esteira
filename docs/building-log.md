@@ -408,6 +408,89 @@ Primeiro `/esteira:retro`, sobre a issue [Diário da esteira — 2026-11](https:
 
 **Fora do escopo:** a divergência de produto no dryrun (o aviso da #9 diz "só neste aparelho", e o código guarda no servidor); comandos compostos nas leituras (autorrelatados, sem efeito); "plano sem confirmação" em sessão aberta por outra sessão (é do ambiente).
 
+## 2026-11-29 — CLIs, MCPs e skills das ferramentas: só a CLI de leitura do shadcn entra
+
+**Pergunta do Alexandre:** vale a esteira integrar as CLIs, os servidores MCP e as skills que os fornecedores publicam (GitHub, Vercel, Neon, shadcn, Next.js, Playwright, Drizzle, release-please)?
+
+**Resposta:** nenhum MCP entra no plugin. Nenhum passa nos três filtros ao mesmo tempo:
+- sem credencial no chat nem no CI: os MCPs remotos (GitHub, Vercel, Neon) pedem OAuth ou um token no header;
+- roda no piloto headless;
+- roda no sandbox dos evals, que não roda npm, então os MCPs locais via `npx` não sobem.
+
+Os scripts que devolvem JSON e são testados com fakes continuam sendo a interface com os serviços. Um MCP só complementaria.
+
+**O que entrou:** os comandos de leitura do `shadcn@4.23.1`, a mesma versão fixada no setup, que respondem no estilo do projeto (`base-nova`). São determinísticos, sem credencial, e rodam no piloto.
+- `info --json`: a base e os componentes instalados.
+- `search @shadcn -q <termo> --json`: o catálogo.
+- `view <nome>`: o código de um componente ainda não instalado.
+- `view <nome>-example`: exemplos de uso (cerca de 15 mil caracteres no `card`, por isso só quando precisa).
+- Componente já instalado: a skill manda ler `src/components/ui/<nome>.tsx`, que é o código que vale e funciona sem rede.
+- Liberados em `/esteira:prototipo`, `/esteira:dev` e `/esteira:design-system`, e no passo de dev do piloto (v6; a v5 virou legado e é atualizada pelo `/esteira:piloto`).
+- `versoes.test.mjs`: toda menção a `shadcn@<versão>` nas skills e nos workflows tem de bater com `VERSIONS.shadcn`. Nenhuma skill libera o shadcn sem versão nem um comando que altera o projeto além do `add`.
+- Sem grader de eval para as consultas: o modelo só consulta quando não conhece o componente, então um grader obrigatório seria instável, e o sandbox não roda `npx`.
+
+**Orientação, fora do plugin (na máquina da pessoa, só local):**
+- Next DevTools MCP (`next-devtools-mcp@0.4.2`);
+- Neon MCP com `?readonly=true`, para diagnosticar "Branch limit reached";
+- Vercel MCP, para ler o log de um preview que falhou.
+
+Os três foram configurados no dryrun, no escopo local.
+
+**Não usar junto com a esteira:**
+- o plugin `vercel`, com hooks que injetam skills em todo prompt, telemetria e sobreposição com o `/esteira:deploy`;
+- o plugin `playwright`, com `@latest` e navegador visível;
+- o MCP do GitHub, que pede um PAT no header (o `gh` já faz tudo, com teste);
+- as skills de Drizzle, que são só comunitárias.
+
+**Passos que continuam humanos:** a verificação de conta no Neon e o pop-up do Marketplace pedem login no navegador. A CLI da Vercel recusa comandos destrutivos para agentes, como o `vercel remove` sem `--confirm-name`.
+
+**O que deu errado / surpreendeu:**
+- O login do Neon MCP falhou com "authorization request expired or is invalid". Recriar o servidor e logar de novo, já com a sessão do console aberta, resolveu.
+- O Next DevTools estourou os 30 s de conexão na primeira vez, porque o `npx` baixa o pacote. No Windows, o comando precisa de `cmd /c`.
+- **O plano supunha o `shadcn docs` e eu só descobri rodando contra o app do dryrun.** O `docs --json` devolve só dois links (doc e exemplo), e ler links exigiria WebFetch. Ele saiu, e o `view` entrou no lugar. O `search` sem registry falha ("No registries are configured"): precisa de `@shadcn`.
+- **O eval `design-system-ponteiro` reprovou duas rodadas seguidas no CI deste PR, sem relação com o shadcn** (o modelo não chegou a consultá-lo).
+  - O sandbox nega o `npm run lint`, e a skill de DS não dizia o que fazer.
+  - Numa rodada, o modelo não registrou o diário; na outra, parou antes do `docs/design/README.md`.
+  - A skill ganhou a mesma regra de "comando negado pelo ambiente" que o protótipo já tinha: termina vitrine, README, autocrítica pelo código e diário, diz o que não foi verificado e não abre o gate.
+  - A prova são os graders `readme-sem-placeholders` e `diario-registrado` do eval, que falharam antes.
+  - O `status-repo-vazio` reprovava pelo mesmo motivo de confusão e foi corrigido no #18.
+
+## 2026-11-29 — Revisão assistida nos gates (e não gates que se aprovam sozinhos)
+
+**Pedido:** a esteira deixar de depender de revisão humana nos gates. No meio do desenho, o Alexandre corrigiu o rumo: **quer revisar as etapas na mão, mas com o julgamento da IA para facilitar a decisão.** O auto-merge saiu, e a proposta virou [revisao-assistida.md](revisao-assistida.md): em cada gate, uma verificação determinística, um parecer da IA com evidência e o bloco "o que só você decide". O merge continua da pessoa em todas as etapas.
+
+**O que foi feito (passo 1, só na spec):**
+- `scripts/spec-check.mjs`: confere por máquina 10 itens do checklist do gate de spec. Status, ACs no Produto, Design preenchido, Técnica sem `_Pendente._`, as 8 subseções (ou `Não se aplica: <motivo>`), todo AC numa linha completa do Plano de testes, toda regra apontando um AC da story, funções de domínio recebendo o `db` primeiro, toda server action com `erros:` e nenhum AC inventado. O que pede julgamento sai numa lista à parte.
+- `gate.mjs`: o PR de spec traz a tabela da verificação antes do checklist do revisor. Numa revisão de um PR aberto, a versão nova vai como comentário, sem reescrever o corpo. Um item reprovado não impede o PR: a pessoa vê o ❌ e decide.
+- `/esteira:spec` roda a verificação antes do gate e corrige o que reprovar (até duas rodadas).
+- `/esteira:review <PR>` reconhece o PR de spec pelo marcador e publica um **parecer**: item × parecer × evidência, o que só a pessoa decide e uma recomendação, nunca "aprovado".
+- Provas: as três specs reais da story 10 (saídas do eval `spec-timer`, trazidas do PR #19) passam em tudo; uma mutação por item reprova só aquele item; a story de conteúdo com "Não se aplica: <motivo>" passa; CRLF e BOM não mudam nada. Um teste impede que spec, review, dev, testes e piloto liberem `gh pr merge`, `--approve` ou `gh api`.
+
+**O que deu errado / surpreendeu:**
+- No primeiro teste, a mutação "tirar a linha do AC-10.3 do plano" tirou a linha da tabela do **Design**, que vem antes e tem o mesmo formato. O script estava certo e o teste errado: as mutações agora mexem só depois de `### Plano de testes`.
+- De novo um script inline com escapes (`\|`, `\n`) dentro de heredoc quebrou. Voltei para o Edit, como o diário já mandava.
+- O desenho do auto-merge, antes do Alexandre corrigir o rumo, mostrou uma armadilha: um merge feito pelo `GITHUB_TOKEN` não dispara o `esteira-gates`, então o auto-merge teria de ser ligado com o token da pessoa. Ficou registrado em "Fora desta proposta".
+
+**A conferir:** "PR obrigatório com 0 aprovações" barra o push direto, mas talvez não barre o token do piloto de **mergear** pela API. Se não barrar, o gate humano hoje é garantido por instrução, não por máquina.
+
+**Decisão:** o parecer automático em todo PR de gate (passo 2) fica desligado por padrão, por etapa numa variável do repo, porque custa como um review (US$ 0,97 a 1,07 por PR nas medições).
+
+## 2026-11-29 — Juízes LLM instáveis trocados por regex
+
+**Contexto:** o job "Evals das skills" ficava vermelho em PRs que não mexem nas skills avaliadas (o #16, das consultas ao shadcn). Baixei o `eval-results.json` de 5 rodadas: o juiz recebe o arquivo inteiro, e o `focus` não consegue isolar uma seção.
+
+| Grader | O que as rodadas mostraram | Agora |
+|---|---|---|
+| `spec-timer` / `qualidade-da-tecnica` (spec de ~10 mil caracteres, 6 critérios num juiz) | PPP, FPF, FFP, PPP, PFF para specs equivalentes | 14 regex, uma por critério, cada uma presa à sua subseção; 2 regex de coerência entre subseções (toda função citada na leitura e na troca dos mocks existe nas Regras); um juiz de **uma** pergunta: a Técnica contradiz algum AC? |
+| `status-repo-vazio` / `formato.md` (resposta curta) | FFF e PFF para respostas que atendiam ao critério. Era o que derrubava o job: o caso tinha 3 graders, e um voto perdido dava nota 0,67 | 4 regex: tabela com App, Discovery e PRD pendentes; linha "Próximo passo" com `/esteira:setup`; PT-BR; nenhuma afirmação de ter criado algo (com "não criei" permitido) |
+| `backlog-simulado` / `qualidade-do-plano` | O único FFF **não era ruído**: nessa rodada a primeira story era "Cadastrar cliente e projeto", não o timer. Nas outras 4, PPP | 8 regex (ordem das CAPs, título com verbo, sem termo técnico, no máximo 5 ACs, só passos Gherkin, sem detalhe de implementação, critério de erro ou vazio, primeira story é o timer) + um juiz de **uma** pergunta: as stories são fatias verticais? |
+
+**Como sei que as regex não passam por vácuo:** o `scripts/eval-graders.test.mjs` aplica os padrões às saídas reais do CI (`scripts/eval-graders/<caso>/boa-*`): todas passam. Para cada grader há uma saída ruim (uma mutação da boa ou um arquivo real, como o plano com o cadastro primeiro), e o grader precisa reprová-la. Ele já pegou um padrão meu errado antes de qualquer rodada paga. Na terceira rodada, o `regra-um-timer-ativo` reprovou uma spec que dizia "garante no máximo um timer" (falso negativo: o padrão exigia "ativo" ou "rodando" depois). A spec virou a fixture `boa-6.md` e o padrão aceita a forma.
+
+**O eval julga sozinho:** quem roda o eval não está lá para ler a saída, então a coerência precisa estar nos graders. A regex confere presença, forma e referências cruzadas. O que pede leitura (contradição com os ACs, fatia vertical) fica com juízes de uma pergunta só, diluídos entre 23 e 15 graders: um voto perdido custa menos de 0,1 na nota e não derruba o caso.
+
+**Para não regredir:** o `scripts/autonomia.test.mjs` entra no `npm test` de todo PR, inclusive os do `/esteira:retro`. Ele barra quatro coisas: um juiz que sozinho derruba um caso (o peso dele precisa caber em 1 − threshold), o que pedia alguém para rodar o CI de novo; um juiz novo com lista de critérios (os 5 antigos estão numa lista de dívida que só diminui); um grader que delega a uma pessoa; e uma skill que pergunta sem dizer como seguir sem resposta. A regra também está no passo 4 do `/esteira:retro` e no README. Isso vale para as verificações; a decisão de cada gate continua sendo o merge da pessoa, como ficou na revisão assistida (entrada acima).
+
 ## 2026-11-29 — Arquitetura imposta por máquina
 
 **Pergunta do Alexandre:** nas etapas de dev e de review, a esteira garante padrões de arquitetura e de design de código para o produto evoluir com consistência, story após story? **Resposta: parcialmente.** O DS, a rastreabilidade de AC e os tipos eram impostos por máquina. As camadas (regra no domínio, action fina, `db` por parâmetro) e os padrões entre stories eram só texto. O dev não lia as specs anteriores, o revisor olhava só o diff contra a spec ("Estilo não conta"), e não havia documento de padrões.
@@ -429,4 +512,6 @@ Primeiro `/esteira:retro`, sobre a issue [Diário da esteira — 2026-11](https:
 | Item 8 do revisor (consistência com o que já existe na mesma camada), e achado Importante vira issue | Eval novo `review-consistencia`: o branch repete a validação na action e muda o formato do resultado, coisas que o lint não pega |
 | A dev SKILL deixou de contradizer a prática (`refresh()` ou `revalidatePath` e tipos, conforme `docs/arquitetura.md`) | Só texto |
 
-**Fora deste PR:** o piloto ainda não libera `gh issue create` no passo de review. O PR #16 também muda o `esteira-piloto.yml` (v5 → v6), e mexer nele aqui criaria duas versões "v6". Enquanto isso, no piloto, o review lista os Importantes numa seção "A abrir como issue". O bug do try/catch no Pauta continua aberto.
+**Fora deste PR:** o piloto ainda não libera `gh issue create` no passo de review. Este PR foi escrito com o #16 aberto, que levou o `esteira-piloto.yml` de v5 a v6, e mexer nele aqui criaria duas versões "v6". Agora que o #16 entrou, isso vira um PR próprio (v7). Enquanto isso, no piloto, o review lista os Importantes numa seção "A abrir como issue". O bug do try/catch no Pauta continua aberto.
+
+**Ao mesclar a main (#16, #18, #19, #20):** o `autonomia.test.mjs` do #19 barrou o juiz do `review-consistencia`, que tinha uma lista de três critérios. O citar o arquivo e o apontar o formato `{ sucesso, mensagem }` viraram regex (`achado-cita-a-action`, `formato-de-resultado-apontado`), e o juiz ficou com uma pergunta: a regra repetida fora do domínio é Importante ou Bloqueia? O `eval-graders.test.mjs` pediu uma saída ruim para o `regras-no-formato-da-rastreabilidade`: a mutação tira as crases do caminho, que é o que o `traceability.mjs` precisa para achar a regra. As seis specs reais do #19 passam no grader.

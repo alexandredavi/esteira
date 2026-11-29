@@ -40,6 +40,7 @@ Os comandos ficam sob o namespace do plugin: `/esteira:status`, `/esteira:discov
 - **O Design System é imposto**: lint barra estilos crus e o review checa o uso de componentes.
 - **A arquitetura é imposta**: o lint barra import fora da camada (domínio sem framework e com o `db` por parâmetro; banco só no domínio), `eslint-disable` não tem efeito em `src/`, o CI barra migração destrutiva e regra de negócio da spec sem teste de unidade, e `docs/arquitetura.md` guarda os padrões que a spec cria e o review cobra.
 - **A esteira aprende com o uso.** Cada etapa deixa uma entrada no [diário](https://github.com/alexandredavi/esteira/issues?q=%22Di%C3%A1rio+da+esteira%22+in%3Atitle): os fatos dos scripts (o que falhou e por quê) e um autorrelato (retrabalho, atritos, desvios, sugestão), sem segredos nem dados pessoais. Repo de produto privado não publica: o diário fica local. `ESTEIRA_DIARIO=0` desliga. O `/esteira:retro` transforma o que se repete em correções.
+- **As verificações rodam sem ninguém olhando; a decisão é sua.** Toda verificação nova é automática: teste, regex ou um juiz LLM de uma pergunta só. O `npm test` de todo PR roda o [`scripts/autonomia.test.mjs`](scripts/autonomia.test.mjs), que barra juiz instável capaz de deixar o CI vermelho sozinho (e pedir alguém para rodar de novo), grader que delega a uma pessoa e skill que pergunta sem saber seguir quando ninguém responde. O merge de cada gate continua seu.
 
 Detalhes no [documento de design](docs/design.md).
 

@@ -6,6 +6,8 @@
 //   --paths docs/product/discovery.md [--summary "texto"] [--stories 12,13] [--closes 12] [--allow-missing] [--cwd repo] [--body-file corpo.md]
 //
 // Corpo do PR: --summary + checklist de templates/gates/<stage>.md + marcador <!-- esteira:gate … -->.
+// No gate de spec, o corpo traz também a verificação determinística (spec-check.mjs), para ajudar a pessoa a
+// decidir; numa revisão de PR já aberto, ela vai como comentário. Nada é aprovado sozinho.
 //
 // Sempre imprime JSON. Sem git ou sem GitHub, não falha: diz o que ficou salvo e o que falta.
 
@@ -14,6 +16,22 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { git, gh, defaultBranch, parseArgs, list, print } from "./lib.mjs";
+import { checkSpecs, secaoVerificacao } from "./spec-check.mjs";
+
+// Verificação determinística da etapa, para ajudar a pessoa a decidir o merge (não aprova nada sozinha).
+// Hoje só a spec tem; as outras etapas estão em docs/revisao-assistida.md.
+export function verificarEtapa(cwd, stage, paths) {
+  if (stage !== "spec") return null;
+  const specs = paths.filter((p) => /^docs\/specs\/[^/]+\.md$/.test(p.replace(/\\/g, "/")));
+  if (!specs.length) return null;
+  const r = checkSpecs(specs, { cwd });
+  if (!r.ok) return null;
+  return {
+    aprovadas: r.aprovadas,
+    reprovados: r.specs.flatMap((s) => s.checks.filter((c) => !c.ok).map((c) => `${s.path}: ${c.titulo} (${c.detalhe})`)),
+    secao: secaoVerificacao(r),
+  };
+}
 
 export function gateMarker(stage, stories) {
   return `<!-- esteira:gate stage=${stage}${stories.length ? ` stories=${stories.join(",")}` : ""} -->`;
@@ -35,8 +53,9 @@ function readTree(cwd, rel) {
   return readdirSync(abs).flatMap((name) => readTree(cwd, `${rel.replace(/\/$/, "")}/${name}`));
 }
 
-// Corpo do PR: resumo (da skill) + checklist da etapa (templates/gates/<etapa>.md) + marcador.
-export function buildBody({ cwd = ".", stage, stories = [], summary, bodyFile, closes = [] }) {
+// Corpo do PR: resumo (da skill) + verificação automática (quando a etapa tem) + checklist da etapa
+// (templates/gates/<etapa>.md) + marcador.
+export function buildBody({ cwd = ".", stage, stories = [], summary, bodyFile, closes = [], verificacao }) {
   const parts = [];
   // "Closes #n" fecha a issue no merge e liga o PR à story (o status mostra a story em review).
   if (closes.length) parts.push(closes.map((n) => `Closes #${n}`).join("\n"));
@@ -44,6 +63,9 @@ export function buildBody({ cwd = ".", stage, stories = [], summary, bodyFile, c
   else {
     parts.push(`## Gate: ${stage}\n\nO merge deste PR é a aprovação humana desta etapa da esteira.`);
     if (summary) parts.push(`### Resumo\n\n${String(summary).trim()}`);
+  }
+  if (verificacao) parts.push(verificacao.trim());
+  if (!bodyFile) {
     const checklist = join(TEMPLATES, `${stage}.md`);
     if (existsSync(checklist)) parts.push(readFileSync(checklist, "utf8").trim());
   }
@@ -67,7 +89,9 @@ export function openGate(opts) {
   const missing = paths.filter((p) => !existsSync(join(cwd, p)));
   if (missing.length) return { ok: false, error: `Arquivos não encontrados: ${missing.join(", ")}` };
 
-  const base = { ok: true, stage, branch, paths, opened: false };
+  // Lida do working tree, que é a versão que vai para o commit.
+  const verif = verificarEtapa(cwd, stage, paths);
+  const base = { ok: true, stage, branch, paths, opened: false, ...(verif ? { verificacao: { aprovadas: verif.aprovadas, reprovados: verif.reprovados } } : {}) };
   if (!git(cwd, "rev-parse", "--is-inside-work-tree").ok) {
     return { ...base, reason: "Não é um repositório git: artefato salvo localmente, sem commit nem PR." };
   }
@@ -143,9 +167,18 @@ export function openGate(opts) {
 
   const existing = gh(cwd, "pr", "list", "--head", branch, "--state", "open", "--json", "number,url");
   const prs = existing.ok ? JSON.parse(existing.out || "[]") : [];
-  if (prs.length) return { ...base, opened: true, existed: true, committed, baseBranch, url: prs[0].url };
+  if (prs.length) {
+    // Revisão de um gate aberto: a verificação da versão nova vai como comentário (o corpo do PR pode ter
+    // anotações da pessoa e não é reescrito).
+    if (verif && committed) {
+      const f = join(mkdtempSync(join(tmpdir(), "esteira-pr-")), "verificacao.md");
+      writeFileSync(f, `${verif.secao.replace(/^### /, "### Nova versão — ")}\n`);
+      gh(cwd, "pr", "comment", prs[0].url, "--body-file", f);
+    }
+    return { ...base, opened: true, existed: true, committed, baseBranch, url: prs[0].url };
+  }
 
-  const body = buildBody({ cwd, stage, stories, summary: opts.summary, bodyFile: opts["body-file"], closes: closes.map(Number) });
+  const body = buildBody({ cwd, stage, stories, summary: opts.summary, bodyFile: opts["body-file"], closes: closes.map(Number), verificacao: verif?.secao });
   const bodyFile = join(mkdtempSync(join(tmpdir(), "esteira-pr-")), "body.md");
   writeFileSync(bodyFile, body);
   const pr = gh(cwd, "pr", "create", "--base", baseBranch, "--head", branch, "--title", title, "--body-file", bodyFile);
