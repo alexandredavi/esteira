@@ -173,7 +173,7 @@ export function setup(opts = {}) {
   const eslintPath = join(cwd, "eslint.config.mjs");
   if (!existsSync(eslintPath)) return fail("eslint.config.mjs não encontrado: o app não foi gerado com --eslint.");
   writeFileSync(eslintPath, patchEslintArch(patchEslintConfig(readFileSync(eslintPath, "utf8"))));
-  steps.push("regras esteira-ds/no-raw-styles e esteira-arch/camadas registradas no ESLint");
+  steps.push("regras esteira-ds/no-raw-styles, esteira-arch/camadas e esteira-arch/aceite registradas no ESLint");
 
   // 4b. Padrões de arquitetura em vigor: a spec técnica lê e atualiza a cada story.
   writeIfMissing(cwd, "docs/arquitetura.md", readFileSync(join(TEMPLATES, "../arquitetura.md"), "utf8"));

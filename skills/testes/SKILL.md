@@ -50,6 +50,7 @@ Regras:
 - **Seletores acessíveis**: `getByRole`, `getByLabel`, `getByText`. `data-testid` só em último caso, e aí acrescente o atributo no componente.
 - **"Dado" pela UI**: crie os dados pela própria interface, como o Plano de testes manda. Para tempo **no navegador**, use o relógio do Playwright (`await page.clock.install()`, `page.clock.fastForward("45:00")`). Ele **não** muda a hora do servidor: se o critério depende de tempo calculado no servidor, o teste de aceite usa a hora real (e calcula o esperado no próprio teste), e a regra fica coberta pelos testes de unidade, como o Plano de testes manda. Sem acesso direto ao banco.
 - Sem `waitForTimeout`: espere por estado visível (`expect(...).toBeVisible()`).
+- **Confira o que o AC diz, no elemento de que ele fala**, com a asserção do Playwright (`toHaveText`, `toContainText`, `not.toContainText`, `toBeVisible`). Não compare o texto inteiro da página ou de uma lista (`page.locator("body")`, `expect(await x.innerText()).toBe(antes)`): a próxima story que acrescenta um texto quebra o teste sem contradizer o AC. "Nada mais muda" vira a conferência de cada item que o AC cita. A regra `esteira-arch/aceite` do lint barra esses dois padrões em `e2e/`.
 
 ## 2. Rodar até ficar verde
 

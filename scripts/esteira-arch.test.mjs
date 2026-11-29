@@ -142,5 +142,42 @@ test("export default nomeado: o lint do produto (import/no-anonymous-default-exp
   const { readFileSync } = await import("node:fs");
   const fonte = readFileSync(new URL("../templates/app/eslint-rules/esteira-arch.mjs", import.meta.url), "utf8");
   assert.doesNotMatch(fonte, /^export default\s*[[{(]/m, "export default de array/objeto literal gera aviso no lint do produto");
-  assert.ok(Array.isArray(configs) && configs.length === 2);
+  assert.ok(Array.isArray(configs) && configs.length === 3);
+});
+
+// Retro 2026-11-29 (3): o e2e AC-14.3 comparava o innerText inteiro da lista e do body. A story seguinte
+// (um contador de progresso) quebrava o teste sem contradizer o AC. O teste confere o que o AC diz, no elemento.
+import { textoInteiro, aceiteConfig } from "../templates/app/eslint-rules/esteira-arch.mjs";
+
+const id = (name) => ({ type: "Identifier", name });
+const membro = (obj, prop) => ({ type: "MemberExpression", object: obj, property: id(prop), computed: false });
+const chamada = (callee, args = []) => ({ type: "CallExpression", callee, arguments: args });
+const aguarda = (arg) => ({ type: "AwaitExpression", argument: arg });
+
+test("aceite: barra page.locator(\"body\") e expect sobre o texto lido do elemento", () => {
+  // page.locator("body")
+  assert.match(textoInteiro(chamada(membro(id("page"), "locator"), [lit("body")])), /página inteira/);
+  // expect(await lista.innerText())
+  assert.match(textoInteiro(chamada(id("expect"), [aguarda(chamada(membro(id("lista"), "innerText")))])), /toHaveText|toContainText/);
+  // expect(await page.locator("li").textContent())
+  assert.ok(textoInteiro(chamada(id("expect"), [aguarda(chamada(membro(chamada(membro(id("page"), "locator"), [lit("li")]), "textContent")))])));
+  // expect(await itens.allInnerTexts())
+  assert.ok(textoInteiro(chamada(id("expect"), [aguarda(chamada(membro(id("itens"), "allInnerTexts")))])));
+});
+
+test("aceite: asserções web-first e o texto lido como valor esperado passam", () => {
+  // await expect(item).toHaveText("Pagar boleto")
+  assert.equal(textoInteiro(chamada(id("expect"), [id("item")])), null);
+  // page.locator("li")
+  assert.equal(textoInteiro(chamada(membro(id("page"), "locator"), [lit("li")])), null);
+  // toContainText(await aviso.innerText()): o e2e da #13, que lê o texto como valor esperado
+  assert.equal(textoInteiro(chamada(membro(chamada(id("expect"), [id("x")]), "toContainText"), [aguarda(chamada(membro(id("aviso"), "innerText")))])), null);
+  // o innerText solto, fora de expect, não é asserção
+  assert.equal(textoInteiro(chamada(membro(id("lista"), "innerText"))), null);
+});
+
+test("aceite: a regra vale em e2e/ e entra no export default", () => {
+  assert.deepEqual(aceiteConfig.files, ["e2e/**/*.ts"]);
+  assert.equal(aceiteConfig.rules["esteira-arch/aceite"], "error");
+  assert.ok(configs.includes(aceiteConfig));
 });

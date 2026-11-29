@@ -280,55 +280,61 @@ async function capturar({ base, itens, telas, pasta, navegador }) {
   try {
     conexao = await cdp(await conectarDevTools(userDataDir, nav));
     const { send, ouvir } = conexao;
-    const { targetId } = await send("Target.createTarget", { url: "about:blank" });
-    const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
-    await send("Page.enable", {}, sessionId);
-    await send("Network.enable", {}, sessionId);
-    await send("Runtime.enable", {}, sessionId);
-
     for (const tela of telas) {
       const t = TELAS[tela];
-      await send("Emulation.setDeviceMetricsOverride", { width: t.width, height: t.height, deviceScaleFactor: 1, mobile: t.mobile }, sessionId);
       for (const { rota, nome, passos } of itens) {
-        const id = nome ? { roteiro: nome } : {};
-        let status = null;
-        const erros = [];
-        const parar = ouvir((m) => {
-          if (m.sessionId !== sessionId) return;
-          if (m.method === "Network.responseReceived" && m.params.type === "Document" && status === null) status = m.params.response.status;
-          if (m.method === "Runtime.exceptionThrown") erros.push(m.params.exceptionDetails?.exception?.description?.split("\n")[0] ?? m.params.exceptionDetails?.text ?? "erro de JavaScript");
-          if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") erros.push(m.params.args.map((a) => a.value ?? a.description ?? "").join(" ").slice(0, 300));
-        });
-        const carregou = new Promise((res) => {
-          const p = ouvir((m) => { if (m.sessionId === sessionId && m.method === "Page.loadEventFired") { p(); res(); } });
-        });
-        const nav2 = await send("Page.navigate", { url: base + rota }, sessionId);
-        if (nav2.errorText) { parar(); capturas.push({ rota, ...id, tela, arquivo: null, status, erros: [nav2.errorText] }); continue; }
-        await comPrazo(carregou, 30000, `A rota ${rota} não terminou de carregar em 30 s.`);
-        // Fontes, hidratação e animações de entrada.
-        await send("Runtime.evaluate", { expression: "document.fonts ? document.fonts.ready.then(() => true) : true", awaitPromise: true }, sessionId);
-        await esperar(700);
-        // Roteiro: os passos rodam antes da foto. Um passo que falha para o roteiro, mas a foto sai (mostra onde parou).
-        let passoFalhou = false;
-        for (const [j, passo] of (passos ?? []).entries()) {
-          try { await comPrazo(executarPasso(send, sessionId, passo), 15000, "o passo não terminou em 15 s"); }
-          catch (e) {
-            const [[k, v]] = Object.entries(passo);
-            erros.push(`passo ${j + 1} (${k}${typeof v === "string" ? ` "${v}"` : ""}): ${e.message}`);
-            passoFalhou = true;
-            break;
+        // Cada captura num contexto de navegador novo: localStorage, sessionStorage, cookies e IndexedDB
+        // de um roteiro não vazam para o próximo (retro 2026-11-29 (3)).
+        const { browserContextId } = await send("Target.createBrowserContext", { disposeOnDetach: true });
+        const { targetId } = await send("Target.createTarget", { url: "about:blank", browserContextId });
+        const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
+        try {
+          await send("Page.enable", {}, sessionId);
+          await send("Network.enable", {}, sessionId);
+          await send("Runtime.enable", {}, sessionId);
+          await send("Emulation.setDeviceMetricsOverride", { width: t.width, height: t.height, deviceScaleFactor: 1, mobile: t.mobile }, sessionId);
+          const id = nome ? { roteiro: nome } : {};
+          let status = null;
+          const erros = [];
+          const parar = ouvir((m) => {
+            if (m.sessionId !== sessionId) return;
+            if (m.method === "Network.responseReceived" && m.params.type === "Document" && status === null) status = m.params.response.status;
+            if (m.method === "Runtime.exceptionThrown") erros.push(m.params.exceptionDetails?.exception?.description?.split("\n")[0] ?? m.params.exceptionDetails?.text ?? "erro de JavaScript");
+            if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") erros.push(m.params.args.map((a) => a.value ?? a.description ?? "").join(" ").slice(0, 300));
+          });
+          const carregou = new Promise((res) => {
+            const p = ouvir((m) => { if (m.sessionId === sessionId && m.method === "Page.loadEventFired") { p(); res(); } });
+          });
+          const nav2 = await send("Page.navigate", { url: base + rota }, sessionId);
+          if (nav2.errorText) { parar(); capturas.push({ rota, ...id, tela, arquivo: null, status, erros: [nav2.errorText] }); continue; }
+          await comPrazo(carregou, 30000, `A rota ${rota} não terminou de carregar em 30 s.`);
+          // Fontes, hidratação e animações de entrada.
+          await send("Runtime.evaluate", { expression: "document.fonts ? document.fonts.ready.then(() => true) : true", awaitPromise: true }, sessionId);
+          await esperar(700);
+          // Roteiro: os passos rodam antes da foto. Um passo que falha para o roteiro, mas a foto sai (mostra onde parou).
+          let passoFalhou = false;
+          for (const [j, passo] of (passos ?? []).entries()) {
+            try { await comPrazo(executarPasso(send, sessionId, passo), 15000, "o passo não terminou em 15 s"); }
+            catch (e) {
+              const [[k, v]] = Object.entries(passo);
+              erros.push(`passo ${j + 1} (${k}${typeof v === "string" ? ` "${v}"` : ""}): ${e.message}`);
+              passoFalhou = true;
+              break;
+            }
           }
+          if (passos?.length) await esperar(700);
+          const { cssContentSize } = await send("Page.getLayoutMetrics", {}, sessionId);
+          const altura = Math.min(ALTURA_MAX, Math.max(t.height, Math.ceil(cssContentSize?.height ?? t.height)));
+          const { data } = await send("Page.captureScreenshot", {
+            format: "png", captureBeyondViewport: true, clip: { x: 0, y: 0, width: t.width, height: altura, scale: 1 },
+          }, sessionId);
+          parar();
+          const arquivo = join(pasta, `${nome ?? slug(rota)}.${tela}.png`);
+          writeFileSync(arquivo, Buffer.from(data, "base64"));
+          capturas.push({ rota, ...id, tela, arquivo, status, erros, ...(passoFalhou ? { passoFalhou } : {}) });
+        } finally {
+          await send("Target.disposeBrowserContext", { browserContextId }).catch(() => {});
         }
-        if (passos?.length) await esperar(700);
-        const { cssContentSize } = await send("Page.getLayoutMetrics", {}, sessionId);
-        const altura = Math.min(ALTURA_MAX, Math.max(t.height, Math.ceil(cssContentSize?.height ?? t.height)));
-        const { data } = await send("Page.captureScreenshot", {
-          format: "png", captureBeyondViewport: true, clip: { x: 0, y: 0, width: t.width, height: altura, scale: 1 },
-        }, sessionId);
-        parar();
-        const arquivo = join(pasta, `${nome ?? slug(rota)}.${tela}.png`);
-        writeFileSync(arquivo, Buffer.from(data, "base64"));
-        capturas.push({ rota, ...id, tela, arquivo, status, erros, ...(passoFalhou ? { passoFalhou } : {}) });
       }
     }
   } finally {
