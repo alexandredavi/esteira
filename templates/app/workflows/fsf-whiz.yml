@@ -1,0 +1,288 @@
+name: fsf-whiz
+
+# Mr. Whiz da fábrica (v9). Roda no GitHub Actions, cada etapa numa sessão nova do Claude Code
+# (o review não viu o trabalho ser feito). Duas etapas:
+#
+# etapa=dev — quando uma story fica pronta para dev (spec aprovada):
+#   /fsf:dev N  →  /fsf:testes N  →  espera o CI do PR  →  /fsf:review (abre uma issue por achado Importante)
+#   →  merge automático (só com a variável FSF_AUTOMERGE=dev)
+#   Sem FSF_AUTOMERGE, o merge continua humano: o Mr. Whiz para no comentário de review do PR.
+#
+# etapa=spec — quando o protótipo da story é aprovado (design:approved):
+#   /fsf:spec N (abre o PR docs/spec-N-*)  →  /fsf:review do PR da spec (parecer como comentário)
+#   O Mr. Whiz NUNCA mergeia o PR da spec, nem com FSF_AUTOMERGE=dev: esse merge é o gate humano. Sem ninguém para
+#   consultar, a spec segue as recomendações e registra cada escolha em "Decisões e riscos"; o parecer as destaca.
+#
+# Disparo:
+# - pelo workflow fsf-gates, quando o PR da spec é mergeado (etapa=dev) ou o do protótipo é mergeado
+#   (etapa=spec, desligado com a variável FSF_WHIZ_SPEC=manual). Labels aplicadas pelo GITHUB_TOKEN não
+#   disparam workflows; workflow_dispatch é a exceção do GitHub;
+# - por uma pessoa: label ready-for-dev numa story (etapa=dev), ou "Run workflow" com o número da story e a etapa;
+# - "Run workflow" com somente_review: revisa de novo o PR aberto da story (depois de uma correção). Na etapa dev,
+#   com FSF_AUTOMERGE=dev, mergeia; pula o dev e os testes. Na etapa spec, dá o parecer de novo no PR da spec.
+#
+# Secrets:
+# - ANTHROPIC_API_KEY (com limite de gasto) ou CLAUDE_CODE_OAUTH_TOKEN (claude setup-token).
+# - FSF_WHIZ_TOKEN (recomendado; obrigatório para o merge automático): token fine-grained da pessoa, só
+#   neste repo, com Contents, Pull requests e Issues (sem Workflows). Com ele, o push e o PR saem como a pessoa e o
+#   CI normal do PR roda nos checks.
+#
+# Variáveis (Settings → Secrets and variables → Actions → Variables):
+# - FSF_AUTOMERGE=dev: o Mr. Whiz mergeia o PR da story quando o review deste job, para o commit atual, não
+#   aponta bloqueio e o CI desse commit está verde. A label fsf:segurar no PR impede o merge. Vale só para o
+#   PR de código: o PR da spec nunca é mergeado pelo Mr. Whiz.
+# - FSF_WHIZ_SPEC=manual: o fsf-gates não dispara a etapa spec quando o protótipo é aprovado (a spec
+#   volta a ser /fsf:spec à mão). "Run workflow" com etapa=spec continua funcionando.
+#
+# Segurança:
+# - O modelo trabalha com esse token durante o dev e os testes. A garantia de que ele não pula o gate é técnica:
+#   a main precisa exigir PR (ruleset sem bypass). O /fsf:whiz confere isso.
+# - O token só existe nos passos que precisam dele (nunca no npm ci nem na instalação de dependências).
+# - O modelo nunca recebe gh pr merge: o merge é um passo de shell que só lê o veredito do review e o CI.
+
+on:
+  workflow_dispatch:
+    inputs:
+      story:
+        description: Número da issue da story
+        required: true
+      etapa:
+        description: "dev: dev, testes, review (e merge automático, se ligado) · spec: spec técnica e parecer (o merge do PR da spec é seu)"
+        type: choice
+        options: [dev, spec]
+        default: dev
+      force:
+        description: Rodar mesmo se já houver um PR aberto para a story nesta etapa
+        type: boolean
+        default: false
+      somente_review:
+        description: Só revisar de novo o PR aberto da story nesta etapa (na dev, mergeia com FSF_AUTOMERGE=dev)
+        type: boolean
+        default: false
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
+  id-token: write
+
+concurrency:
+  group: fsf-whiz-${{ github.event.inputs.story || github.event.issue.number }}-${{ github.event.inputs.etapa || 'dev' }}-${{ github.event.label.name || 'dispatch' }}
+  cancel-in-progress: false
+
+jobs:
+  Mr. Whiz:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.label.name == 'ready-for-dev' && contains(github.event.issue.labels.*.name, 'type:story'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      STORY: ${{ github.event.inputs.story || github.event.issue.number }}
+      # dev (padrão, e o único pela label ready-for-dev) ou spec.
+      ETAPA: ${{ github.event.inputs.etapa || 'dev' }}
+      CI: "1"
+    steps:
+      - name: Pré-checagem
+        id: pre
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ github.event.inputs.force || 'false' }}
+          SO_REVIEW: ${{ github.event.inputs.somente_review || 'false' }}
+          REPO: ${{ github.repository }}
+        run: |
+          if ! [[ "$STORY" =~ ^[0-9]+$ ]]; then echo "::error::Story inválida: '$STORY' (use o número da issue)."; exit 1; fi
+          case "$ETAPA" in
+            dev) prefixo="feat/${STORY}-" ;;
+            spec) prefixo="docs/spec-${STORY}-" ;;
+            *) echo "::error::Etapa inválida: '$ETAPA' (use dev ou spec)."; exit 1 ;;
+          esac
+          echo "prefixo=$prefixo" >> "$GITHUB_OUTPUT"
+          open=$(gh pr list --repo "$REPO" --state open --json headRefName --jq ".[] | select(.headRefName | startswith(\"${prefixo}\")) | .headRefName" | head -n1)
+          if [ "$SO_REVIEW" = "true" ]; then
+            if [ -z "$open" ]; then echo "::error::Nenhum PR aberto para a story #${STORY}: não há o que revisar."; exit 1; fi
+            echo "Só o review do PR aberto ($open)."
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "so_review=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "$open" ] && [ "$FORCE" != "true" ]; then
+            echo "::notice::Já existe um PR aberto para a story #${STORY} ($open). Nada a fazer (use force para rodar de novo, ou somente_review para revisar de novo)."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v5
+        if: steps.pre.outputs.skip != 'true'
+        with:
+          fetch-depth: 0
+          # O push do Mr. Whiz usa este token: com o token da pessoa, o push dispara o CI do PR.
+          token: ${{ secrets.FSF_WHIZ_TOKEN || github.token }}
+      - uses: actions/setup-node@v5
+        if: steps.pre.outputs.skip != 'true'
+        with:
+          node-version: 24
+          cache: npm
+      # A etapa spec não roda código do produto: sem npm ci nem navegador.
+      - if: steps.pre.outputs.skip != 'true' && env.ETAPA == 'dev'
+        run: npm ci
+      - if: steps.pre.outputs.skip != 'true' && steps.pre.outputs.so_review != 'true' && env.ETAPA == 'dev'
+        run: npx playwright install --with-deps chromium
+      - name: Identidade do git
+        if: steps.pre.outputs.skip != 'true'
+        run: |
+          git config user.name "fsf-whiz[bot]"
+          git config user.email "fsf-whiz@users.noreply.github.com"
+
+      - name: Dev (/fsf:dev)
+        if: steps.pre.outputs.skip != 'true' && steps.pre.outputs.so_review != 'true' && env.ETAPA == 'dev'
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.FSF_WHIZ_TOKEN || github.token }}
+          # Disparado pelo fsf-gates (bot github-actions). Só esse bot: "*" deixaria apps externos invocarem a action.
+          allowed_bots: github-actions
+          plugin_marketplaces: https://github.com/alexandredavi/fantastic-software-factory.git
+          plugins: fsf@fsf
+          prompt: "/fsf:dev ${{ env.STORY }}"
+          claude_args: --max-turns 120 --permission-mode acceptEdits --allowedTools "Bash(node:*),Bash(npm run:*),Bash(npx shadcn@4.23.1 add:*),Bash(npx shadcn@4.23.1 view:*),Bash(npx shadcn@4.23.1 search:*),Bash(npx shadcn@4.23.1 info:*),Bash(git rm:*),Bash(git status:*)"
+
+      - name: Testes de aceite (/fsf:testes)
+        if: steps.pre.outputs.skip != 'true' && steps.pre.outputs.so_review != 'true' && env.ETAPA == 'dev'
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.FSF_WHIZ_TOKEN || github.token }}
+          allowed_bots: github-actions
+          plugin_marketplaces: https://github.com/alexandredavi/fantastic-software-factory.git
+          plugins: fsf@fsf
+          prompt: "/fsf:testes ${{ env.STORY }}"
+          claude_args: --max-turns 80 --permission-mode acceptEdits --allowedTools "Bash(node:*),Bash(npm run:*),Bash(npx playwright install chromium),Bash(git rm:*),Bash(git status:*)"
+
+      - name: Spec técnica (/fsf:spec)
+        # Ninguém responde no CI: a spec segue as recomendações e registra cada escolha em "Decisões e riscos"
+        # (a skill sabe que roda no Mr. Whiz pelo status.mjs). Ela abre o PR docs/spec-N-* pelo gate.mjs.
+        if: steps.pre.outputs.skip != 'true' && steps.pre.outputs.so_review != 'true' && env.ETAPA == 'spec'
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.FSF_WHIZ_TOKEN || github.token }}
+          allowed_bots: github-actions
+          plugin_marketplaces: https://github.com/alexandredavi/fantastic-software-factory.git
+          plugins: fsf@fsf
+          prompt: "/fsf:spec ${{ env.STORY }}"
+          claude_args: --max-turns 80 --permission-mode acceptEdits --allowedTools "Bash(node:*),Bash(git status:*)"
+
+      - name: PR da spec
+        id: spec_pr
+        if: steps.pre.outputs.skip != 'true' && env.ETAPA == 'spec'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREFIXO: ${{ steps.pre.outputs.prefixo }}
+        run: |
+          number=$(gh pr list --state open --json number,headRefName --jq ".[] | select(.headRefName | startswith(\"${PREFIXO}\")) | .number" | head -n1 || true)
+          if [ -z "$number" ]; then echo "::warning::Nenhum PR de spec aberto para a story #${STORY}: veja o log do passo da spec."; exit 0; fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          printf '## PR da spec\n\nPR #%s aberto. O Mr. Whiz dá o parecer e para aqui: **o merge do PR da spec é seu** (é o gate). Depois do merge, o Mr. Whiz roda o dev.\n' "$number" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Esperar o CI do PR
+        id: pr
+        if: steps.pre.outputs.skip != 'true' && env.ETAPA == 'dev'
+        # O review só roda depois que o CI do commit do PR termina (verde ou vermelho: o review relata).
+        # github.token (actions: write no job) lê as execuções também em repo privado.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_WHIZ_TOKEN: ${{ secrets.FSF_WHIZ_TOKEN != '' }}
+        run: |
+          pr=$(gh pr list --state open --json number,headRefName --jq ".[] | select(.headRefName | startswith(\"feat/${STORY}-\")) | \"\(.number) \(.headRefName)\"" | head -n1 || true)
+          if [ -z "$pr" ]; then echo "Nenhum PR aberto para a story #${STORY}."; exit 0; fi
+          number="${pr%% *}"
+          branch="${pr#* }"
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          sha=$(git ls-remote origin "refs/heads/$branch" | cut -f1)
+          if [ "$HAS_WHIZ_TOKEN" != "true" ]; then
+            echo "::warning::Sem FSF_WHIZ_TOKEN: o CI deste PR roda pelo workflow_dispatch e não aparece nos checks do PR."
+            gh workflow run ci.yml --ref "$branch" || true
+          fi
+          run=""
+          for i in $(seq 1 30); do
+            run=$(gh run list --workflow ci.yml --commit "$sha" --limit 1 --json databaseId --jq '.[0].databaseId' || true)
+            [ -n "$run" ] && break
+            sleep 10
+          done
+          if [ -z "$run" ]; then
+            echo "::warning::O CI do commit $sha não começou em 5 minutos."
+          else
+            gh run watch "$run" --exit-status --interval 20 || echo "::warning::O CI do PR falhou: o review vai relatar."
+          fi
+          # O merge automático só aceita um review publicado a partir daqui (deste job, não de um passo anterior).
+          echo "inicio_review=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+      - name: Review (/fsf:review)
+        if: steps.pre.outputs.skip != 'true' && (steps.pr.outputs.number != '' || steps.spec_pr.outputs.number != '')
+        # Na etapa spec, o /fsf:review reconhece o gate de spec pelo marcador do PR e publica um parecer (comentário).
+        # Achado Importante vira issue (gh issue create), como no /fsf:review interativo: não segura o merge e se
+        # perderia no comentário. Só criar issue: o review não edita nem fecha issues.
+        # O review termina com o marcador <!-- fsf:review sha=<commit> bloqueia=<sim|nao> -->, que o merge lê.
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.FSF_WHIZ_TOKEN || github.token }}
+          allowed_bots: github-actions
+          plugin_marketplaces: https://github.com/alexandredavi/fantastic-software-factory.git
+          plugins: fsf@fsf
+          prompt: "/fsf:review ${{ steps.pr.outputs.number || steps.spec_pr.outputs.number }}"
+          claude_args: --max-turns 60 --allowedTools "Bash(node:*),Bash(npm run:*),Bash(gh pr view:*),Bash(gh pr checks:*),Bash(gh pr review:*),Bash(gh issue create:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Write"
+
+      - name: Merge automático (FSF_AUTOMERGE=dev)
+        # Passo de shell, sem modelo. Mergeia só se: o review publicado neste job, para o commit atual do PR, traz
+        # bloqueia=nao; o CI desse commit terminou verde; o PR está aberto, não é rascunho e não tem fsf:segurar.
+        # O merge usa o token da pessoa: um merge pelo GITHUB_TOKEN não dispararia o fsf-gates, o CI da main nem
+        # o release-please. --match-head-commit garante que o commit mergeado é o que foi revisado.
+        # Nunca na etapa spec: o merge do PR da spec é o gate humano.
+        if: steps.pre.outputs.skip != 'true' && env.ETAPA == 'dev' && steps.pr.outputs.number != '' && vars.FSF_AUTOMERGE == 'dev'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERGE_TOKEN: ${{ secrets.FSF_WHIZ_TOKEN }}
+          PR: ${{ steps.pr.outputs.number }}
+          INICIO: ${{ steps.pr.outputs.inicio_review }}
+        run: |
+          resumo() { echo "$1"; printf '## Merge automático\n\n%s\n' "$1" >> "$GITHUB_STEP_SUMMARY"; }
+          if [ -z "$MERGE_TOKEN" ]; then resumo "Não mergeado: falta o FSF_WHIZ_TOKEN (um merge pelo GITHUB_TOKEN não dispara o fsf-gates, o CI da main nem o release-please)."; exit 0; fi
+          info=$(gh pr view "$PR" --json state,isDraft,headRefOid,labels,reviews)
+          state=$(jq -r .state <<<"$info")
+          draft=$(jq -r .isDraft <<<"$info")
+          sha=$(jq -r .headRefOid <<<"$info")
+          if [ "$state" != "OPEN" ] || [ "$draft" = "true" ]; then resumo "Não mergeado: o PR #$PR não está aberto e pronto (estado $state, rascunho $draft)."; exit 0; fi
+          if jq -e '.labels[] | select(.name == "fsf:segurar")' <<<"$info" >/dev/null; then resumo "Não mergeado: o PR #$PR tem a label fsf:segurar."; exit 0; fi
+          marca="<!-- fsf:review sha=$sha bloqueia=nao -->"
+          liberado=$(jq --arg m "$marca" --arg t "$INICIO" '[.reviews[] | select(.submittedAt >= $t) | select(.body | contains($m))] | length' <<<"$info")
+          if [ "$liberado" = "0" ]; then resumo "Não mergeado: o review deste job não liberou o commit ${sha:0:7} (bloqueio, CI vermelho ou review ausente). Veja o review no PR #$PR."; exit 0; fi
+          ci=$(gh run list --workflow ci.yml --commit "$sha" --limit 1 --json status,conclusion --jq '.[0] | "\(.status)/\(.conclusion)"' || true)
+          if [ "$ci" != "completed/success" ]; then resumo "Não mergeado: o CI do commit ${sha:0:7} não está verde ($ci)."; exit 0; fi
+          GH_TOKEN="$MERGE_TOKEN" gh pr merge "$PR" --squash --match-head-commit "$sha"
+          resumo "PR #$PR mergeado (squash do commit ${sha:0:7}): review sem bloqueio e CI verde."
+
+      # Diário da fábrica: cada etapa registra o que aconteceu. Daqui o token do Mr. Whiz não alcança o repo da
+      # fábrica, então o diário fica em .fsf/diario/pendentes/ e sobe como artifact (o /fsf:retro lê).
+      - name: Diário da fábrica
+        if: always() && steps.pre.outputs.skip != 'true'
+        run: |
+          if compgen -G ".fsf/diario/pendentes/*.md" > /dev/null; then
+            { echo "## Diário da fábrica"; echo; cat .fsf/diario/pendentes/*.md; } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Nenhuma entrada de diário nesta execução."
+          fi
+      - uses: actions/upload-artifact@v5
+        if: always() && steps.pre.outputs.skip != 'true'
+        with:
+          name: fsf-diario
+          path: .fsf/diario/pendentes/
+          if-no-files-found: ignore
+          retention-days: 90

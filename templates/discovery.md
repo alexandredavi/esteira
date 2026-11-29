@@ -1,6 +1,6 @@
 # Discovery — {{nome_do_produto}}
 
-> Gerado por `/esteira:discovery` em {{data}}. Aprovado quando o PR deste arquivo é mergeado.
+> Gerado por `/fsf:discovery` em {{data}}. Aprovado quando o PR deste arquivo é mergeado.
 
 ## 1. Ideia original
 

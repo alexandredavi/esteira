@@ -630,3 +630,20 @@ Os três foram configurados no dryrun, no escopo local.
 **Limite:** o `ensure` só copia o `eslint-rules/esteira-arch.mjs` quando ele não existe, então a regra `aceite` chega aos produtos antigos só quando alguém recopia o arquivo. O dryrun ainda tem o AC-14.3 com `innerText` e o `body`: o lint fica vermelho até ajustar esse teste.
 
 **Fora do escopo:** o `node_modules` ausente no worktree está previsto na skill. O contraste da borda do Checkbox (`border-input`) foi pego e corrigido pela autocrítica visual da própria etapa (ocorrência única). O alias `cn` do shadcn não deu erro.
+
+## 2026-11-29 — Nome novo — esteira vira Fantastic Software Factory, piloto vira Mr. Whiz
+
+**O que fiz:** troquei o nome do plugin de **esteira** para **Fantastic Software Factory**, com o identificador `fsf` (comandos `/fsf:*`, variáveis `FSF_*`, labels `fsf:*`, pasta `.fsf/`, workflows `fsf-*.yml`, `scripts/fsf/` e regras de lint `fsf-arch` e `fsf-ds` no produto). O piloto automático ganhou nome de personagem de fábrica de doces: **Mr. Whiz** (`/fsf:whiz`, `fsf-whiz.yml`, `FSF_WHIZ_TOKEN`, `FSF_WHIZ_SPEC`). As entradas anteriores deste diário ficam com os nomes da época.
+
+**Migração:** o `/fsf:status` detecta um produto montado com os nomes antigos e manda para o `/fsf:setup`, que roda o `migrar.mjs`. Arquivo do plugin igual a uma versão conhecida vira o template atual. As versões ficam em `templates/app/**/legacy`, que ganhou as cópias da 0.5.2 (`fsf-whiz-v9`, `fsf-gates-v3`, `ci-v4`, `traceability-v2`, `migrate-v1`, `migracoes-v1` e as duas regras de lint). Num arquivo customizado, só os identificadores mudam: o texto do produto não é tocado (um app de aviação tem "piloto"). O `ensure` recusa rodar num produto que ainda não foi migrado.
+
+**Compatibilidade mantida:** o que já está gravado com o nome antigo continua valendo:
+- os marcadores `<!-- esteira:gate|review|diario|retro -->`;
+- as issues "Diário da esteira — AAAA-MM";
+- a marca `-- esteira: destrutiva` nas migrações SQL;
+- a identidade git do piloto antigo nos PRs abertos;
+- a variável `ESTEIRA_MIGRATE` na Vercel, que o `migrate.mjs` novo ainda aceita.
+
+O `whiz-check` aponta secret ou variável do Actions com o nome antigo.
+
+**Limite:** secrets e variáveis do GitHub e da Vercel não são renomeados por script: o secret não pode ser lido. Até ser migrado, um produto continua com o workflow antigo, que instala `esteira@esteira`, e esse plugin não existe mais no marketplace: o piloto antigo falha até alguém rodar o `/fsf:setup`. O repositório do plugin no GitHub virou `alexandredavi/fantastic-software-factory` (o GitHub redireciona o endereço antigo, inclusive o `plugin_marketplaces` dos workflows antigos).

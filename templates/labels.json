@@ -1,5 +1,5 @@
 {
-  "$comment": "Labels canônicas da esteira. /backlog cria estas labels no repo do produto; /esteira lê o estado a partir delas.",
+  "$comment": "Labels canônicas da fábrica. /backlog cria estas labels no repo do produto; /fsf lê o estado a partir delas.",
   "types": [
     { "name": "type:epic", "color": "5319e7", "description": "Épico do backlog" },
     { "name": "type:story", "color": "1d76db", "description": "Story do backlog" }

@@ -11,7 +11,7 @@
 
 Não há stories para listar.
 
-**Próximo passo:** `/esteira:setup`. O `package.json` ainda não existe no branch padrão.
+**Próximo passo:** `/fsf:setup`. O `package.json` ainda não existe no branch padrão.
 
 Antes de rodar o setup, configure o GitHub:
 1. Rode `gh auth login`.

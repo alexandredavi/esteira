@@ -26,4 +26,4 @@ Uma família sans (Geist). Horas e valores sempre com `tabular-nums`.
 
 ## 7. Regras
 
-- Só tokens semânticos (`bg-primary`, `text-muted-foreground`). O lint `esteira-ds/no-raw-styles` barra o resto.
+- Só tokens semânticos (`bg-primary`, `text-muted-foreground`). O lint `fsf-ds/no-raw-styles` barra o resto.

@@ -7,7 +7,7 @@ status: spec
 
 # #10 — Iniciar e parar o timer
 
-> Épico: #2 Registro de tempo com timer · Gerado por `/esteira:backlog`. Cada etapa seguinte preenche a sua seção.
+> Épico: #2 Registro de tempo com timer · Gerado por `/fsf:backlog`. Cada etapa seguinte preenche a sua seção.
 
 ## Produto
 
@@ -90,7 +90,7 @@ Cenário: Sem projetos cadastrados
 Card, Button, Select, Input, Label, Badge, Table, Alert, Skeleton. Novos: nenhum.
 
 ### Mocks
-`src/lib/mocks/tempo.ts` — clientes, projetos (com valor/hora) e registros de hoje. O /esteira:dev troca por dados reais.
+`src/lib/mocks/tempo.ts` — clientes, projetos (com valor/hora) e registros de hoje. O /fsf:dev troca por dados reais.
 
 ## Técnica
 
@@ -166,5 +166,5 @@ A rota `/timer` passa a ler clientes, projetos, o timer ativo e os registros de 
 - Registro de hoje pelo `inicio` em `America/Sao_Paulo` — registros que cruzam a meia-noite ficam no dia em que começaram.
 - Valor/hora copiado para o registro ao parar — mudar o valor do projeto depois não reescreve o histórico.
 - AC-10.2 no E2E usa 1 min reais, não 45 min — o relógio do Playwright não chega ao servidor; os 45 min ficam no teste de unidade com horário fixo. O teste precisa de timeout maior (~90 s).
-- **Risco: dependência de cadastro.** Não há outra spec em `docs/specs` e a spec deste story não define cadastro de cliente/projeto. Os testes de aceite preparam o "Dado" pela UI de cadastro, que precisa estar mergeada antes do `/esteira:dev 10`. Se não estiver, o dev para e avisa em vez de criar acesso direto ao banco nos testes. As tabelas `clientes` e `projetos` acima são o mínimo e devem ser reconciliadas com a story de cadastro.
+- **Risco: dependência de cadastro.** Não há outra spec em `docs/specs` e a spec deste story não define cadastro de cliente/projeto. Os testes de aceite preparam o "Dado" pela UI de cadastro, que precisa estar mergeada antes do `/fsf:dev 10`. Se não estiver, o dev para e avisa em vez de criar acesso direto ao banco nos testes. As tabelas `clientes` e `projetos` acima são o mínimo e devem ser reconciliadas com a story de cadastro.
 - Faltam `AGENTS.md`, `docs/product/prd.md`, as rotas e os mocks do protótipo no repo local; o desenho se baseia na spec e em `src/lib/types/tempo.ts`. Reconferir quando o PRD e o protótipo estiverem no branch padrão.

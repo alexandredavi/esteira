@@ -77,7 +77,7 @@ test("CRLF e BOM (spec salva no Windows) não mudam o resultado", () => {
 });
 
 test("checkSpecs: erros de uso e resultado por arquivo", () => {
-  const dir = mkdtempSync(join(tmpdir(), "esteira-spec-check-"));
+  const dir = mkdtempSync(join(tmpdir(), "fsf-spec-check-"));
   mkdirSync(join(dir, "docs/specs"), { recursive: true });
   writeFileSync(join(dir, "docs/specs/10-timer.md"), real(1));
   writeFileSync(join(dir, "docs/specs/11-ruim.md"), real(1).replace("status: spec", "status: design"));
@@ -91,7 +91,7 @@ test("checkSpecs: erros de uso e resultado por arquivo", () => {
 });
 
 test("seção do PR: itens conferidos, reprovados com motivo e o que fica para o julgamento", () => {
-  const dir = mkdtempSync(join(tmpdir(), "esteira-spec-check-"));
+  const dir = mkdtempSync(join(tmpdir(), "fsf-spec-check-"));
   mkdirSync(join(dir, "docs/specs"), { recursive: true });
   writeFileSync(join(dir, "docs/specs/10-timer.md"), noPlano(real(1), semLinha("AC-10.3")));
   const secao = secaoVerificacao(checkSpecs(["docs/specs/10-timer.md"], { cwd: dir }));
@@ -118,7 +118,7 @@ test("skills: spec e review usam o spec-check, e nenhuma skill aprova ou mergeia
   const review = skill("review");
   assert.match(review, /stage=spec[\s\S]*Parecer no gate de spec/);
   assert.match(review, /## Parecer no gate de spec[\s\S]*A decisão de merge é sua/);
-  for (const s of ["spec", "review", "dev", "testes", "piloto"]) {
+  for (const s of ["spec", "review", "dev", "testes", "whiz"]) {
     assert.doesNotMatch(ferramentas(s), /gh pr merge|--approve|gh api/, `${s} não pode mergear nem aprovar`);
   }
 });
@@ -131,7 +131,7 @@ test("regras-recebem-db: função marcada (pura) passa com aviso; sem a marca co
   assert.deepEqual(falhas(pura), []);
   const semMarca = trocar(real(1), "`obterTimerAtivo(db)` em `src/lib/domain/timer.ts` —", "`normalizarDescricao(texto)` em `src/lib/domain/timer.ts` — função pura de texto,");
   assert.deepEqual(falhas(semMarca), ["regras-recebem-db"], "só a marca (pura) libera: texto solto na descrição não");
-  const { parseRegras } = await import("../templates/app/esteira/traceability.mjs");
+  const { parseRegras } = await import("../templates/app/fsf/traceability.mjs");
   assert.ok(parseRegras(pura).some((r) => r.funcao === "normalizarDescricao" && r.arquivo === "src/lib/domain/timer.ts"), "a marca não tira a regra da rastreabilidade");
 });
 

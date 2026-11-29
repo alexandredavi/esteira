@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Verificação determinística da spec técnica: o que dá para conferir por máquina no checklist do gate de spec
 // (templates/gates/spec.md). Não aprova nada: o resultado vai para o corpo do PR de gate e para o parecer do
-// /esteira:review, e a decisão de merge continua da pessoa.
+// /fsf:review, e a decisão de merge continua da pessoa.
 //
 // node spec-check.mjs <docs/specs/<n>-<slug>.md> [mais specs…] [--cwd repo]
 // → JSON { ok, specs: [{ path, issue, ok, checks: [{ id, ok, titulo, detalhe? }] }] }
@@ -29,7 +29,7 @@ export const PEDE_JULGAMENTO = [
   "O modelo de dados é coerente com as outras specs (nomes, tipos, relacionamentos)",
   "A Técnica não contradiz nenhum critério de aceite",
   "A troca dos mocks cobre tudo o que o protótipo simulava",
-  "As decisões que fogem do padrão da esteira estão justificadas",
+  "As decisões que fogem do padrão da fábrica estão justificadas",
 ];
 
 const semComentarios = (s) => s.replace(/<!--[\s\S]*?-->/g, "");
@@ -190,7 +190,7 @@ export function secaoVerificacao(resultado) {
     for (const c of s.checks) linhas.push(`| ${c.titulo} | ${!c.ok ? `❌ ${cel(c.detalhe)}` : c.aviso ? `⚠️ ${cel(c.aviso)}` : "✅"} |`);
     linhas.push("");
   }
-  linhas.push("**Para o seu julgamento** (a máquina não confere; o `/esteira:review` dá um parecer sobre cada um):", "");
+  linhas.push("**Para o seu julgamento** (a máquina não confere; o `/fsf:review` dá um parecer sobre cada um):", "");
   for (const p of resultado.pedeJulgamento) linhas.push(`- ${p}`);
   return linhas.join("\n");
 }

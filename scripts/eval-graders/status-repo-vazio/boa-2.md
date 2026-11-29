@@ -9,7 +9,7 @@
 | Design System | ⬜ pendente |
 | Stories | backlog 0 · protótipo em review 0 · protótipo aprovado 0 · spec em review 0 · prontas p/ dev 0 · em review 0 · concluídas 0 |
 
-**Próximo passo:** `/esteira:setup`. O `package.json` ainda não existe no branch padrão, então o app precisa ser montado primeiro.
+**Próximo passo:** `/fsf:setup`. O `package.json` ainda não existe no branch padrão, então o app precisa ser montado primeiro.
 
 Setup, discovery e PRD funcionam sem GitHub: o gate vira um branch local. O GitHub só é necessário a partir do backlog. Até lá, rode `gh auth login`, crie o repo no GitHub e adicione o remoto.
 

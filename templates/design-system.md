@@ -1,6 +1,6 @@
 # Design System — {{nome_do_produto}}
 
-> Gerado por `/esteira:design-system` em {{data}} a partir do [discovery](../product/discovery.md). Vitrine: rota `/design`. Aprovado quando o PR é mergeado.
+> Gerado por `/fsf:design-system` em {{data}} a partir do [discovery](../product/discovery.md). Vitrine: rota `/design`. Aprovado quando o PR é mergeado.
 
 ## 1. Identidade
 
@@ -56,10 +56,10 @@
 
 ## 7. Regras
 
-- Use só tokens semânticos (`bg-primary`, `text-muted-foreground`, `rounded-lg`). A regra `esteira-ds/no-raw-styles` barra no lint cores da paleta crua, valores arbitrários de cor, espaçamento, fonte e raio, e cor em `style={{}}`.
+- Use só tokens semânticos (`bg-primary`, `text-muted-foreground`, `rounded-lg`). A regra `fsf-ds/no-raw-styles` barra no lint cores da paleta crua, valores arbitrários de cor, espaçamento, fonte e raio, e cor em `style={{}}`.
 - Antes de criar um componente novo, combine os de `src/components/ui`. Se um componente novo for necessário, ele entra em `src/components/` e é justificado na seção Design da spec.
 - Um token novo é uma mudança de DS: entra em `globals.css` (claro e escuro), passa pelo contraste e é documentado aqui.
-- As telas seguem o guia anti-genérico da esteira (clichês G1–G17). Quebrar um item pede um motivo do discovery, escrito na seção Design da spec.
+- As telas seguem o guia anti-genérico da fábrica (clichês G1–G17). Quebrar um item pede um motivo do discovery, escrito na seção Design da spec.
 
 ## 8. Autocrítica visual
 

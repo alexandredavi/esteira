@@ -7,6 +7,6 @@
 - [ ] A spec segue os padrões de `docs/arquitetura.md`, e todo padrão novo ou trocado está lá
 - [ ] A troca dos mocks cobre tudo o que o protótipo simulava
 - [ ] Os estados reais (vazio, carregando, erro) estão definidos
-- [ ] As decisões que fogem do padrão da esteira estão justificadas
+- [ ] As decisões que fogem do padrão da fábrica estão justificadas
 
-**Ao mergear:** a story recebe `spec:approved` e `ready-for-dev`, e o próximo passo é `/esteira:dev`.
+**Ao mergear:** a story recebe `spec:approved` e `ready-for-dev`, e o próximo passo é `/fsf:dev`.

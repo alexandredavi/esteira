@@ -3,14 +3,14 @@
 //
 // node ensure.mjs db     → Drizzle + PGlite (local/testes) + Neon (produção), src/db/, drizzle.config.ts
 // node ensure.mjs tests  → Vitest + Playwright, e2e/support.ts, rastreabilidade, checagem de migrações, CI v4
-//   db e tests também instalam a regra de camadas (eslint-rules/esteira-arch.mjs, registrada no
+//   db e tests também instalam a regra de camadas (eslint-rules/fsf-arch.mjs, registrada no
 //   eslint.config.mjs) e o docs/arquitetura.md, se faltarem: produtos criados antes delas as ganham no próximo dev.
-// node ensure.mjs deploy → migração no build da Vercel (scripts/esteira/migrate.mjs) + docs/deploy.md
+// node ensure.mjs deploy → migração no build da Vercel (scripts/fsf/migrate.mjs) + docs/deploy.md
 // node ensure.mjs release → release-please (workflow, config e manifest com a versão do package.json)
-// node ensure.mjs piloto → piloto automático (workflow esteira-piloto + gates e CI que o disparam)
+// node ensure.mjs whiz → Mr. Whiz (workflow fsf-whiz + gates e CI que o disparam)
 //   [--cwd repo] [--skip-install]
 //
-// Nunca sobrescreve arquivo existente (exceto o ci.yml, e só se ainda for o template original da esteira).
+// Nunca sobrescreve arquivo existente (exceto o ci.yml, e só se ainda for o template original da fábrica).
 // Imprime JSON com o que mudou e os caminhos para o commit.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -18,6 +18,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs, print } from "./lib.mjs";
 import { mergeGitignore, patchEslintArch, sh } from "./setup.mjs";
+import { temLegado } from "./migrar.mjs";
 
 const T = fileURLToPath(new URL("../templates/app/", import.meta.url));
 
@@ -30,7 +31,7 @@ export const PACKAGES = {
   tests: { deps: [], dev: ["vitest@5.1.2", "@playwright/test@1.65.1", "@types/node@^24"] },
   deploy: { deps: [], dev: [] },
   release: { deps: [], dev: [] },
-  piloto: { deps: [], dev: [] },
+  whiz: { deps: [], dev: [] },
 };
 
 const FILES = {
@@ -45,37 +46,37 @@ const FILES = {
     ["vitest.config.ts", "vitest.config.ts"],
     ["playwright.config.ts", "playwright.config.ts"],
     ["e2e/support.ts", "e2e/support.ts"],
-    ["esteira/traceability.mjs", "scripts/esteira/traceability.mjs"],
-    ["esteira/migracoes.mjs", "scripts/esteira/migracoes.mjs"],
+    ["fsf/traceability.mjs", "scripts/fsf/traceability.mjs"],
+    ["fsf/migracoes.mjs", "scripts/fsf/migracoes.mjs"],
   ],
   deploy: [
-    ["esteira/migrate.mjs", "scripts/esteira/migrate.mjs"],
+    ["fsf/migrate.mjs", "scripts/fsf/migrate.mjs"],
     ["../deploy.md", "docs/deploy.md"],
   ],
   release: [
     ["workflows/release-please.yml", ".github/workflows/release-please.yml"],
     ["release-please-config.json", "release-please-config.json"],
   ],
-  piloto: [],
+  whiz: [],
 };
 const NEXT_CONFIGS = ["next.config.ts", "next.config.mjs", "next.config.js"];
 const RESET_ROUTE = ["api-e2e-reset/route.ts", "src/app/api/e2e/reset/route.ts"];
 // Arquitetura: as camadas impostas pelo lint e os padrões em vigor. Valem para todo produto com código (db e tests).
-const ARCH = [["eslint-rules/esteira-arch.mjs", "eslint-rules/esteira-arch.mjs"], ["../arquitetura.md", "docs/arquitetura.md"]];
+const ARCH = [["eslint-rules/fsf-arch.mjs", "eslint-rules/fsf-arch.mjs"], ["../arquitetura.md", "docs/arquitetura.md"]];
 const COM_ARCH = new Set(["db", "tests"]);
 
 const SCRIPTS = {
   db: { "db:generate": "drizzle-kit generate" },
-  tests: { test: "vitest run", "test:e2e": "playwright test", trace: "node scripts/esteira/traceability.mjs", migracoes: "node scripts/esteira/migracoes.mjs" },
+  tests: { test: "vitest run", "test:e2e": "playwright test", trace: "node scripts/fsf/traceability.mjs", migracoes: "node scripts/fsf/migracoes.mjs" },
   deploy: {},
   release: {},
-  piloto: {},
+  whiz: {},
 };
 
-const GITIGNORE = { db: [".esteira/"], tests: ["test-results/", "playwright-report/", "blob-report/"], deploy: [], release: [], piloto: [".esteira/"] };
+const GITIGNORE = { db: [".fsf/"], tests: ["test-results/", "playwright-report/", "blob-report/"], deploy: [], release: [], whiz: [".fsf/"] };
 
-const MIGRATE = "node scripts/esteira/migrate.mjs";
-/** O build passa a migrar antes do next build (a migração só roda na Vercel com ESTEIRA_MIGRATE=1). */
+const MIGRATE = "node scripts/fsf/migrate.mjs";
+/** O build passa a migrar antes do next build (a migração só roda na Vercel com FSF_MIGRATE=1). */
 export function withMigrateBuild(build) {
   if (!build) return `${MIGRATE} && next build`;
   if (build.includes(MIGRATE)) return build;
@@ -96,7 +97,7 @@ export function patchNextConfig(src) {
 const normalize = (s) => s.replace(/\r\n/g, "\n").trim();
 
 /**
- * Atualiza um workflow da esteira no produto: cria se não existe, troca se ainda é uma versão antiga
+ * Atualiza um workflow da fábrica no produto: cria se não existe, troca se ainda é uma versão antiga
  * SEM customização (igual a um template legado), mantém se já é o atual ou se tem o que precisa (keepIf),
  * e só avisa se foi customizado — nunca sobrescreve trabalho da pessoa.
  */
@@ -110,19 +111,19 @@ export function upgradeWorkflow(current, { latest, legacy, keepIf, note }) {
   const noProduto = versaoDoCabecalho(current);
   const doPlugin = versaoDoCabecalho(content);
   if (noProduto != null && doPlugin != null && noProduto > doPlugin) {
-    return { action: "warn", note: `O ${latest} do produto é a v${noProduto}, mais nova que a v${doPlugin} deste plugin: não mexi. Atualize o plugin (/plugin update esteira@esteira e reinicie a sessão) antes de rodar esta etapa de novo.` };
+    return { action: "warn", note: `O ${latest} do produto é a v${noProduto}, mais nova que a v${doPlugin} deste plugin: não mexi. Atualize o plugin (/plugin update fsf@fsf e reinicie a sessão) antes de rodar esta etapa de novo.` };
   }
   if (keepIf(current)) return { action: "keep" };
   return { action: "warn", note };
 }
 
-/** O "(vN)" do comentário de cabeçalho de um workflow da esteira, ou null. */
+/** O "(vN)" do comentário de cabeçalho de um workflow da fábrica, ou null. */
 function versaoDoCabecalho(texto) {
   const m = /\(v(\d+)\)/.exec(texto.split("\n").slice(0, 6).join("\n"));
   return m ? Number(m[1]) : null;
 }
 
-/** Mesma regra para um script da esteira no produto (scripts/esteira/*): troca só a versão antiga sem customização. */
+/** Mesma regra para um script da fábrica no produto (scripts/fsf/*): troca só a versão antiga sem customização. */
 export function upgradeScript(current, { latest, legacy, note }) {
   const content = readFileSync(join(T, latest), "utf8");
   if (current == null) return { action: "create", content };
@@ -134,9 +135,9 @@ export function upgradeScript(current, { latest, legacy, note }) {
 /** A rastreabilidade v2 também cobra as regras de negócio da spec (código + teste de unidade). */
 export function upgradeTraceability(current) {
   return upgradeScript(current, {
-    latest: "esteira/traceability.mjs",
-    legacy: ["esteira/legacy/traceability-v1.mjs"],
-    note: "scripts/esteira/traceability.mjs foi customizado: compare com o template da esteira (templates/app/esteira/traceability.mjs), que agora também confere as regras de negócio da spec.",
+    latest: "fsf/traceability.mjs",
+    legacy: ["fsf/legacy/traceability-v1.mjs", "fsf/legacy/traceability-v2.mjs"],
+    note: "scripts/fsf/traceability.mjs foi customizado: compare com o template da fábrica (templates/app/fsf/traceability.mjs), que agora também confere as regras de negócio da spec.",
   });
 }
 
@@ -144,27 +145,29 @@ export function upgradeTraceability(current) {
 export function upgradeCi(current) {
   return upgradeWorkflow(current, {
     latest: "ci.yml",
-    legacy: ["ci-v1.yml", "ci-v2.yml", "ci-v3.yml"],
+    legacy: ["ci-v1.yml", "ci-v2.yml", "ci-v3.yml", "ci-v4.yml"],
     keepIf: (c) => c.includes("test:e2e") && c.includes("traceability") && c.includes("workflow_dispatch") && c.includes("migracoes"),
-    note: "O ci.yml foi customizado: acrescente à mão os passos de teste, migrações (scripts/esteira/migracoes.mjs), rastreabilidade e Playwright e o gatilho workflow_dispatch (veja o template da esteira em templates/app/workflows/ci.yml).",
+    note: "O ci.yml foi customizado: acrescente à mão os passos de teste, migrações (scripts/fsf/migracoes.mjs), rastreabilidade e Playwright e o gatilho workflow_dispatch (veja o template da fábrica em templates/app/workflows/ci.yml).",
   });
 }
 
-/** Decide o que fazer com o esteira-gates.yml do produto (a versão atual dispara o piloto). */
+/** Decide o que fazer com o fsf-gates.yml do produto (a versão atual dispara o Mr. Whiz). */
 export function upgradeGates(current) {
   return upgradeWorkflow(current, {
-    latest: "esteira-gates.yml",
-    legacy: ["esteira-gates-v1.yml", "esteira-gates-v2.yml"],
-    keepIf: (c) => c.includes("esteira-piloto.yml") && c.includes("etapa=spec"),
-    note: "O esteira-gates.yml foi customizado: acrescente o disparo do piloto (gh workflow run esteira-piloto.yml quando a spec é aprovada, e com -f etapa=spec quando o protótipo é aprovado, respeitando ESTEIRA_PILOTO_SPEC=manual) e a permissão actions: write (veja templates/app/workflows/esteira-gates.yml).",
+    latest: "fsf-gates.yml",
+    legacy: ["fsf-gates-v1.yml", "fsf-gates-v2.yml", "fsf-gates-v3.yml"],
+    keepIf: (c) => c.includes("fsf-whiz.yml") && c.includes("etapa=spec"),
+    note: "O fsf-gates.yml foi customizado: acrescente o disparo do Mr. Whiz (gh workflow run fsf-whiz.yml quando a spec é aprovada, e com -f etapa=spec quando o protótipo é aprovado, respeitando FSF_WHIZ_SPEC=manual) e a permissão actions: write (veja templates/app/workflows/fsf-gates.yml).",
   });
 }
 
 export function ensure(feature, opts = {}) {
   const cwd = resolve(opts.cwd ?? process.cwd());
-  if (!FILES[feature]) return { ok: false, error: `Camada desconhecida: ${feature}. Use db, tests, deploy, release ou piloto.` };
+  if (!FILES[feature]) return { ok: false, error: `Camada desconhecida: ${feature}. Use db, tests, deploy, release ou whiz.` };
   const pkgPath = join(cwd, "package.json");
-  if (!existsSync(pkgPath)) return { ok: false, error: "Sem package.json: rode /esteira:setup antes." };
+  if (!existsSync(pkgPath)) return { ok: false, error: "Sem package.json: rode /fsf:setup antes." };
+  // Produto montado com os nomes antigos (esteira): migra primeiro, senão a camada nova fica ao lado da antiga.
+  if (temLegado(cwd)) return { ok: false, error: "O produto ainda usa os nomes antigos (esteira): rode /fsf:setup, que migra para fsf, e depois esta etapa de novo." };
 
   const changed = [];
   const notes = [];
@@ -185,8 +188,8 @@ export function ensure(feature, opts = {}) {
     if (existsSync(eslintPath)) {
       const before = readFileSync(eslintPath, "utf8");
       try { eslintPatch = { before, after: patchEslintArch(before) }; }
-      catch (err) { return { ok: false, error: `${err.message} Registre ...esteiraArch (de ./eslint-rules/esteira-arch.mjs) no eslint.config.mjs e rode de novo.` }; }
-    } else notes.push("eslint.config.mjs não encontrado: a regra de camadas (eslint-rules/esteira-arch.mjs) não foi registrada.");
+      catch (err) { return { ok: false, error: `${err.message} Registre ...fsfArch (de ./eslint-rules/fsf-arch.mjs) no eslint.config.mjs e rode de novo.` }; }
+    } else notes.push("eslint.config.mjs não encontrado: a regra de camadas (eslint-rules/fsf-arch.mjs) não foi registrada.");
   }
   const write = (rel, content) => {
     const abs = join(cwd, rel);
@@ -221,15 +224,15 @@ export function ensure(feature, opts = {}) {
     if (r.action === "create" || r.action === "upgrade") write(rel, r.content);
     if (r.action === "warn") notes.push(r.note);
   };
-  if (feature === "tests" || feature === "piloto") applyUpgrade(".github/workflows/ci.yml", upgradeCi);
-  if (feature === "tests") applyUpgrade("scripts/esteira/traceability.mjs", upgradeTraceability);
-  if (feature === "piloto") {
-    applyUpgrade(".github/workflows/esteira-gates.yml", upgradeGates);
-    applyUpgrade(".github/workflows/esteira-piloto.yml", (cur) => upgradeWorkflow(cur, {
-      latest: "esteira-piloto.yml",
-      legacy: ["esteira-piloto-v1.yml", "esteira-piloto-v2.yml", "esteira-piloto-v3.yml", "esteira-piloto-v4.yml", "esteira-piloto-v5.yml", "esteira-piloto-v6.yml", "esteira-piloto-v7.yml", "esteira-piloto-v8.yml"],
-      keepIf: (c) => c.includes("allowed_bots") && c.includes("ESTEIRA_PILOTO_TOKEN") && c.includes("steps.pre.outputs.skip") && c.includes("esteira-diario") && c.includes("shadcn@4.23.1 view") && c.includes("gh issue create") && c.includes("ESTEIRA_AUTOMERGE") && c.includes("somente_review") && c.includes("/esteira:spec"),
-      note: "O esteira-piloto.yml foi customizado: compare com o template da esteira (allowed_bots: github-actions, ESTEIRA_PILOTO_TOKEN só nos passos que precisam, pré-checagem da story, a espera pelo CI antes do review, o artifact esteira-diario no fim, as consultas ao shadcn (search, view e info) liberadas no passo de dev, o gh issue create liberado no passo de review, o input somente_review para revisar de novo o PR aberto, o passo de merge automático com ESTEIRA_AUTOMERGE=dev e o input etapa com a etapa spec, que roda /esteira:spec e o parecer e nunca mergeia o PR da spec).",
+  if (feature === "tests" || feature === "whiz") applyUpgrade(".github/workflows/ci.yml", upgradeCi);
+  if (feature === "tests") applyUpgrade("scripts/fsf/traceability.mjs", upgradeTraceability);
+  if (feature === "whiz") {
+    applyUpgrade(".github/workflows/fsf-gates.yml", upgradeGates);
+    applyUpgrade(".github/workflows/fsf-whiz.yml", (cur) => upgradeWorkflow(cur, {
+      latest: "fsf-whiz.yml",
+      legacy: ["fsf-whiz-v1.yml", "fsf-whiz-v2.yml", "fsf-whiz-v3.yml", "fsf-whiz-v4.yml", "fsf-whiz-v5.yml", "fsf-whiz-v6.yml", "fsf-whiz-v7.yml", "fsf-whiz-v8.yml", "fsf-whiz-v9.yml"],
+      keepIf: (c) => c.includes("allowed_bots") && c.includes("FSF_WHIZ_TOKEN") && c.includes("steps.pre.outputs.skip") && c.includes("fsf-diario") && c.includes("shadcn@4.23.1 view") && c.includes("gh issue create") && c.includes("FSF_AUTOMERGE") && c.includes("somente_review") && c.includes("/fsf:spec"),
+      note: "O fsf-whiz.yml foi customizado: compare com o template da fábrica (allowed_bots: github-actions, FSF_WHIZ_TOKEN só nos passos que precisam, pré-checagem da story, a espera pelo CI antes do review, o artifact fsf-diario no fim, as consultas ao shadcn (search, view e info) liberadas no passo de dev, o gh issue create liberado no passo de review, o input somente_review para revisar de novo o PR aberto, o passo de merge automático com FSF_AUTOMERGE=dev e o input etapa com a etapa spec, que roda /fsf:spec e o parecer e nunca mergeia o PR da spec).",
     }));
   }
 

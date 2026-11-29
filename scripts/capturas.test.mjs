@@ -24,9 +24,9 @@ test("rotas: caminho de disco do Git Bash, URL externa e lista vazia são recusa
   assert.equal(parseRotas(undefined).ok, false);
 });
 
-test("navegador: ESTEIRA_BROWSER manda; senão o primeiro que existe", () => {
-  assert.equal(acharNavegador({ platform: "linux", env: { ESTEIRA_BROWSER: "/opt/c" }, exists: (p) => p === "/opt/c" }), "/opt/c");
-  assert.equal(acharNavegador({ platform: "linux", env: { ESTEIRA_BROWSER: "/nao" }, exists: () => false }), null);
+test("navegador: FSF_BROWSER manda; senão o primeiro que existe", () => {
+  assert.equal(acharNavegador({ platform: "linux", env: { FSF_BROWSER: "/opt/c" }, exists: (p) => p === "/opt/c" }), "/opt/c");
+  assert.equal(acharNavegador({ platform: "linux", env: { FSF_BROWSER: "/nao" }, exists: () => false }), null);
   assert.equal(acharNavegador({ platform: "linux", env: {}, exists: () => false, which: (n) => (n === "chromium" ? "/usr/bin/chromium" : null) }), "/usr/bin/chromium");
   const win = acharNavegador({ platform: "win32", env: { PROGRAMFILES: "C:\\PF" }, exists: (p) => p.endsWith("msedge.exe") });
   assert.match(win, /msedge\.exe$/);
@@ -41,7 +41,7 @@ test("navegador: headless com DevTools; --no-sandbox só no Linux de CI", () => 
 
 test("sem build e sem --url: pede o npm run build", async () => {
   if (!acharNavegador()) return;
-  const cwd = mkdtempSync(join(tmpdir(), "esteira-cap-"));
+  const cwd = mkdtempSync(join(tmpdir(), "fsf-cap-"));
   const r = await capturas({ cwd, rotas: "design" });
   assert.equal(r.ok, false);
   assert.match(r.error, /npm ci|npm run build/);
@@ -56,7 +56,7 @@ test("captura de verdade num servidor local (pula sem navegador)", { skip: !acha
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${server.address().port}`;
-  const saida = mkdtempSync(join(tmpdir(), "esteira-cap-out-"));
+  const saida = mkdtempSync(join(tmpdir(), "fsf-cap-out-"));
   try {
     const r = await capturas({ rotas: "design?estado=vazio,falta", url: base, saida });
     assert.equal(r.ok, true, r.error);
@@ -77,7 +77,7 @@ test("captura de verdade num servidor local (pula sem navegador)", { skip: !acha
 });
 
 test("sem --url: sobe o app buildado, captura e derruba o servidor (pula sem navegador)", { skip: !acharNavegador() && "sem Chrome/Edge" }, async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "esteira-cap-app-"));
+  const cwd = mkdtempSync(join(tmpdir(), "fsf-cap-app-"));
   mkdirSync(join(cwd, ".next"), { recursive: true });
   writeFileSync(join(cwd, ".next", "BUILD_ID"), "x");
   mkdirSync(join(cwd, "node_modules", "next", "dist", "bin"), { recursive: true });
@@ -92,7 +92,7 @@ test("sem --url: sobe o app buildado, captura e derruba o servidor (pula sem nav
   const r = await capturas({ cwd, rotas: ".", telas: "celular" });
   assert.equal(r.ok, true, r.error);
   assert.equal(r.capturas[0].status, 200);
-  assert.ok(r.capturas[0].arquivo.includes(join(".esteira", "capturas")));
+  assert.ok(r.capturas[0].arquivo.includes(join(".fsf", "capturas")));
   const pid = Number(readFileSync(join(cwd, "pid.txt"), "utf8"));
   await new Promise((res) => setTimeout(res, 500));
   assert.throws(() => process.kill(pid, 0), "o servidor do app ficou rodando");
@@ -127,7 +127,7 @@ test("roteiro de verdade: clica, digita, aperta Enter e fotografa o estado depoi
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${server.address().port}`;
-  const saida = mkdtempSync(join(tmpdir(), "esteira-cap-rot-"));
+  const saida = mkdtempSync(join(tmpdir(), "fsf-cap-rot-"));
   const roteiro = join(saida, "roteiro.json");
   writeFileSync(roteiro, JSON.stringify([
     { nome: "editar-salvo", rota: ".", passos: [{ clicar: "Corrigir" }, { limpar: true }, { digitar: "Novo texto" }, { tecla: "Enter" }, { ver: "Salvo: Novo texto" }] },
@@ -162,7 +162,7 @@ test("cada captura começa sem o localStorage e o sessionStorage da anterior (pu
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${server.address().port}`;
-  const saida = mkdtempSync(join(tmpdir(), "esteira-cap-iso-"));
+  const saida = mkdtempSync(join(tmpdir(), "fsf-cap-iso-"));
   const roteiro = join(saida, "roteiro.json");
   writeFileSync(roteiro, JSON.stringify([
     { nome: "marcar", rota: ".", passos: [{ clicar: "Marcar" }, { ver: "marcada" }] },

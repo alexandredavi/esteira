@@ -47,8 +47,8 @@ export function deployStatus(opts = {}) {
   const notes = [];
   const pkgPath = join(cwd, "package.json");
   const build = existsSync(pkgPath) ? JSON.parse(readFileSync(pkgPath, "utf8")).scripts?.build ?? "" : "";
-  const buildMigrates = build.includes("scripts/esteira/migrate.mjs");
-  if (!buildMigrates) notes.push("O build ainda não migra o banco: rode /esteira:deploy para instalar a migração no build.");
+  const buildMigrates = build.includes("scripts/fsf/migrate.mjs");
+  if (!buildMigrates) notes.push("O build ainda não migra o banco: rode /fsf:deploy para instalar a migração no build.");
 
   const repo = gh(cwd, "repo", "view", "--json", "defaultBranchRef");
   if (!repo.ok) {

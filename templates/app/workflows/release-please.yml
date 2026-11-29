@@ -2,7 +2,7 @@ name: release-please
 
 # A cada push na main, o release-please lê os commits (Conventional Commits, vindos dos títulos
 # dos PRs com squash) e mantém aberto um "Release PR" com a próxima versão e o CHANGELOG.md.
-# Mergear o Release PR é o gate do /esteira:release: cria a tag e a release no GitHub.
+# Mergear o Release PR é o gate do /fsf:release: cria a tag e a release no GitHub.
 
 on:
   push:

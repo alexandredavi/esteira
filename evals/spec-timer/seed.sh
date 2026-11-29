@@ -177,7 +177,7 @@ Uma família sans (Geist). Horas e valores sempre com `tabular-nums`.
 
 ## 7. Regras
 
-- Só tokens semânticos (`bg-primary`, `text-muted-foreground`). O lint `esteira-ds/no-raw-styles` barra o resto.
+- Só tokens semânticos (`bg-primary`, `text-muted-foreground`). O lint `fsf-ds/no-raw-styles` barra o resto.
 EOF
 cat > docs/specs/10-timer-iniciar-parar.md <<'EOF'
 ---
@@ -189,7 +189,7 @@ status: design
 
 # #10 — Iniciar e parar o timer
 
-> Épico: #2 Registro de tempo com timer · Gerado por `/esteira:backlog`. Cada etapa seguinte preenche a sua seção.
+> Épico: #2 Registro de tempo com timer · Gerado por `/fsf:backlog`. Cada etapa seguinte preenche a sua seção.
 
 ## Produto
 
@@ -272,11 +272,11 @@ Cenário: Sem projetos cadastrados
 Card, Button, Select, Input, Label, Badge, Table, Alert, Skeleton. Novos: nenhum.
 
 ### Mocks
-`src/lib/mocks/tempo.ts` — clientes, projetos (com valor/hora) e registros de hoje. O /esteira:dev troca por dados reais.
+`src/lib/mocks/tempo.ts` — clientes, projetos (com valor/hora) e registros de hoje. O /fsf:dev troca por dados reais.
 
 ## Técnica
 
-<!-- Preenchido por /esteira:spec: modelo de dados, contratos, decisões, riscos técnicos. -->
+<!-- Preenchido por /fsf:spec: modelo de dados, contratos, decisões, riscos técnicos. -->
 
 _Pendente._
 EOF

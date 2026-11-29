@@ -9,7 +9,7 @@ import { openGate, gateMarker, parseGateMarker, buildBody } from "./gate.mjs";
 const sh = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
 
 function productRepo({ remote = true } = {}) {
-  const root = mkdtempSync(join(tmpdir(), "esteira-gate-"));
+  const root = mkdtempSync(join(tmpdir(), "fsf-gate-"));
   const dir = join(root, "produto");
   mkdirSync(dir);
   sh(dir, "init", "-q", "-b", "main");
@@ -26,7 +26,7 @@ function productRepo({ remote = true } = {}) {
     sh(dir, "remote", "set-head", "origin", "main");
   }
   const log = join(root, "gh.log");
-  process.env.ESTEIRA_FAKE_GH = log;
+  process.env.FSF_FAKE_GH = log;
   return { dir, root, log, bare: join(root, "origin.git") };
 }
 
@@ -37,9 +37,10 @@ function writeArtifact(dir, path = "docs/product/discovery.md") {
 }
 
 test("marcador de gate ida e volta", () => {
-  assert.equal(gateMarker("spec", [12, 13]), "<!-- esteira:gate stage=spec stories=12,13 -->");
+  assert.equal(gateMarker("spec", [12, 13]), "<!-- fsf:gate stage=spec stories=12,13 -->");
   assert.deepEqual(parseGateMarker(`texto\n${gateMarker("spec", [12, 13])}`), { stage: "spec", stories: [12, 13] });
   assert.deepEqual(parseGateMarker(gateMarker("discovery", [])), { stage: "discovery", stories: [] });
+  assert.deepEqual(parseGateMarker("<!-- esteira:gate stage=spec stories=7 -->"), { stage: "spec", stories: [7] }, "PR aberto antes do nome novo");
   assert.equal(parseGateMarker("sem marcador"), null);
 });
 
@@ -48,8 +49,8 @@ test("corpo do PR: resumo + checklist da etapa + marcador", () => {
   assert.match(body, /## Gate: discovery/);
   assert.match(body, /### Resumo\n\nProduto X para freelancers\./);
   assert.match(body, /### Checklist do revisor/);
-  assert.match(body, /\/esteira:prd/);
-  assert.ok(body.trimEnd().endsWith("<!-- esteira:gate stage=discovery -->"));
+  assert.match(body, /\/fsf:prd/);
+  assert.ok(body.trimEnd().endsWith("<!-- fsf:gate stage=discovery -->"));
 });
 
 test("etapa sem checklist ainda gera corpo válido", () => {
@@ -70,7 +71,7 @@ test("arquivo inexistente é erro", () => {
 });
 
 test("fora de um repo git: salva local, não falha", () => {
-  const dir = mkdtempSync(join(tmpdir(), "esteira-nogit-"));
+  const dir = mkdtempSync(join(tmpdir(), "fsf-nogit-"));
   const path = writeArtifact(dir);
   const r = openGate({ cwd: dir, stage: "discovery", branch: "docs/discovery", title: "t", paths: path });
   assert.equal(r.ok, true);
@@ -103,7 +104,7 @@ test("com remoto: branch a partir do padrão, push e PR com marcador", () => {
   assert.ok(create, "gh pr create não foi chamado");
   assert.deepEqual(create.slice(2, 6), ["--base", "main", "--head", "docs/discovery"]);
   const body = readFileSync(create[create.indexOf("--body-file") + 1], "utf8");
-  assert.match(body, /<!-- esteira:gate stage=discovery -->/);
+  assert.match(body, /<!-- fsf:gate stage=discovery -->/);
 });
 
 test("rodar de novo sem mudanças não cria commit vazio", () => {
@@ -200,19 +201,19 @@ test("revisão F6: reabrir um gate com caminho ignorado não deixa stash nem ind
 
 test("retro 2026-11-29: branch já existe no GitHub com trabalho de outra execução → não commita nem empurra", () => {
   const { dir, root, bare } = productRepo();
-  // Outra execução (ex.: o piloto) já empurrou feat/10-x.
+  // Outra execução (ex.: o Mr. Whiz) já empurrou feat/10-x.
   const outro = join(root, "outro");
   execFileSync("git", ["clone", "-q", bare, outro]);
   sh(outro, "config", "user.email", "bot@example.com");
   sh(outro, "config", "user.name", "bot");
   sh(outro, "switch", "-q", "-c", "feat/10-x");
-  writeFileSync(join(outro, "a.txt"), "do piloto\n");
+  writeFileSync(join(outro, "a.txt"), "do Mr. Whiz\n");
   sh(outro, "add", "a.txt");
-  sh(outro, "commit", "-q", "-m", "piloto");
+  sh(outro, "commit", "-q", "-m", "whiz");
   sh(outro, "push", "-q", "origin", "feat/10-x");
   const remotoAntes = sh(dir, "ls-remote", "origin", "refs/heads/feat/10-x");
 
-  process.env.ESTEIRA_FAKE_GH_PRS = JSON.stringify([{ number: 42, url: "https://github.com/fake/produto/pull/42" }]);
+  process.env.FSF_FAKE_GH_PRS = JSON.stringify([{ number: 42, url: "https://github.com/fake/produto/pull/42" }]);
   try {
     const path = writeArtifact(dir, "src/app/x.ts");
     const r = openGate({ cwd: dir, stage: "dev", branch: "feat/10-x", title: "feat(#10): x", paths: path });
@@ -225,7 +226,7 @@ test("retro 2026-11-29: branch já existe no GitHub com trabalho de outra execu�
     assert.equal(sh(dir, "rev-list", "--count", "HEAD"), "1", "não deveria commitar");
     assert.equal(sh(dir, "ls-remote", "origin", "refs/heads/feat/10-x"), remotoAntes);
   } finally {
-    delete process.env.ESTEIRA_FAKE_GH_PRS;
+    delete process.env.FSF_FAKE_GH_PRS;
   }
 });
 
@@ -291,7 +292,7 @@ test("revisão assistida: revisar um gate de spec aberto comenta a verificação
   const path = specNoRepo(dir);
   const args = { cwd: dir, stage: "spec", branch: "docs/spec-10-timer", stories: "10", title: "t", paths: path };
   openGate(args);
-  process.env.ESTEIRA_FAKE_GH_PRS = JSON.stringify([{ number: 1, url: "https://github.com/fake/produto/pull/1" }]);
+  process.env.FSF_FAKE_GH_PRS = JSON.stringify([{ number: 1, url: "https://github.com/fake/produto/pull/1" }]);
   try {
     writeFileSync(join(dir, path), SPEC_REAL.replace("status: spec", "status: design"));
     const r = openGate(args);
@@ -305,7 +306,7 @@ test("revisão assistida: revisar um gate de spec aberto comenta a verificação
     openGate(args);
     assert.equal(chamadas(log).filter((c) => c[1] === "comment").length, antes);
   } finally {
-    delete process.env.ESTEIRA_FAKE_GH_PRS;
+    delete process.env.FSF_FAKE_GH_PRS;
   }
 });
 

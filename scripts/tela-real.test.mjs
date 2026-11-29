@@ -1,5 +1,5 @@
 // Retro 2026-11-29 (3): no dryrun, o protótipo das stories #14 e #15 refez à mão a simulação em memória
-// que o /esteira:dev da story anterior tinha apagado, e a #15 parou num teste de aceite mais rígido que o AC
+// que o /fsf:dev da story anterior tinha apagado, e a #15 parou num teste de aceite mais rígido que o AC
 // (comparava o texto inteiro da lista). As skills passam o caso adiante: protótipo → spec → dev, e o testes
 // e a arquitetura dizem como escrever o teste de aceite que não quebra com texto novo.
 import { test } from "node:test";
@@ -23,9 +23,9 @@ test("teste mais rígido que o AC: o protótipo registra, a spec decide e o dev 
   assert.ok(read("skills/dev/SKILL.md").includes(AJUSTE), "dev: a exceção ao 'não mexa no teste'");
 });
 
-test("testes e arquitetura: o teste de aceite confere o elemento do AC, e o lint esteira-arch/aceite barra o texto inteiro", () => {
+test("testes e arquitetura: o teste de aceite confere o elemento do AC, e o lint fsf-arch/aceite barra o texto inteiro", () => {
   for (const p of ["skills/testes/SKILL.md", "templates/arquitetura.md", "skills/spec/SKILL.md"]) {
-    assert.ok(read(p).includes("esteira-arch/aceite"), p);
+    assert.ok(read(p).includes("fsf-arch/aceite"), p);
   }
   assert.match(read("skills/testes/SKILL.md"), /page\.locator\("body"\)/);
 });

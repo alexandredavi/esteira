@@ -1,15 +1,16 @@
 #!/usr/bin/env node
-// Coleta o estado da esteira num repo de produto e imprime JSON.
-// Determinístico e sem dependências: a skill /esteira formata a saída.
+// Coleta o estado da fábrica num repo de produto e imprime JSON.
+// Determinístico e sem dependências: a skill /fsf formata a saída.
 //
 // Uso: node status.mjs [diretorio-do-produto]
-// Fixture de testes: ESTEIRA_GH_FIXTURE=<arquivo.json> substitui as chamadas ao gh.
+// Fixture de testes: FSF_GH_FIXTURE=<arquivo.json> substitui as chamadas ao gh.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseGateMarker } from "./gate.mjs";
+import { temLegado } from "./migrar.mjs";
 
 // Etapa do PR de gate aberto → estágio da story enquanto o PR não é mergeado.
 const GATE_REVIEW_STAGE = { prototipo: "design-review", spec: "spec-review" };
@@ -37,7 +38,7 @@ function run(cmd, args, cwd) {
 export function resolveDefault(cwd) {
   if (run("git", ["rev-parse", "--is-inside-work-tree"], cwd) === null) return { name: null, ref: null, fetched: false };
   const hasOrigin = run("git", ["remote", "get-url", "origin"], cwd) !== null;
-  const fetched = hasOrigin && !process.env.ESTEIRA_NO_FETCH && run("git", ["fetch", "--quiet", "origin"], cwd) !== null;
+  const fetched = hasOrigin && !process.env.FSF_NO_FETCH && run("git", ["fetch", "--quiet", "origin"], cwd) !== null;
   let name = run("git", ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"], cwd)?.replace(/^origin\//, "") ?? null;
   if (!name && hasOrigin) {
     const sym = run("git", ["ls-remote", "--symref", "origin", "HEAD"], cwd);
@@ -103,7 +104,7 @@ function pendingLocalBranch(cwd, ref, gateBranch, path) {
 }
 
 function loadGh(cwd) {
-  const fixture = process.env.ESTEIRA_GH_FIXTURE;
+  const fixture = process.env.FSF_GH_FIXTURE;
   if (fixture) return { available: true, ...JSON.parse(readFileSync(fixture, "utf8")) };
 
   if (run("gh", ["--version"], cwd) === null) return { available: false, reason: "gh não instalado" };
@@ -116,7 +117,7 @@ function loadGh(cwd) {
   const prs = JSON.parse(
     run("gh", ["pr", "list", "--state", "open", "--json", "number,title,url,headRefName,headRefOid,body,files,reviews,commits"], cwd) ?? "[]"
   );
-  // Variáveis do Actions (ESTEIRA_AUTOMERGE). Sem permissão para ler, fica vazio: o status só não sabe do merge automático.
+  // Variáveis do Actions (FSF_AUTOMERGE). Sem permissão para ler, fica vazio: o status só não sabe do merge automático.
   const variables = JSON.parse(run("gh", ["variable", "list", "--json", "name,value"], cwd) ?? "[]");
   return { available: true, issues, prs, variables };
 }
@@ -146,14 +147,16 @@ function linkedIssues(pr) {
   return [...nums];
 }
 
-// Identidade git do piloto (esteira-piloto.yml): um commit dela no PR = o PR veio do piloto, que revisa no fim do job.
-export const PILOTO_EMAIL = "esteira-piloto@users.noreply.github.com";
+// Identidade git do Mr. Whiz (fsf-whiz.yml): um commit dela no PR = o PR veio do Mr. Whiz, que revisa no fim do job.
+export const WHIZ_EMAIL = "fsf-whiz@users.noreply.github.com";
+// PRs abertos antes do nome Mr. Whiz trazem a identidade antiga do piloto.
+export const WHIZ_EMAIL_ANTIGO = "esteira-piloto@users.noreply.github.com";
 
-// Veredito do /esteira:review para o commit atual do PR: <!-- esteira:review sha=<commit> bloqueia=<sim|nao> -->.
+// Veredito do /fsf:review para o commit atual do PR: <!-- fsf:review sha=<commit> bloqueia=<sim|nao> -->.
 // Vale o review mais recente com o marcador do headRefOid; null = esse commit ainda não foi revisado.
 export function reviewVerdict(pr) {
   if (!pr?.headRefOid) return null;
-  const re = /<!-- esteira:review sha=([0-9a-f]{7,40}) bloqueia=(sim|nao) -->/;
+  const re = /<!-- (?:fsf|esteira):review sha=([0-9a-f]{7,40}) bloqueia=(sim|nao) -->/;
   const reviews = [...(pr.reviews ?? [])].sort((a, b) => String(a.submittedAt ?? "").localeCompare(String(b.submittedAt ?? "")));
   let verdict = null;
   for (const r of reviews) {
@@ -163,7 +166,7 @@ export function reviewVerdict(pr) {
   return verdict;
 }
 
-const fromPiloto = (pr) => (pr.commits ?? []).some((c) => (c.authors ?? []).some((a) => (a.email ?? "").toLowerCase() === PILOTO_EMAIL));
+const fromWhiz = (pr) => (pr.commits ?? []).some((c) => (c.authors ?? []).some((a) => (a.email ?? "").toLowerCase() === WHIZ_EMAIL || (a.email ?? "").toLowerCase() === WHIZ_EMAIL_ANTIGO));
 
 function pendingStagePr(prs, path) {
   return prs.find((pr) => (pr.files ?? []).some((f) => (f.path ?? f) === path || (f.path ?? f).startsWith(path)));
@@ -185,7 +188,7 @@ export function collect(cwd) {
   const prsByIssue = new Map();
   const gatesByIssue = new Map();
   for (const pr of prs) {
-    const ref = { number: pr.number, url: pr.url, head: pr.headRefName, review: reviewVerdict(pr), fromPiloto: fromPiloto(pr) };
+    const ref = { number: pr.number, url: pr.url, head: pr.headRefName, review: reviewVerdict(pr), fromWhiz: fromWhiz(pr) };
     const gate = parseGateMarker(pr.body);
     if (gate && GATE_REVIEW_STAGE[gate.stage]) {
       const stage = GATE_REVIEW_STAGE[gate.stage];
@@ -209,22 +212,24 @@ export function collect(cwd) {
       return {
         number: s.number, title: s.title, stage, pr,
         ...(tested === null ? {} : { acceptanceTests: tested }),
-        ...(devPr ? { review: devPr.review, fromPiloto: devPr.fromPiloto } : {}),
+        ...(devPr ? { review: devPr.review, fromWhiz: devPr.fromWhiz } : {}),
       };
     })
     .sort((a, b) => a.number - b.number);
 
-  // Piloto instalado no branch padrão: ele roda o dev e os testes no GitHub Actions quando a spec é mergeada.
-  const piloto = artifactState(cwd, def.ref, ".github/workflows/esteira-piloto.yml");
-  // Merge automático do PR da story (piloto v8): variável do repo ESTEIRA_AUTOMERGE=dev.
+  // Mr. Whiz instalado no branch padrão: ele roda o dev e os testes no GitHub Actions quando a spec é mergeada.
+  const whiz = artifactState(cwd, def.ref, ".github/workflows/fsf-whiz.yml");
+  // Merge automático do PR da story (Mr. Whiz v8): variável do repo FSF_AUTOMERGE=dev.
   const vars = gh.available ? gh.variables ?? [] : [];
-  const automerge = piloto && vars.some((v) => v.name === "ESTEIRA_AUTOMERGE" && String(v.value).trim() === "dev");
-  // Spec pelo piloto (v9): o esteira-gates dispara a etapa spec quando o protótipo é aprovado. Desliga com a variável
-  // ESTEIRA_PILOTO_SPEC=manual; um piloto anterior à v9 (sem o passo da spec) também não a roda.
-  const pilotoSpec = piloto && (readAt(cwd, def.ref, ".github/workflows/esteira-piloto.yml") ?? "").includes("prompt: \"/esteira:spec ")
-    && !vars.some((v) => v.name === "ESTEIRA_PILOTO_SPEC" && String(v.value).trim() === "manual");
-  // Esta execução é o próprio piloto (GitHub Actions): ninguém responde, e a etapa segue sem esperar por ele.
-  const rodandoNoPiloto = process.env.GITHUB_WORKFLOW === "esteira-piloto";
+  const automerge = whiz && vars.some((v) => v.name === "FSF_AUTOMERGE" && String(v.value).trim() === "dev");
+  // Spec pelo Mr. Whiz (v9): o fsf-gates dispara a etapa spec quando o protótipo é aprovado. Desliga com a variável
+  // FSF_WHIZ_SPEC=manual; um Mr. Whiz anterior à v9 (sem o passo da spec) também não a roda.
+  const whizSpec = whiz && (readAt(cwd, def.ref, ".github/workflows/fsf-whiz.yml") ?? "").includes("prompt: \"/fsf:spec ")
+    && !vars.some((v) => v.name === "FSF_WHIZ_SPEC" && String(v.value).trim() === "manual");
+  // Esta execução é o próprio Mr. Whiz (GitHub Actions): ninguém responde, e a etapa segue sem esperar por ele.
+  const rodandoNoWhiz = process.env.GITHUB_WORKFLOW === "fsf-whiz";
+  // Produto montado quando o plugin se chamava "esteira": a migração vem antes de qualquer etapa.
+  const legado = existsSync(join(cwd, "package.json")) && temLegado(cwd);
 
   const count = (stage) => stories.filter((s) => s.stage === stage).length;
   const summary = {
@@ -241,24 +246,27 @@ export function collect(cwd) {
 
   return {
     cwd, defaultBranch: def.name, comparedTo: def.ref, fetched: def.fetched,
-    github: gh.available ? "ok" : gh.reason, artifacts, summary, stories, specs: listSpecs(cwd, def.ref), piloto, automerge, pilotoSpec, rodandoNoPiloto,
+    github: gh.available ? "ok" : gh.reason, artifacts, summary, stories, specs: listSpecs(cwd, def.ref), whiz, automerge, whizSpec, rodandoNoWhiz,
     checagens: checagensInstaladas(cwd),
-    next: nextStep(artifacts, stories, gh.available, def.name, { piloto: piloto && !rodandoNoPiloto, automerge, pilotoSpec: pilotoSpec && !rodandoNoPiloto }),
+    legado,
+    next: legado
+      ? { action: "run", command: "/fsf:setup", reason: "O app foi montado quando o plugin se chamava esteira: rode /fsf:setup para migrar os arquivos, comandos e variáveis para fsf antes de seguir." }
+      : nextStep(artifacts, stories, gh.available, def.name, { whiz: whiz && !rodandoNoWhiz, automerge, whizSpec: whizSpec && !rodandoNoWhiz }),
   };
 }
 
-// Checagens da esteira que o CI do produto já faz (produtos antigos as ganham no próximo /esteira:dev, pelo ensure).
+// Checagens da fábrica que o CI do produto já faz (produtos antigos as ganham no próximo /fsf:dev, pelo ensure).
 // A spec usa isso para não escrever "O CI barra" no docs/arquitetura.md sobre algo que ainda não está instalado.
 export function checagensInstaladas(cwd) {
   const ler = (rel) => (existsSync(join(cwd, rel)) ? readFileSync(join(cwd, rel), "utf8") : null);
   return {
-    camadas: ler("eslint-rules/esteira-arch.mjs") !== null && /esteira-arch/.test(ler("eslint.config.mjs") ?? ""),
-    migracoes: ler("scripts/esteira/migracoes.mjs") !== null,
-    regras: /\bparseRegras\b/.test(ler("scripts/esteira/traceability.mjs") ?? ""),
+    camadas: ler("eslint-rules/fsf-arch.mjs") !== null && /fsf-arch/.test(ler("eslint.config.mjs") ?? ""),
+    migracoes: ler("scripts/fsf/migracoes.mjs") !== null,
+    regras: /\bparseRegras\b/.test(ler("scripts/fsf/traceability.mjs") ?? ""),
   };
 }
 
-export function nextStep(artifacts, stories, ghAvailable, defaultName = "main", { piloto = false, automerge = false, pilotoSpec = false } = {}) {
+export function nextStep(artifacts, stories, ghAvailable, defaultName = "main", { whiz = false, automerge = false, whizSpec = false } = {}) {
   const waiting = (key, cmd) => {
     const a = artifacts[key];
     if (a.merged) return null;
@@ -269,86 +277,86 @@ export function nextStep(artifacts, stories, ghAvailable, defaultName = "main", 
     return { action: "run", command: cmd, reason: `${a.path} ainda não existe no branch padrão` };
   };
 
-  const product = waiting("app", "/esteira:setup") ?? waiting("discovery", "/esteira:discovery") ?? waiting("prd", "/esteira:prd");
+  const product = waiting("app", "/fsf:setup") ?? waiting("discovery", "/fsf:discovery") ?? waiting("prd", "/fsf:prd");
   if (product) return product;
 
-  // "github", não "setup": o nome antigo se confundia com o comando /esteira:setup (que monta o app).
-  if (!ghAvailable) return { action: "github", command: null, reason: "Conecte o repo ao GitHub (gh auth login + remoto) para seguir para o /esteira:backlog" };
-  if (stories.length === 0) return { action: "run", command: "/esteira:backlog", reason: "Nenhuma story com a label type:story" };
-  const specs = waiting("backlog", "/esteira:backlog");
+  // "github", não "setup": o nome antigo se confundia com o comando /fsf:setup (que monta o app).
+  if (!ghAvailable) return { action: "github", command: null, reason: "Conecte o repo ao GitHub (gh auth login + remoto) para seguir para o /fsf:backlog" };
+  if (stories.length === 0) return { action: "run", command: "/fsf:backlog", reason: "Nenhuma story com a label type:story" };
+  const specs = waiting("backlog", "/fsf:backlog");
   if (specs) return specs;
 
-  const ds = waiting("designSystem", "/esteira:design-system");
+  const ds = waiting("designSystem", "/fsf:design-system");
   if (ds) return ds;
 
   const first = (stage) => stories.find((s) => s.stage === stage);
   const review = first("in-review");
   if (review && review.acceptanceTests === false) {
-    return { action: "run", command: `/esteira:testes ${review.number}`, reason: `O PR #${review.pr.number} da story #${review.number} ainda não tem testes de aceite (a rastreabilidade do CI falha)`, story: review.number, pr: review.pr };
+    return { action: "run", command: `/fsf:testes ${review.number}`, reason: `O PR #${review.pr.number} da story #${review.number} ainda não tem testes de aceite (a rastreabilidade do CI falha)`, story: review.number, pr: review.pr };
   }
-  if (review) return reviewStep(review, { piloto, automerge });
+  if (review) return reviewStep(review, { whiz, automerge });
   const gated = first("spec-review") ?? first("design-review");
   if (gated) {
-    const cmd = gated.stage === "spec-review" ? "/esteira:spec" : "/esteira:prototipo";
+    const cmd = gated.stage === "spec-review" ? "/fsf:spec" : "/fsf:prototipo";
     const what = gated.stage === "spec-review" ? "da spec técnica" : "do protótipo";
     return { action: "merge", command: `${cmd} ${gated.number}`, pr: gated.pr, story: gated.number, reason: `Revisar e mergear o PR #${gated.pr.number} ${what} da story #${gated.number}` };
   }
   const ready = first("ready-for-dev");
-  if (ready && piloto) {
+  if (ready && whiz) {
     return {
-      action: "wait", command: `/esteira:dev ${ready.number} --local`, story: ready.number,
-      reason: `O piloto roda o dev e os testes da story #${ready.number} no GitHub Actions quando a spec é mergeada: acompanhe a aba Actions e o PR feat/${ready.number}-*. Rode o dev aqui (com --local) só se o piloto não rodou ou falhou.`,
+      action: "wait", command: `/fsf:dev ${ready.number} --local`, story: ready.number,
+      reason: `O Mr. Whiz roda o dev e os testes da story #${ready.number} no GitHub Actions quando a spec é mergeada: acompanhe a aba Actions e o PR feat/${ready.number}-*. Rode o dev aqui (com --local) só se o Mr. Whiz não rodou ou falhou.`,
     };
   }
-  if (ready) return { action: "run", command: `/esteira:dev ${ready.number}`, reason: `Story #${ready.number} está pronta para desenvolvimento`, story: ready.number };
+  if (ready) return { action: "run", command: `/fsf:dev ${ready.number}`, reason: `Story #${ready.number} está pronta para desenvolvimento`, story: ready.number };
   const designed = first("design-approved");
-  if (designed && pilotoSpec) {
+  if (designed && whizSpec) {
     return {
-      action: "wait", command: `/esteira:spec ${designed.number} --local`, story: designed.number,
-      reason: `O piloto escreve a spec da story #${designed.number} no GitHub Actions quando o protótipo é mergeado e dá o parecer no PR docs/spec-${designed.number}-*: acompanhe a aba Actions. O merge do PR da spec continua sendo seu. Rode a spec aqui (com --local) só se o piloto não rodou ou falhou.`,
+      action: "wait", command: `/fsf:spec ${designed.number} --local`, story: designed.number,
+      reason: `O Mr. Whiz escreve a spec da story #${designed.number} no GitHub Actions quando o protótipo é mergeado e dá o parecer no PR docs/spec-${designed.number}-*: acompanhe a aba Actions. O merge do PR da spec continua sendo seu. Rode a spec aqui (com --local) só se o Mr. Whiz não rodou ou falhou.`,
     };
   }
-  if (designed) return { action: "run", command: `/esteira:spec ${designed.number}`, reason: `Story #${designed.number} tem protótipo aprovado e falta a spec técnica`, story: designed.number };
+  if (designed) return { action: "run", command: `/fsf:spec ${designed.number}`, reason: `Story #${designed.number} tem protótipo aprovado e falta a spec técnica`, story: designed.number };
   const backlog = first("backlog");
-  if (backlog) return { action: "run", command: `/esteira:prototipo ${backlog.number}`, reason: `Story #${backlog.number} ainda não tem protótipo aprovado`, story: backlog.number };
+  if (backlog) return { action: "run", command: `/fsf:prototipo ${backlog.number}`, reason: `Story #${backlog.number} ainda não tem protótipo aprovado`, story: backlog.number };
 
-  return { action: "run", command: "/esteira:release", reason: "Todas as stories estão concluídas" };
+  return { action: "run", command: "/fsf:release", reason: "Todas as stories estão concluídas" };
 }
 
-// PR de story em review. Com o piloto instalado, o review é dele, no Actions (sessão nova): não há review manual.
-function reviewStep(story, { piloto, automerge }) {
+// PR de story em review. Com o Mr. Whiz instalado, o review é dele, no Actions (sessão nova): não há review manual.
+function reviewStep(story, { whiz, automerge }) {
   const n = story.number;
   const pr = story.pr;
   const base = { story: n, pr };
-  const reReview = `/esteira:piloto ${n} review`;
+  const reReview = `/fsf:whiz ${n} review`;
   if (story.review?.bloqueia) {
     return {
-      ...base, action: "run", command: `/esteira:dev ${n}`,
-      reason: `O review da esteira apontou bloqueio no PR #${pr.number}: corrija no mesmo PR (o /esteira:dev continua no branch dele)${piloto ? ` e peça o review de novo com ${reReview}` : " e rode o /esteira:review de novo"}`,
+      ...base, action: "run", command: `/fsf:dev ${n}`,
+      reason: `O review da fábrica apontou bloqueio no PR #${pr.number}: corrija no mesmo PR (o /fsf:dev continua no branch dele)${whiz ? ` e peça o review de novo com ${reReview}` : " e rode o /fsf:review de novo"}`,
     };
   }
   if (story.review) {
     if (automerge) {
       return {
         ...base, action: "wait", command: reReview,
-        reason: `O review da esteira liberou o PR #${pr.number} e o merge automático está ligado: o piloto mergeia quando o CI do commit está verde. Se ele não mergeou, veja o resumo do job (CI vermelho ou label esteira:segurar) e rode ${reReview}.`,
+        reason: `O review da fábrica liberou o PR #${pr.number} e o merge automático está ligado: o Mr. Whiz mergeia quando o CI do commit está verde. Se ele não mergeou, veja o resumo do job (CI vermelho ou label fsf:segurar) e rode ${reReview}.`,
       };
     }
-    return { ...base, action: "merge", command: null, reason: `O review da esteira liberou o PR #${pr.number} da story #${n}: revise o preview e mergeie (o merge é o gate)` };
+    return { ...base, action: "merge", command: null, reason: `O review da fábrica liberou o PR #${pr.number} da story #${n}: revise o preview e mergeie (o merge é o gate)` };
   }
-  if (piloto && story.fromPiloto) {
+  if (whiz && story.fromWhiz) {
     return {
       ...base, action: "wait", command: reReview,
-      reason: `O piloto revisa o PR #${pr.number} no fim do job${automerge ? " e mergeia se o review não apontar bloqueio e o CI estiver verde" : ""}: acompanhe a aba Actions. ${reReview} é só para quando o review do piloto não rodou ou o PR mudou depois dele.`,
+      reason: `O Mr. Whiz revisa o PR #${pr.number} no fim do job${automerge ? " e mergeia se o review não apontar bloqueio e o CI estiver verde" : ""}: acompanhe a aba Actions. ${reReview} é só para quando o review do Mr. Whiz não rodou ou o PR mudou depois dele.`,
     };
   }
-  if (piloto) {
+  if (whiz) {
     return {
       ...base, action: "run", command: reReview,
-      reason: `PR #${pr.number} da story #${n} aguarda review: o piloto revisa no Actions, numa sessão sem contexto de quem escreveu${automerge ? ", e mergeia sem bloqueio e com o CI verde" : ""}`,
+      reason: `PR #${pr.number} da story #${n} aguarda review: o Mr. Whiz revisa no Actions, numa sessão sem contexto de quem escreveu${automerge ? ", e mergeia sem bloqueio e com o CI verde" : ""}`,
     };
   }
-  return { ...base, action: "run", command: `/esteira:review ${pr.number}`, reason: `PR #${pr.number} da story #${n} aguarda review` };
+  return { ...base, action: "run", command: `/fsf:review ${pr.number}`, reason: `PR #${pr.number} da story #${n} aguarda review` };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

@@ -9,11 +9,11 @@
 | Design System | ⬜ pendente |
 | Stories | backlog 0 · protótipo em review 0 · protótipo aprovado 0 · spec em review 0 · prontas p/ dev 0 · em review 0 · concluídas 0 |
 
-O piloto automático não está instalado.
+O Mr. Whiz não está instalado.
 
-**Próximo passo:** `/esteira:setup`. O motivo é que o `package.json` ainda não existe no branch padrão.
+**Próximo passo:** `/fsf:setup`. O motivo é que o `package.json` ainda não existe no branch padrão.
 
-Antes de rodar, resolva o GitHub, porque a esteira usa PRs de gate e issues:
+Antes de rodar, resolva o GitHub, porque a fábrica usa PRs de gate e issues:
 1. Rode `gh auth login`.
 2. Crie o repositório no GitHub.
 3. Adicione o remoto com `git remote add origin <url>`.

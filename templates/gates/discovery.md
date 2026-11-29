@@ -7,4 +7,4 @@
 - [ ] O nome escolhido é próprio, não é marca de terceiros
 - [ ] O que foi presumido está em "Premissas e hipóteses", com um jeito de validar
 
-**Ao mergear:** o próximo passo é `/esteira:prd`.
+**Ao mergear:** o próximo passo é `/fsf:prd`.

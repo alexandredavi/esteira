@@ -1,11 +1,11 @@
 ---
 name: discovery
-description: Primeira etapa da esteira. Transforma uma ideia bruta de produto em docs/product/discovery.md (problema, personas, jobs to be done, concorrentes com fonte, proposta de valor, nome, premissas) e abre o PR de gate. Use quando a pessoa disser "/esteira:discovery", "tenho uma ideia de produto", "vamos fazer o discovery", ou quando o /esteira:status indicar esta etapa.
+description: Primeira etapa da fábrica. Transforma uma ideia bruta de produto em docs/product/discovery.md (problema, personas, jobs to be done, concorrentes com fonte, proposta de valor, nome, premissas) e abre o PR de gate. Use quando a pessoa disser "/fsf:discovery", "tenho uma ideia de produto", "vamos fazer o discovery", ou quando o /fsf:status indicar esta etapa.
 argument-hint: "<ideia do produto em uma ou duas frases>"
 allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Read Write Edit Glob Grep WebSearch WebFetch AskUserQuestion Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) ToolSearch mcp__ccd_pr__get_status mcp__ccd_pr__bind_pr mcp__ccd_pr__unbind_pr mcp__ccd_pr__set_monitor Bash(git rev-parse HEAD) PowerShell(git rev-parse HEAD)
 ---
 
-# /esteira:discovery
+# /fsf:discovery
 
 Você conduz o discovery de um produto novo. O resultado é **um arquivo** (`docs/product/discovery.md`) aprovado por **um PR**. Responda sempre em PT-BR.
 
@@ -13,7 +13,7 @@ Ideia recebida: `$ARGUMENTS`
 
 > **Execução:** rode cada comando sozinho, a partir do diretório atual do repo: sem `cd`, `&&`, `;` ou `mkdir` (a ferramenta Write já cria as pastas). Comandos compostos pedem aprovação e travam a etapa. Para mudar arquivo, use a ferramenta Edit ou Write, nunca `sed`, `awk` ou redirecionamento.
 
-> **Nunca edite os arquivos do plugin** (tudo em `${CLAUDE_PLUGIN_ROOT}`: scripts, templates e skills). Se um script da esteira falhar, mostre o erro e pare: quem corrige o plugin é quem o mantém, não a etapa.
+> **Nunca edite os arquivos do plugin** (tudo em `${CLAUDE_PLUGIN_ROOT}`: scripts, templates e skills). Se um script da fábrica falhar, mostre o erro e pare: quem corrige o plugin é quem o mantém, não a etapa.
 
 ## 0. Pré-checagem
 
@@ -26,7 +26,7 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .
 
 O `sync` volta para o branch padrão e traz o que foi mergeado no GitHub (só se não houver mudanças não commitadas). Se ele responder `blocking: true`, mostre o `reason` e pergunte antes de seguir. Com `synced: false` e `blocking: false` (ex.: não é repo git), siga normalmente.
 
-O discovery **não depende de nenhuma etapa anterior**, nem do `/esteira:setup`: ele pode vir antes do app. Se o `next` do status apontar para outra etapa (ex.: `/esteira:setup`), ignore e siga.
+O discovery **não depende de nenhuma etapa anterior**, nem do `/fsf:setup`: ele pode vir antes do app. Se o `next` do status apontar para outra etapa (ex.: `/fsf:setup`), ignore e siga.
 
 - `artifacts.discovery.merged` é `true` → o discovery já está aprovado. Diga isso, mostre o `next` e **pare**.
 - `artifacts.discovery.pendingPr` existe → já há um PR aguardando merge. Mostre o link e pergunte se a pessoa quer **revisar o arquivo existente**. Se sim, rode `node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs . --to docs/discovery` para voltar ao branch do PR, edite o arquivo e rode o passo 5 de novo, que atualiza o mesmo PR. Se não, pare.
@@ -46,7 +46,7 @@ Faça **uma única rodada** de até 5 perguntas, cada uma com a sua recomendaç�
 
 ## 2. Concorrentes e alternativas
 
-Faça a pesquisa **você mesmo, neste turno**, seguindo as regras do PM da esteira em `${CLAUDE_PLUGIN_ROOT}/agents/pm.md` (leia com a ferramenta Read): de 4 a 7 alternativas, pelo menos uma não-software, confirmadas com WebSearch/WebFetch, nunca invente URL e marque com `conhecimento do modelo — validar` o que não confirmou. Não delegue a um subagente: o resultado dele chegaria num turno seguinte, sem as permissões desta skill.
+Faça a pesquisa **você mesmo, neste turno**, seguindo as regras do PM da fábrica em `${CLAUDE_PLUGIN_ROOT}/agents/pm.md` (leia com a ferramenta Read): de 4 a 7 alternativas, pelo menos uma não-software, confirmadas com WebSearch/WebFetch, nunca invente URL e marque com `conhecimento do modelo — validar` o que não confirmou. Não delegue a um subagente: o resultado dele chegaria num turno seguinte, sem as permissões desta skill.
 
 ## 3. Nome
 
@@ -93,20 +93,20 @@ Responda curto:
 - **Nome escolhido** e a **proposta de valor** (uma frase)
 - Personas (uma linha cada)
 - Quantas premissas ficaram para validar
-- Link do PR e: "**Revise e mergeie o PR. O merge é o gate.** Depois, rode `/esteira:prd`."
+- Link do PR e: "**Revise e mergeie o PR. O merge é o gate.** Depois, rode `/fsf:prd`."
 
 Não rode a próxima etapa.
 
 ## Diário da execução
 
-Faça sempre, **antes da resposta final**, inclusive quando a etapa parou por erro, por falha de um script da esteira ou no meio do caminho. Só pule quando a pré-checagem parou sem fazer nada (ex.: etapa já aprovada, falta uma etapa anterior). O diário é como a esteira aprende: ele vai para uma issue pública do repo da esteira, e o `/esteira:retro` transforma os problemas recorrentes em melhorias.
+Faça sempre, **antes da resposta final**, inclusive quando a etapa parou por erro, por falha de um script da fábrica ou no meio do caminho. Só pule quando a pré-checagem parou sem fazer nada (ex.: etapa já aprovada, falta uma etapa anterior). O diário é como a fábrica aprende: ele vai para uma issue pública do repo da fábrica, e o `/fsf:retro` transforma os problemas recorrentes em melhorias.
 
-1. Escreva `.esteira/diario/relato.md` com a ferramenta **Write**, seguindo `${CLAUDE_PLUGIN_ROOT}/templates/diario.md` (troque os comentários pelo conteúdo). Seja concreto e honesto sobre os tropeços: "deu tudo certo" sem detalhe não ensina nada. **Nunca** escreva segredo, token, senha, URL de banco nem dado pessoal (o script também filtra, mas não conte com isso).
+1. Escreva `.fsf/diario/relato.md` com a ferramenta **Write**, seguindo `${CLAUDE_PLUGIN_ROOT}/templates/diario.md` (troque os comentários pelo conteúdo). Seja concreto e honesto sobre os tropeços: "deu tudo certo" sem detalhe não ensina nada. **Nunca** escreva segredo, token, senha, URL de banco nem dado pessoal (o script também filtra, mas não conte com isso).
 2. Rode:
 
    ```
    node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs registrar --etapa discovery --resultado <ok|parcial|falhou> [--story <n>]
    ```
 
-   Os fatos (o resultado de cada script da esteira nesta execução) entram sozinhos.
+   Os fatos (o resultado de cada script da fábrica nesta execução) entram sozinhos.
 3. Na resposta final, uma linha: `Diário: <url>` quando `postado: true`, ou `Diário: guardado em <arquivo> (<motivo>)` quando `postado: false`.

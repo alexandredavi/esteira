@@ -7,4 +7,4 @@
 - [ ] As métricas de sucesso são mensuráveis e dizem como medir
 - [ ] Os requisitos não funcionais listados mudam alguma decisão
 
-**Ao mergear:** o próximo passo é `/esteira:backlog`. Cada CAP vira um épico.
+**Ao mergear:** o próximo passo é `/fsf:backlog`. Cada CAP vira um épico.

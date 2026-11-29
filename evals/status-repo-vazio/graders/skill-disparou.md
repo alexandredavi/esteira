@@ -1,5 +1,5 @@
 ---
 type: tool_used
 tool: Skill
-input_match: '"skill"\s*:\s*"(?:esteira:)?status"'
+input_match: '"skill"\s*:\s*"(?:fsf:)?status"'
 ---

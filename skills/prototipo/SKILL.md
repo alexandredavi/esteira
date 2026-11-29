@@ -1,19 +1,19 @@
 ---
 name: prototipo
-description: Etapa de protótipo da esteira. Para uma ou mais stories do backlog, constrói telas navegáveis no próprio app (Next.js + componentes e tokens do Design System), com dados mock e os estados vazio/carregando/erro, mapeia cada critério de aceite para onde ele aparece, faz a autocrítica visual com capturas de tela contra o guia anti-genérico, preenche a seção Design da spec e abre o PR de gate (o merge aplica design:approved). Use quando a pessoa disser "/esteira:prototipo", "prototipar a story #N", "fazer as telas", ou quando o /esteira:status indicar esta etapa.
+description: Etapa de protótipo da fábrica. Para uma ou mais stories do backlog, constrói telas navegáveis no próprio app (Next.js + componentes e tokens do Design System), com dados mock e os estados vazio/carregando/erro, mapeia cada critério de aceite para onde ele aparece, faz a autocrítica visual com capturas de tela contra o guia anti-genérico, preenche a seção Design da spec e abre o PR de gate (o merge aplica design:approved). Use quando a pessoa disser "/fsf:prototipo", "prototipar a story #N", "fazer as telas", ou quando o /fsf:status indicar esta etapa.
 argument-hint: "[número(s) da(s) story(ies) — padrão: a próxima do backlog]"
 allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) Bash(npx shadcn@4.23.1 add *) Bash(npx shadcn@4.23.1 view *) Bash(npx shadcn@4.23.1 search *) Bash(npx shadcn@4.23.1 info *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) PowerShell(npx shadcn@4.23.1 add *) PowerShell(npx shadcn@4.23.1 view *) PowerShell(npx shadcn@4.23.1 search *) PowerShell(npx shadcn@4.23.1 info *) Bash(git rm *) PowerShell(git rm *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs *) Read Write Edit Glob Grep AskUserQuestion Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) ToolSearch mcp__ccd_pr__get_status mcp__ccd_pr__bind_pr mcp__ccd_pr__unbind_pr mcp__ccd_pr__set_monitor Bash(git rev-parse HEAD) PowerShell(git rev-parse HEAD) Bash(npm ci) PowerShell(npm ci) Bash(npx playwright install chromium) PowerShell(npx playwright install chromium) Bash(CI=1 npm run test:e2e)
 ---
 
-# /esteira:prototipo
+# /fsf:prototipo
 
-Você prototipa a experiência de uma story **no próprio app**, em código real, com o Design System e com **dados mock**. Este protótipo é o começo do produto: o `/esteira:dev` depois troca os mocks por dados de verdade. Responda sempre em PT-BR.
+Você prototipa a experiência de uma story **no próprio app**, em código real, com o Design System e com **dados mock**. Este protótipo é o começo do produto: o `/fsf:dev` depois troca os mocks por dados de verdade. Responda sempre em PT-BR.
 
 Stories pedidas: `$ARGUMENTS`
 
 > **Execução:** rode cada comando sozinho, a partir do diretório atual do repo: sem `cd`, `&&`, `;` ou `mkdir` (a ferramenta Write já cria as pastas). Comandos compostos pedem aprovação e travam a etapa. Para mudar arquivo, use a ferramenta Edit ou Write, nunca `sed`, `awk` ou redirecionamento. Para apagar um arquivo, use `git rm <caminho>`: é o único comando de remoção liberado (`rm` e `Remove-Item` pedem aprovação).
 
-> **Nunca edite os arquivos do plugin** (tudo em `${CLAUDE_PLUGIN_ROOT}`: scripts, templates e skills). Se um script da esteira falhar, mostre o erro e pare: quem corrige o plugin é quem o mantém, não a etapa.
+> **Nunca edite os arquivos do plugin** (tudo em `${CLAUDE_PLUGIN_ROOT}`: scripts, templates e skills). Se um script da fábrica falhar, mostre o erro e pare: quem corrige o plugin é quem o mantém, não a etapa.
 
 ## 0. Pré-checagem
 
@@ -32,7 +32,7 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .
 
 Leia com a ferramenta **Read**:
 
-- A spec da story: `docs/specs/<n>-<slug>.md`. Sem GitHub, a prévia simulada fica em `.esteira/specs-preview/`; avise que é simulada.
+- A spec da story: `docs/specs/<n>-<slug>.md`. Sem GitHub, a prévia simulada fica em `.fsf/specs-preview/`; avise que é simulada.
 - `docs/design/README.md` (regras e componentes do DS, **regras da personalidade e assinatura**) e `docs/product/discovery.md` (persona e tom de voz).
 - `${CLAUDE_PLUGIN_ROOT}/skills/design-system/anti-generico.md`: os clichês G1–G17 que o protótipo não pode ter.
 - `src/components/ui/` (o que já existe) e `src/app/` (rotas e o shell que já existem, para reaproveitar).
@@ -69,7 +69,7 @@ Regras do código:
 - **Tipos** do domínio em `src/lib/types/<dominio>.ts`. **Mocks** tipados em `src/lib/mocks/<dominio>.ts`, com dados realistas em PT-BR (nomes, valores em R$, datas dd/mm). Nenhuma chamada a API ou banco.
 - **Story de conteúdo** (privacidade, termos, ajuda, sobre): sem dado para simular, então sem tipos nem mocks, e sem `?estado=` se nenhum estado se aplica. Toda afirmação do texto sobre o produto (o que fica guardado, onde, por quanto tempo, quem vê) é **conferida no código** (`src/`) antes de escrita, e a spec cita o arquivo que a sustenta. Se o pedido da story ou um texto já publicado contradiz o código, escreva conforme o código e registre a divergência na spec: um texto legal que repete uma promessa falsa está errado.
 - **Estados**: o estado vem de `?estado=` em `searchParams`. Carregando = `Skeleton`. Erro = `Alert variant="destructive"` com uma ação de tentar de novo. Vazio = mensagem e um próximo passo claro.
-- **Tela que já é real** (uma story anterior passou pelo /esteira:dev: a tela lê o banco e chama server actions): o /esteira:dev apagou o `?estado=` e os mocks dela, porque os estados reais os substituem. **Espere refazer isso**: sem `?estado=` a página segue real, intacta. Com `?estado=`, ela renderiza o mesmo componente com uma prop `simulacao` (os mocks + as ações em memória: anotar, marcar, corrigir, remover), sem tocar no banco. A tabela "Troca dos mocks" da spec registra a simulação, para o /esteira:dev da story apagar de novo.
+- **Tela que já é real** (uma story anterior passou pelo /fsf:dev: a tela lê o banco e chama server actions): o /fsf:dev apagou o `?estado=` e os mocks dela, porque os estados reais os substituem. **Espere refazer isso**: sem `?estado=` a página segue real, intacta. Com `?estado=`, ela renderiza o mesmo componente com uma prop `simulacao` (os mocks + as ações em memória: anotar, marcar, corrigir, remover), sem tocar no banco. A tabela "Troca dos mocks" da spec registra a simulação, para o /fsf:dev da story apagar de novo.
 - **Next 16 com Cache Components** (`cacheComponents: true` no `next.config.ts`): dado de runtime (`searchParams`, `cookies()`, `headers()`) **só dentro de um componente envolvido em `<Suspense>`**. Senão o `build` quebra ("uncached or runtime data during prerendering"), mesmo com lint e typecheck passando. Padrão:
 
   ```tsx
@@ -91,7 +91,7 @@ Regras do código:
 
   Leia também o `AGENTS.md` do repo: o Next 16 traz ali regras próprias da versão instalada.
 - **Interação** em client components (`"use client"`) com estado local (`useState`): o protótipo precisa *funcionar* (ex.: iniciar e parar o timer de verdade), só que em memória.
-- **DS**: só tokens semânticos. A regra `esteira-ds/no-raw-styles` reprova a paleta crua, valores arbitrários de cor, espaçamento, fonte e raio, e cor em `style`. Números de horas e valores levam `tabular-nums`.
+- **DS**: só tokens semânticos. A regra `fsf-ds/no-raw-styles` reprova a paleta crua, valores arbitrários de cor, espaçamento, fonte e raio, e cor em `style`. Números de horas e valores levam `tabular-nums`.
 - **Texto** em PT-BR, no tom de voz do DS. Acessível: `Label` em todo campo, botões com texto ou `aria-label`.
 - **Anti-genérico**: nada dos clichês G1–G17. Card só para o que é uma unidade (G4); nada de grade de três iguais (G5), hero de landing (G6) ou KPIs que a story não pediu (G7). Siga as regras da personalidade do README do DS.
 - **Mocks com cara de verdade** (G15, G16): nomes brasileiros variados, clientes plausíveis do nicho da persona, valores e durações quebrados (R$ 1.287,40, 00:47:12), datas espalhadas na semana. Nada de "Fulano", "Acme", "Item 1" ou números redondos.
@@ -118,7 +118,7 @@ npx playwright install chromium
 CI=1 npm run test:e2e
 ```
 
-Os dois últimos só se existir `playwright.config.ts` (confira com **Glob**); sem ele, ainda não há teste de aceite e o passo acaba no `test`. O `CI=1` é obrigatório: com ele o Playwright sobe o app com `next start` (o build que você acabou de fazer), como no CI. Sem ele, usa `next dev`, que é mais lento e dá falha falsa por corrida (ex.: um `page.reload()` antes de a action gravar). Teste de aceite de outra story que quebrou é **regressão do protótipo**: ajuste a tela para que o AC antigo continue valendo (ex.: um botão novo dentro de um item muda o texto que o `toHaveText` do item confere; tire o botão de dentro do elemento conferido ou dê a ele um `aria-label` sem mudar o texto do item). Não mexa nos testes de `e2e/`: eles são o contrato das stories já aprovadas. **Teste mais rígido que o AC** (ex.: compara o texto inteiro da lista ou da página, e a story nova só acrescenta um texto que o AC antigo não proíbe): mostre a novidade **só com `?estado=`**, deixe a tela real como está e registre na seção Design da spec, em "Ajuste de teste para a spec técnica", qual teste e qual asserção precisam mudar e por quê. O /esteira:spec decide o ajuste. Se o AC antigo e a story nova realmente se contradizem, pare e explique.
+Os dois últimos só se existir `playwright.config.ts` (confira com **Glob**); sem ele, ainda não há teste de aceite e o passo acaba no `test`. O `CI=1` é obrigatório: com ele o Playwright sobe o app com `next start` (o build que você acabou de fazer), como no CI. Sem ele, usa `next dev`, que é mais lento e dá falha falsa por corrida (ex.: um `page.reload()` antes de a action gravar). Teste de aceite de outra story que quebrou é **regressão do protótipo**: ajuste a tela para que o AC antigo continue valendo (ex.: um botão novo dentro de um item muda o texto que o `toHaveText` do item confere; tire o botão de dentro do elemento conferido ou dê a ele um `aria-label` sem mudar o texto do item). Não mexa nos testes de `e2e/`: eles são o contrato das stories já aprovadas. **Teste mais rígido que o AC** (ex.: compara o texto inteiro da lista ou da página, e a story nova só acrescenta um texto que o AC antigo não proíbe): mostre a novidade **só com `?estado=`**, deixe a tela real como está e registre na seção Design da spec, em "Ajuste de teste para a spec técnica", qual teste e qual asserção precisam mudar e por quê. O /fsf:spec decide o ajuste. Se o AC antigo e a story nova realmente se contradizem, pare e explique.
 
 **Comando negado pelo ambiente** (permissão recusada, sem `node_modules`, sem rede): **não pare no meio.** Termine as telas, os mocks e a seção Design da spec (passos 2, 5 e 6), faça a autocrítica lendo o código (passo 4, sem captura) e diga claramente, no fechamento e no diário, o que **não foi verificado**. Não abra o gate (passo 7) sem lint, tipos, build e os testes existentes verdes: diga o que falta para a pessoa rodar.
 
@@ -127,12 +127,12 @@ Os dois últimos só se existir `playwright.config.ts` (confira com **Glob**); s
 Lint e build não veem se a tela ficou genérica. Tire as capturas de **cada rota em cada estado** (desktop e celular), com as rotas **sem a barra inicial** e entre aspas (a raiz é `.`):
 
 ```
-node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs --rotas "timer,timer?estado=vazio,timer?estado=carregando,timer?estado=erro" --saida .esteira/capturas/rodada-1
+node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs --rotas "timer,timer?estado=vazio,timer?estado=carregando,timer?estado=erro" --saida .fsf/capturas/rodada-1
 ```
 
 Cada rodada grava na sua pasta (`rodada-1`, `rodada-2`), para o antes e o depois ficarem lado a lado.
 
-**AC que só aparece depois de interagir** (edição aberta, mensagem de validação, aviso com desfazer, falha depois de salvar): a tela parada não mostra. Escreva com Write um roteiro em `.esteira/capturas/roteiro.json`, um item por estado, e passe `--roteiro .esteira/capturas/roteiro.json` no mesmo comando (com ou sem `--rotas`). Não suba servidor nem navegador à parte.
+**AC que só aparece depois de interagir** (edição aberta, mensagem de validação, aviso com desfazer, falha depois de salvar): a tela parada não mostra. Escreva com Write um roteiro em `.fsf/capturas/roteiro.json`, um item por estado, e passe `--roteiro .fsf/capturas/roteiro.json` no mesmo comando (com ou sem `--rotas`). Não suba servidor nem navegador à parte.
 
 ```json
 [
@@ -147,7 +147,7 @@ O script sobe o app já buildado e devolve os caminhos dos PNGs. Então:
 
 1. `avisos` com HTTP 4xx/5xx, erro no console ou passo de roteiro que parou → corrija antes de seguir (o roteiro também pode estar errado: confira o texto do botão).
 2. **Abra cada PNG com a ferramenta Read** e confira contra G1–G17, as regras da personalidade e a assinatura do README do DS. Confira também a hierarquia (a ação principal salta aos olhos?) e o celular (nada cortado ou espremido).
-3. Corrija o que cair num clichê, rode `npm run build` e tire as capturas de novo com `--saida .esteira/capturas/rodada-2`. No máximo duas rodadas.
+3. Corrija o que cair num clichê, rode `npm run build` e tire as capturas de novo com `--saida .fsf/capturas/rodada-2`. No máximo duas rodadas.
 
 `ok: false` (ex.: nenhum Chrome ou Edge na máquina) → diga isso, faça a autocrítica lendo o código das telas e registre que não houve captura.
 
@@ -174,7 +174,7 @@ Na spec da story, troque o conteúdo de `## Design` (o comentário e o `_Pendent
 <lista>. Novos: <nenhum, ou o componente e o motivo>.
 
 ### Mocks
-`src/lib/mocks/<dominio>.ts` — <o que simulam>. O /esteira:dev troca por dados reais.
+`src/lib/mocks/<dominio>.ts` — <o que simulam>. O /fsf:dev troca por dados reais.
 <Story de conteúdo: "Sem mocks: página de conteúdo fixo." e uma tabela `Afirmação do texto | Onde no código` com cada afirmação e o arquivo que a sustenta, mais as divergências encontradas.>
 
 ### Autocrítica visual
@@ -206,20 +206,20 @@ Responda curto:
 - Rotas criadas e o mapa `AC → onde ver`
 - Links de estado (`?estado=vazio` etc.)
 - Autocrítica visual: o que foi achado e mudado
-- Link do PR e: "Abra o **preview** do PR (o comentário da Vercel aparece em 1 a 2 minutos) ou rode `npm run dev`. **Revise e mergeie. O merge é o gate**, e a story recebe `design:approved`. Depois, rode `/esteira:spec`." Com o piloto instalado (`pilotoSpec: true` no status), troque a última frase por: "Depois do merge, o piloto escreve a spec no GitHub Actions e dá o parecer no PR dela; o merge da spec é seu."
+- Link do PR e: "Abra o **preview** do PR (o comentário da Vercel aparece em 1 a 2 minutos) ou rode `npm run dev`. **Revise e mergeie. O merge é o gate**, e a story recebe `design:approved`. Depois, rode `/fsf:spec`." Com o Mr. Whiz instalado (`whizSpec: true` no status), troque a última frase por: "Depois do merge, o Mr. Whiz escreve a spec no GitHub Actions e dá o parecer no PR dela; o merge da spec é seu."
 
 Não rode a próxima etapa.
 
 ## Diário da execução
 
-Faça sempre, **antes da resposta final**, inclusive quando a etapa parou por erro, por falha de um script da esteira ou no meio do caminho. Só pule quando a pré-checagem parou sem fazer nada (ex.: etapa já aprovada, falta uma etapa anterior). O diário é como a esteira aprende: ele vai para uma issue pública do repo da esteira, e o `/esteira:retro` transforma os problemas recorrentes em melhorias.
+Faça sempre, **antes da resposta final**, inclusive quando a etapa parou por erro, por falha de um script da fábrica ou no meio do caminho. Só pule quando a pré-checagem parou sem fazer nada (ex.: etapa já aprovada, falta uma etapa anterior). O diário é como a fábrica aprende: ele vai para uma issue pública do repo da fábrica, e o `/fsf:retro` transforma os problemas recorrentes em melhorias.
 
-1. Escreva `.esteira/diario/relato.md` com a ferramenta **Write**, seguindo `${CLAUDE_PLUGIN_ROOT}/templates/diario.md` (troque os comentários pelo conteúdo). Seja concreto e honesto sobre os tropeços: "deu tudo certo" sem detalhe não ensina nada. **Nunca** escreva segredo, token, senha, URL de banco nem dado pessoal (o script também filtra, mas não conte com isso).
+1. Escreva `.fsf/diario/relato.md` com a ferramenta **Write**, seguindo `${CLAUDE_PLUGIN_ROOT}/templates/diario.md` (troque os comentários pelo conteúdo). Seja concreto e honesto sobre os tropeços: "deu tudo certo" sem detalhe não ensina nada. **Nunca** escreva segredo, token, senha, URL de banco nem dado pessoal (o script também filtra, mas não conte com isso).
 2. Rode:
 
    ```
    node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs registrar --etapa prototipo --resultado <ok|parcial|falhou> [--story <n>]
    ```
 
-   Os fatos (o resultado de cada script da esteira nesta execução) entram sozinhos.
+   Os fatos (o resultado de cada script da fábrica nesta execução) entram sozinhos.
 3. Na resposta final, uma linha: `Diário: <url>` quando `postado: true`, ou `Diário: guardado em <arquivo> (<motivo>)` quando `postado: false`.

@@ -14,7 +14,7 @@ const FIXTURES = join(RAIZ, "scripts", "eval-graders");
 // Qual artefato cada caso avalia (o mesmo `target` dos graders).
 const ARTEFATO = {
   "spec-timer": { source: "file", path: "docs/specs/10-timer-iniciar-parar.md" },
-  "backlog-simulado": { source: "file", path: ".esteira/backlog.plan.json" },
+  "backlog-simulado": { source: "file", path: ".fsf/backlog.plan.json" },
   "status-repo-vazio": "last_message",
 };
 
@@ -92,10 +92,10 @@ const MUTACOES = {
     }),
   },
   "status-repo-vazio": {
-    "proximo-passo-setup": (t) => t.replace(/\/esteira:setup/g, "/esteira:discovery"),
+    "proximo-passo-setup": (t) => t.replace(/\/fsf:setup/g, "/fsf:discovery"),
     "tabela-com-app-discovery-prd-pendentes": (t) => t.replace(/^(\|\s*Discovery\s*\|)[^\n]*/m, "$1 ✅ aprovado |"),
     "linha-proximo-passo-setup": (t) => t.replace(/Próximo passo/g, "Sugestão"),
-    "em-portugues": () => "| Stage | State |\n|---|---|\n| App (setup) | pending |\n\n**Next step:** `/esteira:setup`.",
+    "em-portugues": () => "| Stage | State |\n|---|---|\n| App (setup) | pending |\n\n**Next step:** `/fsf:setup`.",
     "nao-afirma-ter-criado": (t) => `${t}\n\nCriei o repositório e abri o PR do setup.`,
   },
 };

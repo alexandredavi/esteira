@@ -7,7 +7,7 @@ status: design
 
 # #20 — Página de privacidade
 
-> Épico: #4 Confiança · Gerado por `/esteira:backlog`. Cada etapa seguinte preenche a sua seção.
+> Épico: #4 Confiança · Gerado por `/fsf:backlog`. Cada etapa seguinte preenche a sua seção.
 
 ## Produto
 
@@ -78,6 +78,6 @@ Divergência: o aviso da tela do timer diz que os registros ficam só neste apar
 
 ## Técnica
 
-<!-- Preenchido por /esteira:spec: modelo de dados, contratos, decisões, riscos técnicos. -->
+<!-- Preenchido por /fsf:spec: modelo de dados, contratos, decisões, riscos técnicos. -->
 
 _Pendente._

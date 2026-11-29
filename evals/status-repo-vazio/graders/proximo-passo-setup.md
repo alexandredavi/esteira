@@ -1,5 +1,5 @@
 ---
 type: regex
-pattern: '/esteira:setup'
+pattern: '/fsf:setup'
 match: contains
 ---

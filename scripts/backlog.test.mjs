@@ -20,18 +20,18 @@ const plan = () => ({
 });
 
 function workdir(p = plan()) {
-  const dir = mkdtempSync(join(tmpdir(), "esteira-backlog-"));
-  mkdirSync(join(dir, ".esteira"));
-  writeFileSync(join(dir, ".esteira/backlog.plan.json"), JSON.stringify(p));
+  const dir = mkdtempSync(join(tmpdir(), "fsf-backlog-"));
+  mkdirSync(join(dir, ".fsf"));
+  writeFileSync(join(dir, ".fsf/backlog.plan.json"), JSON.stringify(p));
   return dir;
 }
 
 beforeEach(() => {
-  process.env.ESTEIRA_FAKE_GH = join(mkdtempSync(join(tmpdir(), "esteira-ghlog-")), "gh.log");
-  delete process.env.ESTEIRA_FAKE_GH_ISSUES;
+  process.env.FSF_FAKE_GH = join(mkdtempSync(join(tmpdir(), "fsf-ghlog-")), "gh.log");
+  delete process.env.FSF_FAKE_GH_ISSUES;
 });
 
-const calls = () => readFileSync(process.env.ESTEIRA_FAKE_GH, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+const calls = () => readFileSync(process.env.FSF_FAKE_GH, "utf8").trim().split("\n").map((l) => JSON.parse(l));
 
 test("plano válido não tem erros", () => {
   assert.deepEqual(validatePlan(plan()), []);
@@ -75,30 +75,30 @@ test("spec renderizada com IDs AC-<issue>.<n> e sem placeholders", () => {
 
 test("dry-run: numera épicos primeiro, escreve specs e não chama o GitHub", () => {
   const dir = workdir();
-  const r = publish({ cwd: dir, plan: ".esteira/backlog.plan.json", "dry-run": true });
+  const r = publish({ cwd: dir, plan: ".fsf/backlog.plan.json", "dry-run": true });
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.simulated, true);
   assert.deepEqual(r.epics.map((e) => e.number), [1, 2]);
   assert.deepEqual(r.stories.map((s) => s.number), [3, 4, 5]);
-  assert.deepEqual(r.files, [".esteira/specs-preview/3-timer-start-stop.md", ".esteira/specs-preview/4-lancamento-manual.md", ".esteira/specs-preview/5-relatorio-por-projeto.md"]);
+  assert.deepEqual(r.files, [".fsf/specs-preview/3-timer-start-stop.md", ".fsf/specs-preview/4-lancamento-manual.md", ".fsf/specs-preview/5-relatorio-por-projeto.md"]);
   assert.equal(existsSync(join(dir, "docs/specs")), false, "dry-run não pode escrever em docs/specs");
   assert.deepEqual(r.stories[0].acceptance, ["AC-3.1", "AC-3.2"]);
   assert.ok(existsSync(join(dir, r.files[0])));
-  assert.equal(existsSync(process.env.ESTEIRA_FAKE_GH), false);
+  assert.equal(existsSync(process.env.FSF_FAKE_GH), false);
 });
 
 test("plano inválido não publica nada", () => {
   const p = plan();
   p.epics[0].stories[0].acceptance = [];
-  const r = publish({ cwd: workdir(p), plan: ".esteira/backlog.plan.json" });
+  const r = publish({ cwd: workdir(p), plan: ".fsf/backlog.plan.json" });
   assert.equal(r.ok, false);
   assert.ok(r.errors.length > 0);
-  assert.equal(existsSync(process.env.ESTEIRA_FAKE_GH), false);
+  assert.equal(existsSync(process.env.FSF_FAKE_GH), false);
 });
 
 test("publicação: labels, épicos antes de stories, corpos com IDs reais", () => {
   const dir = workdir();
-  const r = publish({ cwd: dir, plan: ".esteira/backlog.plan.json" });
+  const r = publish({ cwd: dir, plan: ".fsf/backlog.plan.json" });
   assert.equal(r.ok, true, JSON.stringify(r));
   const c = calls();
   const labels = c.filter((x) => x[0] === "label").map((x) => x[2]);
@@ -119,11 +119,11 @@ test("publicação: labels, épicos antes de stories, corpos com IDs reais", () 
 });
 
 test("idempotente: reaproveita issues com o mesmo título", () => {
-  process.env.ESTEIRA_FAKE_GH_ISSUES = JSON.stringify([
+  process.env.FSF_FAKE_GH_ISSUES = JSON.stringify([
     { number: 7, title: "[CAP-1] Registrar tempo", url: "https://github.com/fake/produto/issues/7", labels: [{ name: "type:epic" }] },
     { number: 9, title: "Story timer-start-stop", url: "https://github.com/fake/produto/issues/9", labels: [{ name: "type:story" }] },
   ]);
-  const r = publish({ cwd: workdir(), plan: ".esteira/backlog.plan.json" });
+  const r = publish({ cwd: workdir(), plan: ".fsf/backlog.plan.json" });
   assert.equal(r.epics[0].number, 7);
   assert.equal(r.epics[0].created, false);
   assert.equal(r.stories[0].number, 9);
@@ -133,7 +133,7 @@ test("idempotente: reaproveita issues com o mesmo título", () => {
 });
 
 test("GitHub Project opcional adiciona épicos e stories", () => {
-  publish({ cwd: workdir(), plan: ".esteira/backlog.plan.json", project: "3", owner: "alguem" });
+  publish({ cwd: workdir(), plan: ".fsf/backlog.plan.json", project: "3", owner: "alguem" });
   const adds = calls().filter((x) => x[0] === "project");
   assert.equal(adds.length, 5);
   assert.deepEqual(adds[0].slice(0, 5), ["project", "item-add", "3", "--owner", "alguem"]);
@@ -166,17 +166,17 @@ test("revisão: Dada/Dados/Dadas são palavras-chave válidas", () => {
   assert.match(validatePlan(p).join(), /Dado, Quando e Então/);
 });
 
-test("revisão: issue sem a label da esteira não é reaproveitada mesmo com título igual", () => {
-  process.env.ESTEIRA_FAKE_GH_ISSUES = JSON.stringify([
+test("revisão: issue sem a label da fábrica não é reaproveitada mesmo com título igual", () => {
+  process.env.FSF_FAKE_GH_ISSUES = JSON.stringify([
     { number: 3, title: "Story timer-start-stop", url: "https://github.com/fake/produto/issues/3", labels: [{ name: "bug" }] },
   ]);
-  const r = publish({ cwd: workdir(), plan: ".esteira/backlog.plan.json" });
+  const r = publish({ cwd: workdir(), plan: ".fsf/backlog.plan.json" });
   assert.notEqual(r.stories[0].number, 3);
   assert.equal(r.stories[0].created, true);
 });
 
 test("revisão: listagem filtra por label para idempotência", () => {
-  publish({ cwd: workdir(), plan: ".esteira/backlog.plan.json" });
+  publish({ cwd: workdir(), plan: ".fsf/backlog.plan.json" });
   const lists = calls().filter((x) => x[0] === "issue" && x[1] === "list").map((x) => x[x.indexOf("--label") + 1]);
   assert.deepEqual(lists, ["type:epic", "type:story"]);
 });
@@ -185,7 +185,7 @@ test("revisão: spec com número antigo do mesmo slug é substituída", () => {
   const dir = workdir();
   mkdirSync(join(dir, "docs/specs"), { recursive: true });
   writeFileSync(join(dir, "docs/specs/3-timer-start-stop.md"), "antigo");
-  const r = publish({ cwd: dir, plan: ".esteira/backlog.plan.json" });
+  const r = publish({ cwd: dir, plan: ".fsf/backlog.plan.json" });
   const n = r.stories[0].number;
   assert.ok(existsSync(join(dir, `docs/specs/${n}-timer-start-stop.md`)));
   assert.equal(existsSync(join(dir, "docs/specs/3-timer-start-stop.md")), n === 3);

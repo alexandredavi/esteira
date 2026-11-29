@@ -5,7 +5,7 @@
 // node gate.mjs --stage discovery --branch docs/discovery --title "docs(discovery): …" \
 //   --paths docs/product/discovery.md [--summary "texto"] [--stories 12,13] [--closes 12] [--allow-missing] [--cwd repo] [--body-file corpo.md]
 //
-// Corpo do PR: --summary + checklist de templates/gates/<stage>.md + marcador <!-- esteira:gate … -->.
+// Corpo do PR: --summary + checklist de templates/gates/<stage>.md + marcador <!-- fsf:gate … -->.
 // No gate de spec, o corpo traz também a verificação determinística (spec-check.mjs), para ajudar a pessoa a
 // decidir; numa revisão de PR já aberto, ela vai como comentário. Nada é aprovado sozinho.
 //
@@ -47,11 +47,11 @@ function pontoDePartida(cwd, baseBranch) {
 }
 
 export function gateMarker(stage, stories) {
-  return `<!-- esteira:gate stage=${stage}${stories.length ? ` stories=${stories.join(",")}` : ""} -->`;
+  return `<!-- fsf:gate stage=${stage}${stories.length ? ` stories=${stories.join(",")}` : ""} -->`;
 }
 
 export function parseGateMarker(body) {
-  const m = /<!-- esteira:gate stage=([\w-]+)(?: stories=([\d,]+))? -->/.exec(body ?? "");
+  const m = /<!-- (?:fsf|esteira):gate stage=([\w-]+)(?: stories=([\d,]+))? -->/.exec(body ?? "");
   if (!m) return null;
   return { stage: m[1], stories: m[2] ? m[2].split(",").map(Number) : [] };
 }
@@ -74,7 +74,7 @@ export function buildBody({ cwd = ".", stage, stories = [], summary, bodyFile, c
   if (closes.length) parts.push(closes.map((n) => `Closes #${n}`).join("\n"));
   if (bodyFile) parts.push(readFileSync(resolve(cwd, bodyFile), "utf8").trim());
   else {
-    parts.push(`## Gate: ${stage}\n\nO merge deste PR é a aprovação humana desta etapa da esteira.`);
+    parts.push(`## Gate: ${stage}\n\nO merge deste PR é a aprovação humana desta etapa da fábrica.`);
     if (summary) parts.push(`### Resumo\n\n${String(summary).trim()}`);
   }
   if (verificacao) parts.push(verificacao.trim());
@@ -117,7 +117,7 @@ export function openGate(opts) {
 
   const baseBranch = defaultBranch(cwd);
 
-  // Outra execução da mesma etapa (ex.: o piloto no GitHub Actions) já empurrou este branch com trabalho que não
+  // Outra execução da mesma etapa (ex.: o Mr. Whiz no GitHub Actions) já empurrou este branch com trabalho que não
   // está aqui: para antes de trocar de branch ou commitar, em vez de falhar no push com um commit local divergente.
   if (git(cwd, "remote", "get-url", "origin").ok && git(cwd, "fetch", "--quiet", "origin", `refs/heads/${branch}`).ok) {
     const remoteTip = git(cwd, "rev-parse", "FETCH_HEAD").out;
@@ -127,7 +127,7 @@ export function openGate(opts) {
       const pr = open.ok ? JSON.parse(open.out || "[]")[0] : null;
       return {
         ...base, committed: false, baseBranch, ...(pr ? { url: pr.url } : {}),
-        reason: `O branch ${branch} já existe no GitHub com commits que não estão aqui (outra execução desta etapa, como o piloto, chegou antes)${pr ? `: PR ${pr.url}` : ""}. Nada foi commitado nem empurrado. Revise o que já está lá antes de refazer.`,
+        reason: `O branch ${branch} já existe no GitHub com commits que não estão aqui (outra execução desta etapa, como o Mr. Whiz, chegou antes)${pr ? `: PR ${pr.url}` : ""}. Nada foi commitado nem empurrado. Revise o que já está lá antes de refazer.`,
       };
     }
   }
@@ -141,7 +141,7 @@ export function openGate(opts) {
       const snapshot = paths.flatMap((p) => readTree(cwd, p));
       const hadChanges = git(cwd, "status", "--porcelain", "--", ...paths).out !== "";
       if (hadChanges) {
-        const st = git(cwd, "stash", "push", "--include-untracked", "-m", `esteira-gate-${stage}`, "--", ...paths);
+        const st = git(cwd, "stash", "push", "--include-untracked", "-m", `fsf-gate-${stage}`, "--", ...paths);
         if (!st.ok) return { ok: false, error: `Não consegui guardar os artefatos antes de trocar de branch: ${st.err}` };
       }
       const sw = git(cwd, "switch", branch);
@@ -183,7 +183,7 @@ export function openGate(opts) {
     // Revisão de um gate aberto: a verificação da versão nova vai como comentário (o corpo do PR pode ter
     // anotações da pessoa e não é reescrito).
     if (verif && committed) {
-      const f = join(mkdtempSync(join(tmpdir(), "esteira-pr-")), "verificacao.md");
+      const f = join(mkdtempSync(join(tmpdir(), "fsf-pr-")), "verificacao.md");
       writeFileSync(f, `${verif.secao.replace(/^### /, "### Nova versão — ")}\n`);
       gh(cwd, "pr", "comment", prs[0].url, "--body-file", f);
     }
@@ -191,7 +191,7 @@ export function openGate(opts) {
   }
 
   const body = buildBody({ cwd, stage, stories, summary: opts.summary, bodyFile: opts["body-file"], closes: closes.map(Number), verificacao: verif?.secao });
-  const bodyFile = join(mkdtempSync(join(tmpdir(), "esteira-pr-")), "body.md");
+  const bodyFile = join(mkdtempSync(join(tmpdir(), "fsf-pr-")), "body.md");
   writeFileSync(bodyFile, body);
   const pr = gh(cwd, "pr", "create", "--base", baseBranch, "--head", branch, "--title", title, "--body-file", bodyFile);
   if (!pr.ok) return { ok: false, error: `gh pr create falhou: ${pr.err}` };

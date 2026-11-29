@@ -6,8 +6,8 @@ import { join } from "node:path";
 import { releaseCheck } from "./release-check.mjs";
 
 const good = { allow_squash_merge: true, allow_merge_commit: false, allow_rebase_merge: false, squash_merge_commit_title: "PR_TITLE" };
-beforeEach(() => { process.env.ESTEIRA_FAKE_GH = join(mkdtempSync(join(tmpdir(), "esteira-ghlog-")), "gh.log"); });
-const routes = (perms, settings) => { process.env.ESTEIRA_FAKE_GH_API = JSON.stringify({ "repos/{owner}/{repo}/actions/permissions/workflow": perms, "repos/{owner}/{repo}": settings }); };
+beforeEach(() => { process.env.FSF_FAKE_GH = join(mkdtempSync(join(tmpdir(), "fsf-ghlog-")), "gh.log"); });
+const routes = (perms, settings) => { process.env.FSF_FAKE_GH_API = JSON.stringify({ "repos/{owner}/{repo}/actions/permissions/workflow": perms, "repos/{owner}/{repo}": settings }); };
 
 test("repo pronto para o release-please", () => {
   routes({ default_workflow_permissions: "write", can_approve_pull_request_reviews: true }, good);
@@ -26,6 +26,6 @@ test("padrão do GitHub (merge commit, workflow só leitura) reprova e diz como 
 });
 
 test("sem acesso às configurações é erro", () => {
-  process.env.ESTEIRA_FAKE_GH_API = "{}";
+  process.env.FSF_FAKE_GH_API = "{}";
   assert.equal(releaseCheck({ cwd: "." }).ok, false);
 });

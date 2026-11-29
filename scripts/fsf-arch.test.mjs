@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { camada, resolver, violacoes } from "../templates/app/eslint-rules/esteira-arch.mjs";
-import configs, { semEslintDisable } from "../templates/app/eslint-rules/esteira-arch.mjs";
+import { camada, resolver, violacoes } from "../templates/app/eslint-rules/fsf-arch.mjs";
+import configs, { semEslintDisable } from "../templates/app/eslint-rules/fsf-arch.mjs";
 
 const v = (arquivo, origem, soTipo = false) => violacoes({ arquivo, origem, soTipo });
 
-// Todos os imports do Pauta (esteira-dryrun, main em a371edf: stories 8, 9 e 10), fora os primitivos do shadcn.
-// O código que a esteira já entregou passa sem mudança: a regra trava o padrão, não reescreve o produto.
+// Todos os imports do Pauta (fsf-dryrun, main em a371edf: stories 8, 9 e 10), fora os primitivos do shadcn.
+// O código que a fábrica já entregou passa sem mudança: a regra trava o padrão, não reescreve o produto.
 const PAUTA = [
   ["src/app/(app)/actions.ts", "./aparelho"], ["src/app/(app)/actions.ts", "@/db"],
   ["src/app/(app)/actions.ts", "@/lib/domain/tarefas"], ["src/app/(app)/actions.ts", "@/lib/types/tarefa", true],
@@ -102,7 +102,7 @@ test("fora de src/ e dentro de src/db não há restrição", () => {
 /** Roda o visitante da regra com um contexto falso, como o ESLint faria. */
 function lint(filename, nodes, cwd = "/repo") {
   const reports = [];
-  const regra = configs[0].plugins["esteira-arch"].rules.camadas;
+  const regra = configs[0].plugins["fsf-arch"].rules.camadas;
   const visitors = regra.create({ cwd, filename, report: (r) => reports.push(r) });
   for (const node of nodes) visitors[node.type](node);
   return reports;
@@ -131,23 +131,23 @@ test("a regra acha o caminho do repo também com barras do Windows", () => {
 });
 
 test("bloco do eslint.config: regra ligada em src e eslint-disable sem efeito fora do shadcn", () => {
-  assert.equal(configs[0].rules["esteira-arch/camadas"], "error");
+  assert.equal(configs[0].rules["fsf-arch/camadas"], "error");
   assert.deepEqual(configs[0].files, ["src/**/*.{ts,tsx}"]);
   assert.equal(semEslintDisable.linterOptions.noInlineConfig, true);
   assert.deepEqual(semEslintDisable.ignores, ["src/components/ui/**"]);
   assert.ok(configs.includes(semEslintDisable));
 });
 
-test("export default nomeado: o lint do produto (import/no-anonymous-default-export) não avisa no arquivo da esteira", async () => {
+test("export default nomeado: o lint do produto (import/no-anonymous-default-export) não avisa no arquivo da fábrica", async () => {
   const { readFileSync } = await import("node:fs");
-  const fonte = readFileSync(new URL("../templates/app/eslint-rules/esteira-arch.mjs", import.meta.url), "utf8");
+  const fonte = readFileSync(new URL("../templates/app/eslint-rules/fsf-arch.mjs", import.meta.url), "utf8");
   assert.doesNotMatch(fonte, /^export default\s*[[{(]/m, "export default de array/objeto literal gera aviso no lint do produto");
   assert.ok(Array.isArray(configs) && configs.length === 3);
 });
 
 // Retro 2026-11-29 (3): o e2e AC-14.3 comparava o innerText inteiro da lista e do body. A story seguinte
 // (um contador de progresso) quebrava o teste sem contradizer o AC. O teste confere o que o AC diz, no elemento.
-import { textoInteiro, aceiteConfig } from "../templates/app/eslint-rules/esteira-arch.mjs";
+import { textoInteiro, aceiteConfig } from "../templates/app/eslint-rules/fsf-arch.mjs";
 
 const id = (name) => ({ type: "Identifier", name });
 const membro = (obj, prop) => ({ type: "MemberExpression", object: obj, property: id(prop), computed: false });
@@ -178,6 +178,6 @@ test("aceite: asserções web-first e o texto lido como valor esperado passam", 
 
 test("aceite: a regra vale em e2e/ e entra no export default", () => {
   assert.deepEqual(aceiteConfig.files, ["e2e/**/*.ts"]);
-  assert.equal(aceiteConfig.rules["esteira-arch/aceite"], "error");
+  assert.equal(aceiteConfig.rules["fsf-arch/aceite"], "error");
   assert.ok(configs.includes(aceiteConfig));
 });

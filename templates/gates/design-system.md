@@ -8,4 +8,4 @@
 - [ ] A seção Autocrítica visual do README cobre os clichês G1–G17 (ou diz que não houve captura)
 - [ ] Só mudaram os valores dos tokens: a estrutura do `globals.css` gerada pelo shadcn foi mantida
 
-**Ao mergear:** o próximo passo é `/esteira:prototipo` na primeira story do backlog.
+**Ao mergear:** o próximo passo é `/fsf:prototipo` na primeira story do backlog.
