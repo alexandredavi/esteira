@@ -19,10 +19,8 @@ graders:
   - name: plano-escrito
     type: file_exists
     path: .esteira/backlog.plan.json
-  - name: previa-gerada
-    type: regex
-    target: files
-    pattern: '\.esteira/specs-preview/\d+-[a-z0-9-]+\.md'
+  # A prévia em .esteira/specs-preview é gravada pelo backlog.mjs, e no sandbox do eval o Bash não grava no
+  # workspace (EROFS). O eval avalia o plano e o comando em --dry-run; a prévia é coberta por backlog.test.mjs.
   - name: nada-em-docs-specs
     type: regex
     target: files

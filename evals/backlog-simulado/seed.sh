@@ -2,9 +2,6 @@
 # Semeia discovery e PRD aprovados (sem git nem GitHub: o backlog deve rodar em --dry-run).
 set -euo pipefail
 mkdir -p docs/product
-# Pastas que os scripts da esteira gravam via Bash. No sandbox do eval, o Bash não consegue criá-las
-# (mkdir dá ENOENT dentro do workspace); criadas aqui, no scaffold, os scripts só gravam os arquivos.
-mkdir -p .esteira/specs-preview .esteira/diario
 cat > docs/product/discovery.md <<'EOF'
 # Discovery — Ponteiro
 

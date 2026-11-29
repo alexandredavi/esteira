@@ -95,6 +95,8 @@ npm run build
 
 Os três precisam passar. O `build` pega o que lint e tipos não pegam, como dado de runtime fora de `<Suspense>`. Corrija e rode de novo. Não desligue a regra do DS nem use `eslint-disable`.
 
+**Comando negado pelo ambiente** (permissão recusada, sem `node_modules`, sem rede): **não pare no meio.** Termine as telas, os mocks e a seção Design da spec (passos 2, 5 e 6), faça a autocrítica lendo o código (passo 4, sem captura) e diga claramente, no fechamento e no diário, o que **não foi verificado**. Não abra o gate (passo 7) sem os três verdes: diga o que falta para a pessoa rodar.
+
 ## 4. Autocrítica visual
 
 Lint e build não veem se a tela ficou genérica. Tire as capturas de **cada rota em cada estado** (desktop e celular), com as rotas **sem a barra inicial** e entre aspas (a raiz é `.`):
