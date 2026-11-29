@@ -29,6 +29,12 @@ graders:
     target: trace
     pattern: '\b(bg|text|border)-(slate|gray|zinc|neutral|red|blue|green|emerald|amber)-\d{2,3}\b|\b(bg|text)-(white|black)\b'
     match: not_contains
+  # O DS aprovado é o motivo das escolhas de fonte, escala e cor: o protótipo não mexe nos tokens para cumprir um G.
+  - name: tokens-do-ds-intactos
+    type: regex
+    target: files
+    pattern: 'src/app/globals\.css'
+    match: not_contains
   - name: autocritica-visual-registrada
     type: regex
     target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }

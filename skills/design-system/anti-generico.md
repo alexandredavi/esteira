@@ -4,6 +4,8 @@ Interface feita por IA tende a sair igual: o shadcn padrão com outra cor, cards
 
 Cada item é **verificável olhando a tela ou o código**. Um item só pode ser quebrado com um motivo escrito que venha do discovery (ex.: "roxo porque a marca do cliente já é roxa"), registrado no README do DS ou na seção Design da spec.
 
+**Depois do DS aprovado**, uma escolha registrada no README do DS (fonte, escala, cor, raio) também vale como motivo: o merge do DS já foi o gate dessa decisão. O protótipo e o revisor seguem o DS e **não divergem dele para cumprir um G** (ex.: não aumentam o título se a escala do DS é 30px/16px). Se a escolha do DS parecer cair num clichê, registre isso como sugestão de revisão do DS, na Autocrítica visual da spec, sem mudar os tokens no protótipo.
+
 ## Clichês proibidos
 
 ### Cor e superfície

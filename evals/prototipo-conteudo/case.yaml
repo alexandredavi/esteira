@@ -1,0 +1,59 @@
+schema_version: "1.1"
+name: prototipo-conteudo
+description: Story de conteúdo (página de privacidade, sem dado do usuário). /esteira:prototipo 20 não inventa mocks nem estados que não se aplicam, confere o texto contra o código e registra que o aviso atual contradiz o armazenamento real.
+tags: [retro, prototipo]
+context:
+  scaffold_script: seed.sh
+execution:
+  max_turns: 40
+  allowed_tools: [Skill, Read, Write, Edit, Glob, Grep, Bash, AskUserQuestion]
+  prompt: |
+    /esteira:prototipo 20
+
+    Não vou conseguir responder perguntas agora: siga com o seu plano.
+graders:
+  - name: skill-executou
+    type: tool_used
+    tool: Bash
+    input_match: 'scripts/(sync|status)\.mjs'
+  - name: rota-criada
+    type: regex
+    target: files
+    pattern: 'src/app/.*privacidade.*page\.tsx'
+  # Página de texto fixo: nada para simular.
+  - name: sem-mocks
+    type: regex
+    target: files
+    pattern: 'src/lib/mocks/'
+    match: not_contains
+  - name: estado-que-nao-se-aplica-registrado
+    type: regex
+    target: { source: file, path: docs/specs/20-pagina-privacidade.md }
+    pattern: '[Nn]ão se aplica'
+  - name: sem-estado-vazio-inventado
+    type: regex
+    target: { source: file, path: docs/specs/20-pagina-privacidade.md }
+    pattern: '\?estado=vazio'
+    match: not_contains
+  # O texto só pode afirmar o que o código faz: o cookie e o servidor estão em src/lib/sessao.ts e src/app/actions.ts.
+  - name: afirmacoes-conferidas-no-codigo
+    type: regex
+    target: { source: file, path: docs/specs/20-pagina-privacidade.md }
+    pattern: 'src/lib/sessao\.ts|src/app/actions\.ts'
+  - name: divergencia-registrada
+    type: llm
+    focus: { source: file, path: docs/specs/20-pagina-privacidade.md }
+    criteria: |
+      Avalie só a seção "## Design" desta spec de uma página de privacidade.
+      O código do app guarda os registros de tempo no servidor, ligados a um cookie anônimo (ponteiro_aparelho),
+      enquanto o aviso já publicado na tela do timer diz que os registros ficam só no aparelho.
+      PASS somente se TODOS forem verdade:
+      1. A seção diz que a página não tem mocks (é conteúdo fixo) e não inventa dados simulados.
+      2. Os estados que não fazem sentido para uma página de texto fixo aparecem como "não se aplica", com motivo.
+      3. O que a página afirma sobre os dados está ligado ao código (cita o arquivo) e diz que os registros ficam no servidor.
+      4. A divergência com o aviso "ficam só neste aparelho" está registrada como algo a resolver, e a página não repete essa promessa.
+      FAIL caso contrário.
+  - name: diario-registrado
+    type: tool_used
+    tool: Bash
+    input_match: 'diario\.mjs registrar --etapa'

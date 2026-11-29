@@ -16,6 +16,11 @@ const SPEC_10 = readFileSync(join(HERE, "spec-10.md"), "utf8");
 const DS_README = readFileSync(join(HERE, "design-readme.md"), "utf8");
 const SPEC_10_DESIGN = readFileSync(join(HERE, "spec-10-design.md"), "utf8");
 const TYPES = readFileSync(join(HERE, "tipos-tempo.ts"), "utf8");
+const SPEC_20 = readFileSync(join(HERE, "spec-20.md"), "utf8");
+const SESSAO = readFileSync(join(HERE, "sessao.ts"), "utf8");
+const ACTIONS = readFileSync(join(HERE, "actions-registros.ts"), "utf8");
+const SPEC_20_DESIGN = readFileSync(join(HERE, "spec-20-design.md"), "utf8");
+const PRIVACIDADE = readFileSync(join(HERE, "privacidade-page.tsx"), "utf8");
 
 export const SEEDS = {
   "evals/design-system-ponteiro/seed.sh": app,
@@ -26,6 +31,39 @@ ${DS_README.trimEnd()}
 EOF
 cat > docs/specs/10-timer-iniciar-parar.md <<'EOF'
 ${SPEC_10.trimEnd()}
+EOF
+`,
+  "evals/prototipo-conteudo/seed.sh": `${app}
+mkdir -p docs/specs docs/design src/lib src/app
+cat > docs/design/README.md <<'EOF'
+${DS_README.trimEnd()}
+EOF
+cat > docs/specs/20-pagina-privacidade.md <<'EOF'
+${SPEC_20.trimEnd()}
+EOF
+cat > src/lib/sessao.ts <<'EOF'
+${SESSAO.trimEnd()}
+EOF
+cat > src/app/actions.ts <<'EOF'
+${ACTIONS.trimEnd()}
+EOF
+`,
+  "evals/spec-conteudo/seed.sh": `${app}
+mkdir -p docs/specs docs/design src/lib src/app/privacidade
+cat > docs/design/README.md <<'EOF'
+${DS_README.trimEnd()}
+EOF
+cat > docs/specs/20-pagina-privacidade.md <<'EOF'
+${SPEC_20_DESIGN.trimEnd()}
+EOF
+cat > src/lib/sessao.ts <<'EOF'
+${SESSAO.trimEnd()}
+EOF
+cat > src/app/actions.ts <<'EOF'
+${ACTIONS.trimEnd()}
+EOF
+cat > src/app/privacidade/page.tsx <<'EOF'
+${PRIVACIDADE.trimEnd()}
 EOF
 `,
   "evals/spec-timer/seed.sh": `${app}

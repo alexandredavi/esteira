@@ -211,3 +211,32 @@ test("revisão F3: só título de test() com o AC conta como teste de aceite no 
   g("commit", "-qm", "só comentário");
   assert.equal(collect(dir).stories[0].acceptanceTests, false);
 });
+
+test("retro 2026-11-29: com o piloto instalado, story pronta para dev → esperar o piloto, não rodar o dev local", () => {
+  const gh = { issues: [story(12, ["spec:approved", "ready-for-dev"])], prs: [] };
+  const antes = process.env.GITHUB_WORKFLOW;
+  delete process.env.GITHUB_WORKFLOW;
+  try {
+    const s = collect(repo({ files: [...ALL, ".github/workflows/esteira-piloto.yml"], gh }));
+    assert.equal(s.piloto, true);
+    assert.equal(s.next.action, "wait");
+    assert.equal(s.next.story, 12);
+    assert.equal(s.next.command, "/esteira:dev 12 --local");
+    assert.match(s.next.reason, /piloto/);
+    // Dentro do próprio piloto (GitHub Actions), o dev segue normalmente.
+    process.env.GITHUB_WORKFLOW = "esteira-piloto";
+    const noPiloto = collect(repo({ files: [...ALL, ".github/workflows/esteira-piloto.yml"], gh }));
+    assert.equal(noPiloto.next.action, "run");
+    assert.equal(noPiloto.next.command, "/esteira:dev 12");
+  } finally {
+    if (antes === undefined) delete process.env.GITHUB_WORKFLOW; else process.env.GITHUB_WORKFLOW = antes;
+  }
+});
+
+test("retro 2026-11-29: sem o piloto, story pronta para dev → /esteira:dev", () => {
+  const gh = { issues: [story(12, ["spec:approved", "ready-for-dev"])], prs: [] };
+  const s = collect(repo({ files: ALL, gh }));
+  assert.equal(s.piloto, false);
+  assert.equal(s.next.action, "run");
+  assert.equal(s.next.command, "/esteira:dev 12");
+});

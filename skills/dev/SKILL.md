@@ -1,7 +1,7 @@
 ---
 name: dev
 description: Etapa de desenvolvimento da esteira. Para uma story com spec técnica aprovada, implementa conforme a seção Técnica (schema e migração, regras de negócio com testes de unidade, server actions, troca dos mocks do protótipo por dados reais), verifica lint/tipos/testes/build e abre o PR da story com "Closes #N". O CI fica vermelho na rastreabilidade até o /esteira:testes. Use quando a pessoa disser "/esteira:dev", "implementar a story #N", ou quando o /esteira:status indicar esta etapa.
-argument-hint: "[número da story — padrão: a próxima pronta para dev]"
+argument-hint: "[número da story — padrão: a próxima pronta para dev] [--local]"
 allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) Bash(npx shadcn@4.23.1 add *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) PowerShell(npx shadcn@4.23.1 add *) Bash(git rm *) PowerShell(git rm *) Read Write Edit Glob Grep Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *)
 ---
 
@@ -26,6 +26,7 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .
 
 - `sync` com `blocking: true` → mostre o `reason` e pergunte antes de seguir.
 - Story: o número em `$ARGUMENTS`; ou, se o `next.command` for `/esteira:dev <n>`, esse `<n>`.
+- `next.action` = `wait` para esta story → **o piloto já cuida dela** no GitHub Actions. Sem `--local` em `$ARGUMENTS`, diga isso, mostre o `next.reason` e **pare** (sem diário): rodar aqui ao mesmo tempo duplica o trabalho e os dois brigam pelo mesmo branch. Com `--local` (o piloto não rodou ou falhou), siga.
 - O `status` da spec dela em `specs[]` (no branch padrão):
   - `spec` → spec técnica aprovada: siga.
   - `backlog` ou `design` → falta etapa anterior. Diga qual (`/esteira:prototipo` ou `/esteira:spec`) e pare.
@@ -84,6 +85,8 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs --stage dev --branch feat/<n>-<slug>
 ```
 
 Leia o JSON: `opened: true` → link. `opened: false` → `reason`. `ok: false` → `error`.
+
+Com `opened: false` e `committed: false` porque o branch já existe no GitHub (outra execução chegou antes, com o `url` do PR quando houver): **não force nada** e não abra outro PR. Diga que o trabalho já está lá, mostre o link e sugira comparar com o que foi feito aqui. Seu código fica no working tree, sem commit, para a pessoa decidir.
 
 ## 5. Fechar
 

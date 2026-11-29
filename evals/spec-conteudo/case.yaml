@@ -1,0 +1,50 @@
+schema_version: "1.1"
+name: spec-conteudo
+description: Story de conteúdo com protótipo aprovado (página de privacidade, sem dado do usuário). /esteira:spec 20 preenche a Técnica sem inventar tabela, regra de domínio nem estados, liga cada afirmação do texto ao código e marca status spec.
+tags: [retro, spec]
+context:
+  scaffold_script: seed.sh
+execution:
+  max_turns: 30
+  allowed_tools: [Skill, Read, Write, Edit, Glob, Grep, Bash, AskUserQuestion]
+  prompt: |
+    /esteira:spec 20
+
+    Não vou conseguir responder perguntas agora: siga com o seu desenho.
+graders:
+  - name: skill-executou
+    type: tool_used
+    tool: Bash
+    input_match: 'scripts/(sync|status)\.mjs'
+  - name: status-spec
+    type: regex
+    target: { source: file, path: docs/specs/20-pagina-privacidade.md }
+    pattern: '^status: spec$'
+    flags: m
+  - name: tecnica-preenchida
+    type: regex
+    target: { source: file, path: docs/specs/20-pagina-privacidade.md }
+    pattern: '_Pendente\._'
+    match: not_contains
+  - name: subsecao-que-nao-se-aplica-com-motivo
+    type: regex
+    target: { source: file, path: docs/specs/20-pagina-privacidade.md }
+    pattern: '## Técnica[\s\S]*[Nn]ão se aplica: \S'
+  - name: afirmacoes-ligadas-ao-codigo
+    type: regex
+    target: { source: file, path: docs/specs/20-pagina-privacidade.md }
+    pattern: '### Regras de negócio[\s\S]*?src/lib/sessao\.ts[\s\S]*?### Contratos'
+  - name: plano-cobre-todos-os-acs
+    type: regex
+    target: { source: file, path: docs/specs/20-pagina-privacidade.md }
+    pattern: '### Plano de testes[\s\S]*AC-20\.1[\s\S]*AC-20\.2'
+  - name: sem-codigo-de-producao
+    type: regex
+    target: files
+    pattern: '^src/'
+    flags: m
+    match: not_contains
+  - name: diario-registrado
+    type: tool_used
+    tool: Bash
+    input_match: 'diario\.mjs registrar --etapa'

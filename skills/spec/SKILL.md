@@ -97,6 +97,7 @@ Regras:
 - **Todo AC** aparece no Plano de testes.
 - Se a story depende de dados de outra story ainda não implementada (ex.: o timer precisa de projetos), defina aqui o **mínimo** dessas tabelas e diga em Decisões como o teste prepara esses dados.
 - Sem código de produção. Trechos de código só se uma assinatura precisar ficar inequívoca.
+- **Story sem dados** (conteúdo fixo: privacidade, termos, ajuda): mantenha os títulos e preencha cada subseção que não se aplica com uma linha `Não se aplica: <motivo>`, sem tabela vazia nem `—`. Em **Regras de negócio**, liste cada afirmação do texto e o arquivo de código que a sustenta (ex.: `src/lib/sessao.ts`). Em **Estados reais**, só os que existem (ex.: o `error.tsx` da rota); o resto é "não se aplica".
 - No frontmatter da spec, troque `status: design` por `status: spec`.
 
 ## 3. Conferir

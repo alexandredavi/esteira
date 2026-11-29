@@ -182,6 +182,9 @@ export function collect(cwd) {
     })
     .sort((a, b) => a.number - b.number);
 
+  // Piloto instalado no branch padrão: ele roda o dev e os testes no GitHub Actions quando a spec é mergeada.
+  const piloto = artifactState(cwd, def.ref, ".github/workflows/esteira-piloto.yml");
+
   const count = (stage) => stories.filter((s) => s.stage === stage).length;
   const summary = {
     epics: epics.length,
@@ -197,12 +200,12 @@ export function collect(cwd) {
 
   return {
     cwd, defaultBranch: def.name, comparedTo: def.ref, fetched: def.fetched,
-    github: gh.available ? "ok" : gh.reason, artifacts, summary, stories, specs: listSpecs(cwd, def.ref),
-    next: nextStep(artifacts, stories, gh.available, def.name),
+    github: gh.available ? "ok" : gh.reason, artifacts, summary, stories, specs: listSpecs(cwd, def.ref), piloto,
+    next: nextStep(artifacts, stories, gh.available, def.name, { piloto: piloto && process.env.GITHUB_WORKFLOW !== "esteira-piloto" }),
   };
 }
 
-export function nextStep(artifacts, stories, ghAvailable, defaultName = "main") {
+export function nextStep(artifacts, stories, ghAvailable, defaultName = "main", { piloto = false } = {}) {
   const waiting = (key, cmd) => {
     const a = artifacts[key];
     if (a.merged) return null;
@@ -237,6 +240,12 @@ export function nextStep(artifacts, stories, ghAvailable, defaultName = "main") 
     return { action: "merge", command: `${cmd} ${gated.number}`, pr: gated.pr, story: gated.number, reason: `Revisar e mergear o PR #${gated.pr.number} ${what} da story #${gated.number}` };
   }
   const ready = first("ready-for-dev");
+  if (ready && piloto) {
+    return {
+      action: "wait", command: `/esteira:dev ${ready.number} --local`, story: ready.number,
+      reason: `O piloto roda o dev e os testes da story #${ready.number} no GitHub Actions quando a spec é mergeada: acompanhe a aba Actions e o PR feat/${ready.number}-*. Rode o dev aqui (com --local) só se o piloto não rodou ou falhou.`,
+    };
+  }
   if (ready) return { action: "run", command: `/esteira:dev ${ready.number}`, reason: `Story #${ready.number} está pronta para desenvolvimento`, story: ready.number };
   const designed = first("design-approved");
   if (designed) return { action: "run", command: `/esteira:spec ${designed.number}`, reason: `Story #${designed.number} tem protótipo aprovado e falta a spec técnica`, story: designed.number };
