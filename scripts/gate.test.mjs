@@ -308,3 +308,36 @@ test("revisão assistida: revisar um gate de spec aberto comenta a verificação
     delete process.env.ESTEIRA_FAKE_GH_PRS;
   }
 });
+
+test("retro 2026-11-29 (2): worktree em dia com origin/main e main local atrasada → o branch nasce de origin/main", () => {
+  const { dir, root, bare } = productRepo();
+  // O merge da story anterior acontece no GitHub; a main local (no checkout principal) fica atrás.
+  const gh = join(root, "github");
+  execFileSync("git", ["clone", "-q", bare, gh]);
+  sh(gh, "config", "user.email", "gh@example.com");
+  sh(gh, "config", "user.name", "gh");
+  mkdirSync(join(gh, "src"), { recursive: true });
+  writeFileSync(join(gh, "src/lista.tsx"), "v12\n");
+  sh(gh, "add", "-A"); sh(gh, "commit", "-q", "-m", "feat(#12)"); sh(gh, "push", "-q", "origin", "main");
+  // Sessão num worktree a partir de origin/main, mexendo no mesmo arquivo.
+  sh(dir, "fetch", "-q", "origin");
+  const wt = join(root, "wt");
+  sh(dir, "worktree", "add", "-q", "-b", "sessao", wt, "origin/main");
+  writeFileSync(join(wt, "src/lista.tsx"), "v13\n");
+  const r = openGate({ cwd: wt, stage: "design", branch: "design/13-remover", title: "design(#13): x", paths: "src/lista.tsx", stories: "13" });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.committed, true);
+  assert.equal(sh(wt, "branch", "--show-current"), "design/13-remover");
+  assert.equal(sh(wt, "merge-base", "--is-ancestor", "origin/main", "HEAD"), "", "o branch tem o merge da #12");
+  assert.equal(sh(wt, "rev-list", "--count", "origin/main..HEAD"), "1", "só o commit do gate em cima de origin/main");
+});
+
+test("retro 2026-11-29 (2): main local à frente de origin (commit não empurrado) continua sendo a base", () => {
+  const { dir } = productRepo();
+  writeFileSync(join(dir, "local.txt"), "x\n");
+  sh(dir, "add", "-A"); sh(dir, "commit", "-q", "-m", "local");
+  const path = writeArtifact(dir);
+  const r = openGate({ cwd: dir, stage: "discovery", branch: "docs/discovery", title: "docs(discovery): x", paths: path, stories: "" });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(sh(dir, "merge-base", "--is-ancestor", "main", "HEAD"), "");
+});

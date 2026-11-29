@@ -67,7 +67,7 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .
 node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs piloto
 ```
 
-Instala `.github/workflows/esteira-piloto.yml` e atualiza o `esteira-gates.yml` (passa a disparar o piloto quando um protótipo é aprovado, na etapa spec, e quando uma spec é aprovada, na etapa dev) e o `ci.yml` (aceita `workflow_dispatch`, porque o PR aberto pelo piloto não dispara o CI sozinho). Workflows customizados **não** são sobrescritos: os `notes` dizem o que acrescentar à mão.
+Instala `.github/workflows/esteira-piloto.yml` e atualiza o `esteira-gates.yml` (passa a disparar o piloto quando um protótipo é aprovado, na etapa spec, e quando uma spec é aprovada, na etapa dev) e o `ci.yml` (aceita `workflow_dispatch`, porque o PR aberto pelo piloto não dispara o CI sozinho). Workflows customizados **não** são sobrescritos: os `notes` dizem o que acrescentar à mão. Se um `note` diz que o workflow do produto é **mais novo que o deste plugin**, pare: mostre o aviso e peça para a pessoa atualizar o plugin e reiniciar a sessão. Não siga com os scripts de outro lugar.
 
 Se `changed` não estiver vazio, abra o gate:
 

@@ -409,3 +409,25 @@ test("arquitetura: a rastreabilidade v1 (instalada na F3) vira a v2 com regras; 
   assert.equal(upgradeTraceability(v1 + "\n// meu ajuste\n").action, "warn");
   assert.equal(upgradeTraceability(read(dir, "scripts/esteira/traceability.mjs")).action, "keep");
 });
+
+test("retro 2026-11-29 (2): workflow do produto mais novo que o do plugin → não mexe e avisa para atualizar o plugin", () => {
+  const dir = app();
+  const wfPath = join(dir, ".github/workflows/esteira-piloto.yml");
+  const atual = readFileSync(new URL("../templates/app/workflows/esteira-piloto.yml", import.meta.url), "utf8");
+  const n = Number(/\(v(\d+)\)/.exec(atual)[1]);
+  // Uma versão futura do piloto, instalada por um plugin mais novo (com um passo que este plugin não conhece).
+  const futura = atual.replace(`(v${n})`, `(v${n + 1})`).replace("timeout-minutes: 90", "timeout-minutes: 95");
+  writeFileSync(wfPath, futura);
+  let r = ensure("piloto", { cwd: dir, "skip-install": true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(read(dir, ".github/workflows/esteira-piloto.yml"), futura, "nunca rebaixa o workflow");
+  const aviso = r.notes.find((x) => x.includes("esteira-piloto.yml"));
+  assert.ok(aviso, "sem aviso de plugin mais velho");
+  assert.match(aviso, new RegExp(`v${n + 1}.*v${n}`));
+  assert.match(aviso, /\/plugin update/);
+
+  // Futura sem as marcas que o keepIf procura: continua sendo o aviso do plugin, não o de customização.
+  writeFileSync(wfPath, futura.replace(/somente_review/g, "so_revisar"));
+  r = ensure("piloto", { cwd: dir, "skip-install": true });
+  assert.match(r.notes.find((x) => x.includes("esteira-piloto.yml")), /\/plugin update/);
+});

@@ -33,6 +33,19 @@ export function verificarEtapa(cwd, stage, paths) {
   };
 }
 
+// De onde nasce o branch do gate: o padrão local, ou origin/<padrão> quando o local está atrás dele.
+// Num git worktree a main local fica presa no checkout principal e não acompanha os merges; a sessão já
+// está em origin/main, e criar o branch da main local atrasada esbarra nos próprios arquivos da etapa.
+// Main local à frente (commit não empurrado) ou divergente continua sendo a base.
+function pontoDePartida(cwd, baseBranch) {
+  const hasBase = git(cwd, "rev-parse", "--verify", "--quiet", `refs/heads/${baseBranch}`).ok;
+  const remoto = `origin/${baseBranch}`;
+  const hasRemoto = git(cwd, "rev-parse", "--verify", "--quiet", `refs/remotes/${remoto}`).ok;
+  // --no-track: o branch do gate não passa a seguir origin/main (o push -u liga ele ao próprio remoto).
+  if (hasRemoto && (!hasBase || git(cwd, "merge-base", "--is-ancestor", baseBranch, remoto).ok)) return ["--no-track", remoto];
+  return hasBase ? [baseBranch] : [];
+}
+
 export function gateMarker(stage, stories) {
   return `<!-- esteira:gate stage=${stage}${stories.length ? ` stories=${stories.join(",")}` : ""} -->`;
 }
@@ -139,8 +152,7 @@ export function openGate(opts) {
       for (const f of snapshot) { mkdirSync(dirname(join(cwd, f.path)), { recursive: true }); writeFileSync(join(cwd, f.path), f.content); }
       if (hadChanges) git(cwd, "stash", "drop");
     } else {
-      const hasBase = git(cwd, "rev-parse", "--verify", "--quiet", baseBranch).ok;
-      const sw = git(cwd, "switch", "-c", branch, ...(hasBase ? [baseBranch] : []));
+      const sw = git(cwd, "switch", "-c", branch, ...pontoDePartida(cwd, baseBranch));
       if (!sw.ok) return { ok: false, error: `Não consegui criar o branch ${branch}: ${sw.err}` };
     }
   }

@@ -105,8 +105,21 @@ export function upgradeWorkflow(current, { latest, legacy, keepIf, note }) {
   if (current == null) return { action: "create", content };
   if (normalize(current) === normalize(content)) return { action: "keep" };
   if (legacy.some((l) => normalize(current) === normalize(readFileSync(join(T, "workflows/legacy", l), "utf8")))) return { action: "upgrade", content };
+  // O produto já tem uma versão mais nova que a deste plugin (instalada por um plugin mais novo): nunca rebaixa,
+  // e quem roda a etapa fica sabendo que o plugin está velho.
+  const noProduto = versaoDoCabecalho(current);
+  const doPlugin = versaoDoCabecalho(content);
+  if (noProduto != null && doPlugin != null && noProduto > doPlugin) {
+    return { action: "warn", note: `O ${latest} do produto é a v${noProduto}, mais nova que a v${doPlugin} deste plugin: não mexi. Atualize o plugin (/plugin update esteira@esteira e reinicie a sessão) antes de rodar esta etapa de novo.` };
+  }
   if (keepIf(current)) return { action: "keep" };
   return { action: "warn", note };
+}
+
+/** O "(vN)" do comentário de cabeçalho de um workflow da esteira, ou null. */
+function versaoDoCabecalho(texto) {
+  const m = /\(v(\d+)\)/.exec(texto.split("\n").slice(0, 6).join("\n"));
+  return m ? Number(m[1]) : null;
 }
 
 /** Mesma regra para um script da esteira no produto (scripts/esteira/*): troca só a versão antiga sem customização. */
