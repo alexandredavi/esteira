@@ -2,7 +2,7 @@
 name: retro
 description: Retrospectiva da própria esteira. Lê o diário das execuções (issue "Diário da esteira" do repo da esteira, artifacts do piloto e pendentes de repos privados), agrupa os problemas recorrentes por causa raiz, corrige as skills, scripts e templates no repo do plugin com uma prova para cada correção (teste ou grader de eval) e abre um PR. O merge é o gate. Use quando a pessoa disser "/esteira:retro", "melhorar a esteira com o diário", "fazer o retro da esteira". Roda no clone do repo da esteira, não no produto.
 argument-hint: "[--produto dono/repo] [--pasta caminho/.esteira/diario/pendentes]"
-allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm test) Bash(node --test *) Bash(claude plugin validate *) Bash(git status *) Bash(git diff *) Bash(git log *) Bash(git rm *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm test) PowerShell(node --test *) PowerShell(claude plugin validate *) PowerShell(git status *) PowerShell(git diff *) PowerShell(git log *) PowerShell(git rm *) Read Write Edit Glob Grep AskUserQuestion
+allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm test) Bash(node --test *) Bash(claude plugin validate *) Bash(git status *) Bash(git diff *) Bash(git log *) Bash(git rm *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm test) PowerShell(node --test *) PowerShell(claude plugin validate *) PowerShell(git status *) PowerShell(git diff *) PowerShell(git log *) PowerShell(git rm *) Read Write Edit Glob Grep AskUserQuestion ToolSearch mcp__ccd_pr__get_status mcp__ccd_pr__bind_pr mcp__ccd_pr__unbind_pr mcp__ccd_pr__set_monitor Bash(git rev-parse HEAD) PowerShell(git rev-parse HEAD)
 ---
 
 # /esteira:retro
@@ -90,6 +90,8 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs --stage retro --branch retro/<AAAA-M
 ```
 
 Leia o JSON: `opened: true` → guarde o link. `opened: false` → mostre o `reason` e pule o passo 6. `ok: false` → `error`.
+
+**Auto-fix:** com `opened: true`, leia `${CLAUDE_PLUGIN_ROOT}/instrucoes/auto-fix.md` com a ferramenta **Read** e siga: ele liga o Auto-fix do app desktop do Claude Code neste PR (fora do app, só uma linha avisando que não está disponível) e diz o que fazer quando o app avisar de CI vermelho ou comentário.
 
 ## 6. Marcar o retro
 

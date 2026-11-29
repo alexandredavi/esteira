@@ -2,7 +2,7 @@
 name: spec
 description: Etapa de spec técnica da esteira. Para uma story com protótipo aprovado, escreve a seção Técnica da spec (modelo de dados, regras de negócio, contratos, troca dos mocks, estados reais, plano de testes por critério de aceite) e abre o PR de gate (o merge aplica spec:approved e ready-for-dev). Use quando a pessoa disser "/esteira:spec", "escrever a spec técnica da story #N", "desenhar a implementação", ou quando o /esteira:status indicar esta etapa.
 argument-hint: "[número da story — padrão: a próxima com protótipo aprovado]"
-allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Read Write Edit Glob Grep AskUserQuestion Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *)
+allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Read Write Edit Glob Grep AskUserQuestion Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) ToolSearch mcp__ccd_pr__get_status mcp__ccd_pr__bind_pr mcp__ccd_pr__unbind_pr mcp__ccd_pr__set_monitor Bash(git rev-parse HEAD) PowerShell(git rev-parse HEAD)
 ---
 
 # /esteira:spec
@@ -126,6 +126,8 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs --stage spec --branch docs/spec-<n>-
 ```
 
 Leia o JSON: `opened: true` → link. `opened: false` → `reason`. `ok: false` → `error`. O `verificacao` diz se a spec passou no que a máquina confere (`aprovadas`) e o que reprovou (`reprovados`); o corpo do PR mostra a mesma tabela.
+
+**Auto-fix:** com `opened: true`, leia `${CLAUDE_PLUGIN_ROOT}/instrucoes/auto-fix.md` com a ferramenta **Read** e siga: ele liga o Auto-fix do app desktop do Claude Code neste PR (fora do app, só uma linha avisando que não está disponível) e diz o que fazer quando o app avisar de CI vermelho ou comentário.
 
 ## 5. Fechar
 

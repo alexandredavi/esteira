@@ -2,7 +2,7 @@
 name: dev
 description: Etapa de desenvolvimento da esteira. Para uma story com spec técnica aprovada, implementa conforme a seção Técnica (schema e migração, regras de negócio com testes de unidade, server actions, troca dos mocks do protótipo por dados reais), verifica lint/tipos/testes/build e abre o PR da story com "Closes #N". O CI fica vermelho na rastreabilidade até o /esteira:testes. Use quando a pessoa disser "/esteira:dev", "implementar a story #N", ou quando o /esteira:status indicar esta etapa.
 argument-hint: "[número da story — padrão: a próxima pronta para dev] [--local]"
-allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) Bash(npx shadcn@4.23.1 add *) Bash(npx shadcn@4.23.1 view *) Bash(npx shadcn@4.23.1 search *) Bash(npx shadcn@4.23.1 info *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) PowerShell(npx shadcn@4.23.1 add *) PowerShell(npx shadcn@4.23.1 view *) PowerShell(npx shadcn@4.23.1 search *) PowerShell(npx shadcn@4.23.1 info *) Bash(git rm *) PowerShell(git rm *) Read Write Edit Glob Grep Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *)
+allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) Bash(npx shadcn@4.23.1 add *) Bash(npx shadcn@4.23.1 view *) Bash(npx shadcn@4.23.1 search *) Bash(npx shadcn@4.23.1 info *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) PowerShell(npx shadcn@4.23.1 add *) PowerShell(npx shadcn@4.23.1 view *) PowerShell(npx shadcn@4.23.1 search *) PowerShell(npx shadcn@4.23.1 info *) Bash(git rm *) PowerShell(git rm *) Read Write Edit Glob Grep Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) ToolSearch mcp__ccd_pr__get_status mcp__ccd_pr__bind_pr mcp__ccd_pr__unbind_pr mcp__ccd_pr__set_monitor Bash(git rev-parse HEAD) PowerShell(git rev-parse HEAD) Bash(npm ci) PowerShell(npm ci) Bash(npx playwright install chromium) PowerShell(npx playwright install chromium) Bash(CI=1 npm run test:e2e)
 ---
 
 # /esteira:dev
@@ -25,6 +25,7 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .
 ```
 
 - `sync` com `blocking: true` → mostre o `reason` e pergunte antes de seguir.
+- **`node_modules` deste diretório**: tente ler `node_modules/next/package.json` com **Read**. Se não existir (comum num git worktree), rode `npm ci` com a ferramenta Bash e timeout de 600000 ms antes do passo 1. Lint e typecheck até passam usando o `node_modules` de um diretório pai, mas o `next build` (Turbopack) falha com "Could not find the Next.js package". Se o `npm ci` falhar ou não puder rodar (sem `package-lock.json`, sem rede, comando negado), **não pare**: siga a etapa e trate como "comando negado pelo ambiente" na verificação.
 - Story: o número em `$ARGUMENTS`; ou, se o `next.command` for `/esteira:dev <n>`, esse `<n>`.
 - `next.action` = `wait` para esta story → **o piloto já cuida dela** no GitHub Actions. Sem `--local` em `$ARGUMENTS`, diga isso, mostre o `next.reason` e **pare** (sem diário): rodar aqui ao mesmo tempo duplica o trabalho e os dois brigam pelo mesmo branch. Com `--local` (o piloto não rodou ou falhou), siga.
 - O `status` da spec dela em `specs[]` (no branch padrão):
@@ -85,6 +86,15 @@ npm run trace
 
 Os cinco primeiros precisam passar. Corrija e rode de novo. O `trace` ainda falha nos ACs desta story (os testes de aceite são do `/esteira:testes`), mas **não pode mostrar nenhuma linha `✖ regra …`**: cada regra da spec precisa existir no arquivo citado, com `describe("<funcao>")` no teste ao lado.
 
+**Testes de aceite das stories anteriores**: trocar mocks por dados reais quebra fácil o que já estava aprovado, e o CI do PR roda esses testes. Se existe algum `e2e/*.spec.ts`, rode depois do `build` (timeout de 600000 ms; o primeiro `install` baixa o Chromium):
+
+```
+npx playwright install chromium
+CI=1 npm run test:e2e
+```
+
+Precisam passar. O `CI=1` faz o Playwright usar `next start` (o build acima), como no CI; com `next dev` há falha falsa por corrida (ex.: `page.reload()` antes de a action gravar). Teste que quebrou é regressão desta story: corrija o código do app, não o teste. No GitHub Actions (piloto) o `CI` já vem definido: rode `npm run test:e2e` sem o prefixo. Se o ambiente negar o `install` ou os testes, siga e diga no resumo que os testes de aceite antigos ficam para o CI do PR.
+
 ## 4. Marcar a spec e abrir o PR
 
 1. No frontmatter da spec, troque `status: spec` por `status: dev`. Se a implementação precisou divergir da Técnica, acrescente ao fim da seção uma subseção `### Notas de implementação` com o que mudou e por quê. Se uma regra mudou de nome ou de arquivo, corrija também a linha dela em "Regras de negócio" (é o que a rastreabilidade lê). Se a divergência cria ou muda um padrão de código, atualize a linha em `docs/arquitetura.md`.
@@ -97,6 +107,8 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs --stage dev --branch feat/<n>-<slug>
 Leia o JSON: `opened: true` → link. `opened: false` → `reason`. `ok: false` → `error`.
 
 Com `opened: false` e `committed: false` porque o branch já existe no GitHub (outra execução chegou antes, com o `url` do PR quando houver): **não force nada** e não abra outro PR. Diga que o trabalho já está lá, mostre o link e sugira comparar com o que foi feito aqui. Seu código fica no working tree, sem commit, para a pessoa decidir.
+
+**Auto-fix:** com `opened: true`, leia `${CLAUDE_PLUGIN_ROOT}/instrucoes/auto-fix.md` com a ferramenta **Read** e siga: ele liga o Auto-fix do app desktop do Claude Code neste PR (fora do app, só uma linha avisando que não está disponível) e diz o que fazer quando o app avisar de CI vermelho ou comentário.
 
 ## 5. Fechar
 

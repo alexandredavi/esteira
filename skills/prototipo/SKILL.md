@@ -2,7 +2,7 @@
 name: prototipo
 description: Etapa de protótipo da esteira. Para uma ou mais stories do backlog, constrói telas navegáveis no próprio app (Next.js + componentes e tokens do Design System), com dados mock e os estados vazio/carregando/erro, mapeia cada critério de aceite para onde ele aparece, faz a autocrítica visual com capturas de tela contra o guia anti-genérico, preenche a seção Design da spec e abre o PR de gate (o merge aplica design:approved). Use quando a pessoa disser "/esteira:prototipo", "prototipar a story #N", "fazer as telas", ou quando o /esteira:status indicar esta etapa.
 argument-hint: "[número(s) da(s) story(ies) — padrão: a próxima do backlog]"
-allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) Bash(npx shadcn@4.23.1 add *) Bash(npx shadcn@4.23.1 view *) Bash(npx shadcn@4.23.1 search *) Bash(npx shadcn@4.23.1 info *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) PowerShell(npx shadcn@4.23.1 add *) PowerShell(npx shadcn@4.23.1 view *) PowerShell(npx shadcn@4.23.1 search *) PowerShell(npx shadcn@4.23.1 info *) Bash(git rm *) PowerShell(git rm *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs *) Read Write Edit Glob Grep AskUserQuestion Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *)
+allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) Bash(npx shadcn@4.23.1 add *) Bash(npx shadcn@4.23.1 view *) Bash(npx shadcn@4.23.1 search *) Bash(npx shadcn@4.23.1 info *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) PowerShell(npx shadcn@4.23.1 add *) PowerShell(npx shadcn@4.23.1 view *) PowerShell(npx shadcn@4.23.1 search *) PowerShell(npx shadcn@4.23.1 info *) Bash(git rm *) PowerShell(git rm *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs *) Read Write Edit Glob Grep AskUserQuestion Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) ToolSearch mcp__ccd_pr__get_status mcp__ccd_pr__bind_pr mcp__ccd_pr__unbind_pr mcp__ccd_pr__set_monitor Bash(git rev-parse HEAD) PowerShell(git rev-parse HEAD) Bash(npm ci) PowerShell(npm ci) Bash(npx playwright install chromium) PowerShell(npx playwright install chromium) Bash(CI=1 npm run test:e2e)
 ---
 
 # /esteira:prototipo
@@ -97,6 +97,8 @@ Regras do código:
 
 ## 3. Verificar
 
+**`node_modules` deste diretório**: antes do primeiro `npm run`, tente ler `node_modules/next/package.json` com **Read**. Se não existir (comum num git worktree), rode `npm ci` com a ferramenta Bash e timeout de 600000 ms. Lint e typecheck até passam usando o `node_modules` de um diretório pai, mas o `next build` (Turbopack) falha com "Could not find the Next.js package". Se o `npm ci` falhar ou não puder rodar (sem `package-lock.json`, sem rede, comando negado), siga a regra de "comando negado pelo ambiente", abaixo.
+
 Rode com a ferramenta **Bash**:
 
 ```
@@ -107,7 +109,17 @@ npm run build
 
 Os três precisam passar. O `build` pega o que lint e tipos não pegam, como dado de runtime fora de `<Suspense>`. Corrija e rode de novo. Não desligue a regra do DS nem use `eslint-disable`.
 
-**Comando negado pelo ambiente** (permissão recusada, sem `node_modules`, sem rede): **não pare no meio.** Termine as telas, os mocks e a seção Design da spec (passos 2, 5 e 6), faça a autocrítica lendo o código (passo 4, sem captura) e diga claramente, no fechamento e no diário, o que **não foi verificado**. Não abra o gate (passo 7) sem os três verdes: diga o que falta para a pessoa rodar.
+**Testes que já existem.** O protótipo mexe em telas que stories anteriores já cobrem, e o CI do PR roda os testes delas. Rode aqui o que o CI roda, depois do `build` (timeout de 600000 ms; o primeiro `install` baixa o Chromium):
+
+```
+npm run test --if-present
+npx playwright install chromium
+CI=1 npm run test:e2e
+```
+
+Os dois últimos só se existir `playwright.config.ts` (confira com **Glob**); sem ele, ainda não há teste de aceite e o passo acaba no `test`. O `CI=1` é obrigatório: com ele o Playwright sobe o app com `next start` (o build que você acabou de fazer), como no CI. Sem ele, usa `next dev`, que é mais lento e dá falha falsa por corrida (ex.: um `page.reload()` antes de a action gravar). Teste de aceite de outra story que quebrou é **regressão do protótipo**: ajuste a tela para que o AC antigo continue valendo (ex.: um botão novo dentro de um item muda o texto que o `toHaveText` do item confere; tire o botão de dentro do elemento conferido ou dê a ele um `aria-label` sem mudar o texto do item). Não mexa nos testes de `e2e/`: eles são o contrato das stories já aprovadas. Se o AC antigo e a story nova realmente se contradizem, pare e explique.
+
+**Comando negado pelo ambiente** (permissão recusada, sem `node_modules`, sem rede): **não pare no meio.** Termine as telas, os mocks e a seção Design da spec (passos 2, 5 e 6), faça a autocrítica lendo o código (passo 4, sem captura) e diga claramente, no fechamento e no diário, o que **não foi verificado**. Não abra o gate (passo 7) sem lint, tipos, build e os testes existentes verdes: diga o que falta para a pessoa rodar.
 
 ## 4. Autocrítica visual
 
@@ -170,6 +182,8 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs --stage prototipo --branch design/<n
 ```
 
 `package.json`, `package-lock.json` e `components.json` vão sempre: um `npx shadcn add` pode instalar dependências, e sem elas o `npm ci` do CI e da Vercel quebra. Se nada mudou neles, o gate não os inclui no commit. Com várias stories, use a primeira no nome do branch e todas em `--stories`. Leia o JSON: `opened: true` → link. `opened: false` → `reason`. `ok: false` → `error`.
+
+**Auto-fix:** com `opened: true`, leia `${CLAUDE_PLUGIN_ROOT}/instrucoes/auto-fix.md` com a ferramenta **Read** e siga: ele liga o Auto-fix do app desktop do Claude Code neste PR (fora do app, só uma linha avisando que não está disponível) e diz o que fazer quando o app avisar de CI vermelho ou comentário.
 
 ## 8. Fechar
 
