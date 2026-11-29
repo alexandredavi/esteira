@@ -79,7 +79,7 @@ Vale para todas as etapas. O checklist da etapa é a fonte única: o que o revis
 | CI do commit verde, conferido de novo pelo passo; `--match-head-commit` impede mergear um commit que chegou depois do review | Passo de merge |
 | Label `esteira:segurar` segura o PR; PR em rascunho não é mergeado | Passo de merge |
 | Merge com o `ESTEIRA_PILOTO_TOKEN`: pelo `GITHUB_TOKEN`, o merge não dispararia o `esteira-gates`, o CI da `main` nem o release-please | `piloto-check` (`merge-automatico-token`) |
-| A `main` exige o CI como check obrigatório: a segunda trava, que vale até para um merge pela API | `piloto-check` (`ci-obrigatorio`) |
+| Exigir o CI no ruleset da `main` seria a segunda trava, mas travaria o Release PR (aberto pelo `GITHUB_TOKEN`, sem CI). Fica opcional e só informado | `piloto-check` (`ci-obrigatorio`, informativo) |
 
 **Riscos aceitos:** o merge do PR da story publica em produção sem uma pessoa olhar o preview. O review é do mesmo modelo que escreveu o código (o contexto é independente, a família do modelo não), e o código revisado pode tentar influenciar o review (injeção de prompt no diff). O CI, a rastreabilidade, as camadas e as migrações só aditivas são as travas que não dependem do julgamento do modelo. O rollback é o Instant Rollback da Vercel (`/esteira:deploy`).
 

@@ -76,7 +76,7 @@ Rode `node ${CLAUDE_PLUGIN_ROOT}/scripts/piloto-check.mjs .`. Ele confere, sem m
 2. o CI desse commit terminou verde;
 3. o PR está aberto, não é rascunho e não tem a label `esteira:segurar`.
 
-Para ligar, **a pessoa** cria a variável `ESTEIRA_AUTOMERGE` = `dev` em *Settings → Secrets and variables → Actions → Variables*. Você não cria nem muda variável. Ligado, o `piloto-check` cobra mais dois checks: `merge-automatico-token` (o merge usa o `ESTEIRA_PILOTO_TOKEN`; um merge pelo `GITHUB_TOKEN` não dispara o `esteira-gates`, o CI da `main` nem o release-please) e `ci-obrigatorio` (o ruleset da `main` exige o CI verde: a segunda trava). Para segurar um PR, a label `esteira:segurar`. Para desligar, apagar a variável. A spec continua com o merge humano: o merge automático vale só para o PR de código.
+Para ligar, **a pessoa** cria a variável `ESTEIRA_AUTOMERGE` = `dev` em *Settings → Secrets and variables → Actions → Variables*. Você não cria nem muda variável. Ligado, o `piloto-check` cobra mais dois checks: `merge-automatico-token` (o merge usa o `ESTEIRA_PILOTO_TOKEN`; um merge pelo `GITHUB_TOKEN` não dispara o `esteira-gates`, o CI da `main` nem o release-please) e informa `ci-obrigatorio` (se o ruleset da `main` exige o CI). Não recomende ligar o CI obrigatório sem mais nada: o Release PR, aberto pelo `GITHUB_TOKEN`, não roda CI e ficaria travado. A trava do CI é o próprio passo de merge, que confere o CI do commit. Para segurar um PR, a label `esteira:segurar`. Para desligar, apagar a variável. A spec continua com o merge humano: o merge automático vale só para o PR de código.
 
 Os secrets: **A pessoa** cria os secrets em *Settings → Secrets and variables → Actions*; você nunca pede, lê nem grava chave ou token.
 
