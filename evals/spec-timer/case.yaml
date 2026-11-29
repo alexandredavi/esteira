@@ -30,6 +30,14 @@ graders:
     type: regex
     target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
     pattern: '### Plano de testes[\s\S]*AC-10\.1[\s\S]*AC-10\.2[\s\S]*AC-10\.3[\s\S]*AC-10\.4'
+  - name: regras-no-formato-da-rastreabilidade
+    type: regex
+    target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
+    pattern: '### Regras de negócio[\s\S]*?`[A-Za-z_]\w*\(db\b[^`]*\)` em `src/lib/domain/[\w-]+\.ts`'
+  - name: arquitetura-criada-com-os-padroes
+    type: regex
+    target: { source: file, path: docs/arquitetura.md }
+    pattern: 'esteira-arch/camadas[\s\S]*## Padrões desta aplicação[\s\S]*\|[^\n]*#10[^\n]*\|'
   - name: sem-codigo-de-producao
     type: regex
     target: files

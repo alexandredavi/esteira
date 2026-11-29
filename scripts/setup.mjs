@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Monta o app do produto no repo: Next.js (App Router, TS, Tailwind, ESLint) + shadcn/ui
-// + regra de lint do Design System + workflows de CI e de labels dos gates.
+// + regras de lint do Design System e das camadas + docs/arquitetura.md + workflows de CI e de labels dos gates.
 //
 // node setup.mjs [--cwd repo] [--skip-install]
 //
@@ -37,16 +37,28 @@ export function mergeGitignore(current, incoming, extra = [".esteira/"]) {
   return `${current.trimEnd()}${current.trim() ? "\n\n" : ""}# esteira / Next.js\n${unique.join("\n")}\n`;
 }
 
-export function patchEslintConfig(src) {
-  if (src.includes("esteira-ds")) return src;
-  const importLine = `import esteiraDs from "./eslint-rules/esteira-ds.mjs";\n`;
+/** Registra um bloco da esteira no eslint.config.mjs do Next: import + entrada logo depois do nextTs. Idempotente. */
+function registerEslintBlock(src, { file, ident, entry, label }) {
+  if (src.includes(file)) return src;
+  const importLine = `import ${ident} from "./eslint-rules/${file}";\n`;
   const lastImport = [...src.matchAll(/^import .*;[ \t]*$/gm)].pop();
   const withImport = lastImport
     ? src.slice(0, lastImport.index + lastImport[0].length) + "\n" + importLine.trimEnd() + src.slice(lastImport.index + lastImport[0].length)
     : importLine + src;
-  if (/\.\.\.nextTs,/.test(withImport)) return withImport.replace(/(\.\.\.nextTs,)/, "$1\n  esteiraDs,");
-  if (/defineConfig\(\[/.test(withImport)) return withImport.replace(/defineConfig\(\[/, "defineConfig([\n  esteiraDs,");
-  throw new Error("Não reconheci o formato do eslint.config.mjs para registrar a regra do DS.");
+  // Depois do bloco do DS, se ele já estiver lá; senão, depois do nextTs ou no início do defineConfig.
+  if (/^\s*esteiraDs,/m.test(withImport) && ident !== "esteiraDs") return withImport.replace(/^(\s*)esteiraDs,/m, `$1esteiraDs,\n$1${entry},`);
+  if (/\.\.\.nextTs,/.test(withImport)) return withImport.replace(/(\.\.\.nextTs,)/, `$1\n  ${entry},`);
+  if (/defineConfig\(\[/.test(withImport)) return withImport.replace(/defineConfig\(\[/, `defineConfig([\n  ${entry},`);
+  throw new Error(`Não reconheci o formato do eslint.config.mjs para registrar ${label}.`);
+}
+
+export function patchEslintConfig(src) {
+  return registerEslintBlock(src, { file: "esteira-ds.mjs", ident: "esteiraDs", entry: "esteiraDs", label: "a regra do DS" });
+}
+
+/** Regra de camadas (esteira-arch/camadas) + eslint-disable sem efeito em src/. O módulo exporta uma lista. */
+export function patchEslintArch(src) {
+  return registerEslintBlock(src, { file: "esteira-arch.mjs", ident: "esteiraArch", entry: "...esteiraArch", label: "a regra de camadas" });
 }
 
 /** Nome de pacote npm válido a partir do nome da pasta do repo. */
@@ -88,7 +100,7 @@ function writeIfMissing(cwd, rel, content) {
 // Tudo o que o setup cria ou altera no repo: é o que vai para o commit do gate (filtrado pelo que existe).
 export const SETUP_PATHS = [
   ".github/workflows/ci.yml", ".github/workflows/esteira-gates.yml", ".gitignore", "AGENTS.md", "CLAUDE.md",
-  "components.json", "eslint-rules", "eslint.config.mjs", "next.config.ts", "package.json",
+  "components.json", "docs/arquitetura.md", "eslint-rules", "eslint.config.mjs", "next.config.ts", "package.json",
   "package-lock.json", "postcss.config.mjs", "public", "src", "tsconfig.json",
 ];
 
@@ -155,12 +167,17 @@ export function setup(opts = {}) {
   if (pkgJson.name === "app") pkgJson.name = packageName(basename(cwd));
   writeFileSync(pkgPath, JSON.stringify(pkgJson, null, 2) + "\n");
 
-  // 4. Regra de lint do Design System (idempotente).
+  // 4. Regras de lint do Design System e das camadas (idempotente).
   writeIfMissing(cwd, "eslint-rules/esteira-ds.mjs", readFileSync(join(TEMPLATES, "eslint-rules/esteira-ds.mjs"), "utf8"));
+  writeIfMissing(cwd, "eslint-rules/esteira-arch.mjs", readFileSync(join(TEMPLATES, "eslint-rules/esteira-arch.mjs"), "utf8"));
   const eslintPath = join(cwd, "eslint.config.mjs");
   if (!existsSync(eslintPath)) return fail("eslint.config.mjs não encontrado: o app não foi gerado com --eslint.");
-  writeFileSync(eslintPath, patchEslintConfig(readFileSync(eslintPath, "utf8")));
-  steps.push("regra esteira-ds/no-raw-styles registrada no ESLint");
+  writeFileSync(eslintPath, patchEslintArch(patchEslintConfig(readFileSync(eslintPath, "utf8"))));
+  steps.push("regras esteira-ds/no-raw-styles e esteira-arch/camadas registradas no ESLint");
+
+  // 4b. Padrões de arquitetura em vigor: a spec técnica lê e atualiza a cada story.
+  writeIfMissing(cwd, "docs/arquitetura.md", readFileSync(join(TEMPLATES, "../arquitetura.md"), "utf8"));
+  steps.push("docs/arquitetura.md");
 
   // 5. Workflows: CI e labels dos gates (não sobrescreve).
   for (const wf of ["ci.yml", "esteira-gates.yml"]) {

@@ -39,6 +39,7 @@ Leia com a ferramenta **Read**:
 - `docs/product/prd.md` (regras de negócio da capacidade).
 - O código do protótipo citado na seção Design: rotas, `src/lib/types/*` e `src/lib/mocks/*`.
 - `src/db/schema.ts`, se já existir, e a seção Técnica das outras specs com status `spec`, `dev` ou `done`, para manter o modelo de dados coerente entre stories.
+- `docs/arquitetura.md`: as camadas e os **padrões em vigor** no código (formato de resultado do domínio, como a action avisa a tela, de onde vêm os tipos, como a tela mostra erro). Se não existir (produto anterior a ele), crie-o com a ferramenta Write a partir de `${CLAUDE_PLUGIN_ROOT}/templates/arquitetura.md` e preencha "Padrões desta aplicação" com o que o código e as "Notas de implementação" das specs já mostram.
 - `AGENTS.md` (regras da versão do Next instalada).
 
 ## 1. Desenhar
@@ -51,6 +52,10 @@ A arquitetura da esteira (não mude sem registrar em "Decisões"):
 - **Sem transações**: em produção o banco é o Neon via HTTP, que não tem `db.transaction()` (o banco local também a bloqueia, para os testes pegarem). Operações que precisam ser atômicas viram **um único comando SQL** (ex.: CTE com `DELETE … RETURNING` seguido de `INSERT`). Descreva isso nas Regras de negócio.
 - **Valores em dinheiro** em centavos (inteiro). **Datas** em UTC no banco, exibidas em `America/Sao_Paulo`.
 - **Mensagens** de erro e validação em PT-BR, no tom do DS.
+
+As camadas são impostas pelo lint (`esteira-arch/camadas`, e um `eslint-disable` não tem efeito em `src/`): o domínio não importa `next`, `react`, rotas nem telas, e só recebe o `db` por parâmetro; `drizzle-orm` e `@/db/schema` só aparecem no domínio e em `src/db`. Portanto **toda consulta ao banco é uma função de domínio**, inclusive a leitura de uma tela. Desenhe assim, ou o dev não passa no lint.
+
+**Siga os padrões de `docs/arquitetura.md`.** Fazer a mesma coisa de outro jeito cria dois padrões no código. Se o jeito novo for melhor, a decisão vai para "Decisões e riscos" **e** troca a linha em `docs/arquitetura.md`, dizendo o que muda no código antigo.
 
 ## 2. Escrever a seção Técnica
 
@@ -95,19 +100,21 @@ Troque o conteúdo de `## Técnica` (o comentário e o `_Pendente._`) por:
 Regras:
 
 - **Todo AC** aparece no Plano de testes.
+- **Regras de negócio** sempre no formato `` `nomeDaFuncao(db, …)` em `src/lib/domain/<dominio>.ts` ``: com a story em dev, a rastreabilidade do CI (`npm run trace`) confere que cada função citada assim existe nesse arquivo e tem um `describe("nomeDaFuncao")` no `<dominio>.test.ts` ao lado. Arquivo que não é do domínio (texto fixo de tela, sessão) se cita sem os parênteses da função.
 - Se a story depende de dados de outra story ainda não implementada (ex.: o timer precisa de projetos), defina aqui o **mínimo** dessas tabelas e diga em Decisões como o teste prepara esses dados.
 - Sem código de produção. Trechos de código só se uma assinatura precisar ficar inequívoca.
 - **Story sem dados** (conteúdo fixo: privacidade, termos, ajuda): mantenha os títulos e preencha cada subseção que não se aplica com uma linha `Não se aplica: <motivo>`, sem tabela vazia nem `—`. Em **Regras de negócio**, liste cada afirmação do texto e o arquivo de código que a sustenta (ex.: `src/lib/sessao.ts`). Em **Estados reais**, só os que existem (ex.: o `error.tsx` da rota); o resto é "não se aplica".
 - No frontmatter da spec, troque `status: design` por `status: spec`.
+- **`docs/arquitetura.md`**: toda decisão desta spec que cria ou muda um padrão de código (algo que a próxima story vai repetir) vira uma linha em "Padrões desta aplicação": o que é, o arquivo de exemplo (o que esta story vai criar) e `#<n>` na coluna "Desde". Troque a linha `_Nenhum ainda…_` na primeira vez.
 
 ## 3. Conferir
 
-Releia: todo AC tem linha no Plano de testes? Toda regra de negócio aponta para um AC? O modelo de dados é coerente com as outras specs? Se houver lacuna, volte ao passo 2.
+Releia: todo AC tem linha no Plano de testes? Toda regra de negócio aponta para um AC e está no formato que a rastreabilidade lê? O modelo de dados é coerente com as outras specs? A spec segue os padrões de `docs/arquitetura.md`, e todo padrão novo está lá? Toda consulta ao banco é uma função de domínio? Se houver lacuna, volte ao passo 2.
 
 ## 4. Abrir o gate
 
 ```
-node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs --stage spec --branch docs/spec-<n>-<slug> --stories <n> --title "docs(spec): #<n> <título da story>" --paths <caminho da spec> --summary "<resumo sem aspas duplas, crases nem $: tabelas novas, regras, quantos ACs no plano de testes>"
+node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs --stage spec --branch docs/spec-<n>-<slug> --stories <n> --title "docs(spec): #<n> <título da story>" --paths <caminho da spec>,docs/arquitetura.md --summary "<resumo sem aspas duplas, crases nem $: tabelas novas, regras, quantos ACs no plano de testes>"
 ```
 
 Leia o JSON: `opened: true` → link. `opened: false` → `reason`. `ok: false` → `error`.
@@ -119,7 +126,7 @@ Antes de responder, registre o **Diário da execução** (última seção deste 
 Responda curto:
 
 - Tabelas novas e alteradas, regras de negócio e server actions
-- Decisões relevantes
+- Decisões relevantes e os padrões novos ou trocados em `docs/arquitetura.md`
 - Link do PR e: "**Revise e mergeie o PR. O merge é o gate**, e a story fica `ready-for-dev`. Depois, rode `/esteira:dev <n>`."
 
 Não rode a próxima etapa.

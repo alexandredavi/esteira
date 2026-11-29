@@ -69,7 +69,7 @@ Depois, confirme que nada quebrou: `npm run lint`, `npm run typecheck`, `npm run
 ## 3. Atualizar o PR
 
 ```
-node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs --stage dev --branch feat/<n>-<slug> --closes <n> --allow-missing --title "feat(#<n>): <título da story>" --paths e2e,src,scripts,playwright.config.ts,package.json,package-lock.json,.github,.gitignore --summary "<resumo sem aspas duplas, crases nem $>"
+node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs --stage dev --branch feat/<n>-<slug> --closes <n> --allow-missing --title "feat(#<n>): <título da story>" --paths e2e,src,scripts,docs/arquitetura.md,eslint-rules,eslint.config.mjs,playwright.config.ts,package.json,package-lock.json,.github,.gitignore --summary "<resumo sem aspas duplas, crases nem $>"
 ```
 
 O gate faz o commit no mesmo branch e o push. O PR já existe, então ele só é atualizado (`existed: true`).

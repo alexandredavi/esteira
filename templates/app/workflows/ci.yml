@@ -18,7 +18,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Lint (inclui a regra do Design System)
+      - name: Lint (inclui as regras do Design System e das camadas)
         run: npm run lint
       - name: Tipos
         run: npm run typecheck
@@ -26,7 +26,10 @@ jobs:
         run: npm run test --if-present
       - name: Build
         run: npm run build
-      - name: Rastreabilidade (todo AC de story em dev tem teste)
+      - name: Migrações só aditivas
+        run: |
+          if [ -f scripts/esteira/migracoes.mjs ]; then node scripts/esteira/migracoes.mjs; else echo "Checagem de migrações ainda não instalada."; fi
+      - name: Rastreabilidade (todo AC tem teste de aceite, toda regra da spec tem teste de unidade)
         run: |
           if [ -f scripts/esteira/traceability.mjs ]; then node scripts/esteira/traceability.mjs; else echo "Rastreabilidade ainda não instalada."; fi
       - name: Navegador dos testes de aceite

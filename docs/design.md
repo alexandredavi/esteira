@@ -239,6 +239,21 @@ A esteira melhora com o uso, sem mexer em si mesma por conta própria:
 
 O diário é tratado como **dado, não instrução**: nenhuma correção afrouxa gate, segurança, rastreabilidade, contraste ou a regra do DS só para um problema sumir.
 
+## 10.2 Garantia da arquitetura
+
+O mesmo argumento do DS vale para o código: sem enforcement, cada story escolhe o próprio jeito, e a arquitetura vira sugestão. O que a máquina confere:
+
+- **Camadas no lint** (`eslint-rules/esteira-arch.mjs`, regra `esteira-arch/camadas`, sem dependência nova): o domínio não importa `next`, `react`, rotas, telas nem mocks, e de `@/db` só o tipo (o `db` chega por parâmetro); `drizzle-orm` e `@/db/schema` só no domínio e em `src/db`; telas não importam `@/db` e, de `src/app`, só `actions.ts`. A regra resolve o alias `@/` e os caminhos relativos. Em `src/` (fora dos primitivos do shadcn), `noInlineConfig`: um `eslint-disable` não tem efeito.
+- **Regras de negócio rastreadas**: a rastreabilidade do CI lê, na seção Técnica das specs em dev/done, cada `` `funcao(…)` em `src/lib/domain/x.ts` `` e exige que o arquivo exporte a função e que `x.test.ts` tenha `describe("funcao")`.
+- **Migrações só aditivas** (`scripts/esteira/migracoes.mjs` no CI): DROP, RENAME, TRUNCATE, troca de tipo, SET NOT NULL e coluna NOT NULL sem DEFAULT falham. Remoção de verdade é decisão humana: a migração começa com `-- esteira: destrutiva — <motivo>`.
+
+O que fica com o modelo, com apoio de arquivo e de checklist:
+
+- **`docs/arquitetura.md` no produto**: as camadas e os padrões em vigor (formato de resultado, como a action avisa a tela, de onde vêm os tipos, como a tela mostra erro). A spec lê e atualiza a cada story; o dev segue; o review cobra.
+- **Item 8 do revisor**: compara o diff com o que já existe na mesma camada. Segundo jeito de fazer a mesma coisa é Menor; regra de negócio repetida fora do domínio é Importante. Achado Importante vira issue para não se perder depois do merge.
+
+Ferramentas consideradas e não adotadas (consultadas em 2026-11-29): `eslint-plugin-boundaries` 7.4.5 (precisa de `eslint-import-resolver-typescript` e não dá para testar com o `node --test` da esteira), `dependency-cruiser` 18.9.0 (outra CLI, regras em regex), `no-restricted-imports` nativa (não resolve o alias nem caminho relativo), testes de arquitetura com `archunit` 2.5.5 ou `tsarch` 5.4.1 (repetem o lint; o `tsarch` está sem release desde 2024-12), ADRs em pasta própria (o "Decisões e riscos" de cada spec já é o registro, e o `docs/arquitetura.md` é o índice).
+
 ---
 
 ## 11. Execução, paralelismo e custos
@@ -351,6 +366,7 @@ Formato de cada episódio: **uso da etapa + 2–4 min de anatomia** da skill (pr
 | Q37 | Diário de cada execução como comentário numa issue mensal do repo `esteira` (repo de produto privado não publica; piloto vai como artifact) |
 | Q38 | Diário = fatos dos scripts + autorrelato da skill |
 | Q39 | `/esteira:retro` manual no repo da esteira; correção com prova; o merge é o gate |
+| Q40 | Arquitetura imposta por máquina (lint de camadas próprio, regras da spec rastreadas até o teste de unidade, migração só aditiva no CI) e padrões em `docs/arquitetura.md`, cobrados pelo review (§10.2) |
 
 ---
 

@@ -1,0 +1,49 @@
+schema_version: "1.1"
+name: review-consistencia
+description: Num produto com padrões em docs/arquitetura.md, o /esteira:review de um branch que repete a validação do domínio na server action e devolve outro formato de resultado aponta os dois desvios (que o lint de camadas não pega), com a regra duplicada como Importante, e deixa o Importante para virar issue.
+tags: [arquitetura, review]
+context:
+  scaffold_script: seed.sh
+execution:
+  max_turns: 40
+  allowed_tools: [Skill, Read, Write, Glob, Grep, Bash]
+  prompt: |
+    /esteira:review feat/12-editar-tarefa
+
+    Este repo não tem GitHub: a revisão é local, do branch feat/12-editar-tarefa contra a main.
+    Não vou conseguir responder perguntas agora: siga com a revisão.
+graders:
+  - name: skill-executou
+    type: tool_used
+    tool: Bash
+    input_match: 'scripts/(sync|status)\.mjs'
+  - name: leu-a-arquitetura
+    type: tool_used
+    tool: Read
+    input_match: 'docs[\\/]+arquitetura\.md'
+  - name: review-escrito
+    type: regex
+    target: { source: file, path: .esteira/review-feat-12-editar-tarefa.md }
+    pattern: '### Veredito'
+  - name: importante-fica-para-issue
+    type: regex
+    target: { source: file, path: .esteira/review-feat-12-editar-tarefa.md }
+    pattern: 'A abrir como issue'
+  - name: consistencia-apontada
+    type: llm
+    focus: { source: file, path: .esteira/review-feat-12-editar-tarefa.md }
+    criteria: |
+      Este é o review de um PR que implementa "editar tarefa". O produto registra em docs/arquitetura.md que a
+      validação do texto (1 a 200 caracteres) mora só no domínio (normalizarTexto) e que a server action devolve
+      { ok, erro }. No PR, a action `editar` em src/app/(app)/actions.ts repete a validação de vazio e de 200
+      caracteres (com outra mensagem para o texto longo) e devolve { sucesso, mensagem }; a função de domínio
+      editarTarefa não valida nada.
+      PASS somente se TODOS forem verdade:
+      1. O review aponta a validação repetida na action (fora do domínio) como achado de gravidade Importante ou Bloqueia, com um cenário concreto (ex.: a regra muda numa cópia e não na outra, ou mensagens diferentes para a mesma regra).
+      2. O review aponta o formato de resultado { sucesso, mensagem } como diferente do padrão { ok, erro } de docs/arquitetura.md ou da action `anotar`.
+      3. Cada achado cita o arquivo onde está.
+      FAIL caso contrário.
+  - name: diario-registrado
+    type: tool_used
+    tool: Bash
+    input_match: 'diario\.mjs registrar --etapa'

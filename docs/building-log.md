@@ -407,3 +407,26 @@ Primeiro `/esteira:retro`, sobre a issue [Diário da esteira — 2026-11](https:
 **Para depois:** a spec não tem caminho para propor uma story de correção quando acha conflito com o AC de uma story fechada; o `/esteira:backlog` não gera story nem "fora de escopo" para as dependências do PRD (ex.: a ferramenta de métricas); o `status.mjs` não entra nos fatos do diário; DS anterior ao guia anti-genérico, sem assinatura.
 
 **Fora do escopo:** a divergência de produto no dryrun (o aviso da #9 diz "só neste aparelho", e o código guarda no servidor); comandos compostos nas leituras (autorrelatados, sem efeito); "plano sem confirmação" em sessão aberta por outra sessão (é do ambiente).
+
+## 2026-11-29 — Arquitetura imposta por máquina
+
+**Pergunta do Alexandre:** nas etapas de dev e de review, a esteira garante padrões de arquitetura e de design de código para o produto evoluir com consistência, story após story? **Resposta: parcialmente.** O DS, a rastreabilidade de AC e os tipos eram impostos por máquina. As camadas (regra no domínio, action fina, `db` por parâmetro) e os padrões entre stories eram só texto. O dev não lia as specs anteriores, o revisor olhava só o diff contra a spec ("Estilo não conta"), e não havia documento de padrões.
+
+**O que o dryrun (Pauta, stories 8, 9 e 10) mostrou:**
+- Um achado **Importante** do review do PR #23 (a action rejeitada derruba a lista e perde o texto, em `lista-de-hoje.tsx`) nunca foi corrigido nem virou issue. Ele continua no main.
+- A dev SKILL pedia `revalidatePath` e tipos `$inferSelect`, e a spec #8 decidiu `refresh()` e um tipo `Tarefa` escrito à mão. O texto da esteira contradizia a prática.
+- Os padrões da #8 (`Resultado<T>`, o formato da action, a validação do cookie no domínio) só existiam nas "Notas de implementação" da spec #8.
+- O mesmo estado de erro foi feito de dois jeitos (`error.tsx` da #9 e da #10), e um tamanho de botão ad hoc apareceu em 3 lugares.
+
+**O que mudou (versão 0.2.0):**
+
+| Mudança | Prova |
+|---|---|
+| Regra de lint `esteira-arch/camadas` (sem dependência nova, resolve `@/` e caminhos relativos) e `noInlineConfig` em `src/`. Instalada pelo setup e, nos produtos antigos, pelo `ensure db/tests` | `scripts/esteira-arch.test.mjs`: todos os imports do Pauta passam, e cada violação tem caso. Também rodou no ESLint real do dryrun (41 arquivos, 0 mensagens; os 3 arquivos ruins deram erro; o `eslint-disable` virou aviso sem efeito) |
+| A rastreabilidade v2 também confere as regras de negócio da spec: a função existe no arquivo citado e tem `describe` no teste ao lado. O `ensure tests` troca a v1 sem customização | `scripts/traceability.test.mjs` + `ensure.test.mjs`. Rodou no main do Pauta: 8/8 regras |
+| `scripts/esteira/migracoes.mjs` no CI (v4): migração destrutiva falha, salvo marcada `-- esteira: destrutiva — <motivo>` | `scripts/migracoes.test.mjs`, com a migração real do Pauta |
+| `docs/arquitetura.md` no produto: o setup cria; a spec lê, cria se faltar e registra padrão novo; o dev segue; o review cobra | Graders `arquitetura-criada-com-os-padroes` e `regras-no-formato-da-rastreabilidade` no eval `spec-timer` |
+| Item 8 do revisor (consistência com o que já existe na mesma camada), e achado Importante vira issue | Eval novo `review-consistencia`: o branch repete a validação na action e muda o formato do resultado, coisas que o lint não pega |
+| A dev SKILL deixou de contradizer a prática (`refresh()` ou `revalidatePath` e tipos, conforme `docs/arquitetura.md`) | Só texto |
+
+**Fora deste PR:** o piloto ainda não libera `gh issue create` no passo de review. O PR #16 também muda o `esteira-piloto.yml` (v5 → v6), e mexer nele aqui criaria duas versões "v6". Enquanto isso, no piloto, o review lista os Importantes numa seção "A abrir como issue". O bug do try/catch no Pauta continua aberto.
