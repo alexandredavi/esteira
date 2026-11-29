@@ -2,7 +2,7 @@
 name: dev
 description: Etapa de desenvolvimento da esteira. Para uma story com spec técnica aprovada, implementa conforme a seção Técnica (schema e migração, regras de negócio com testes de unidade, server actions, troca dos mocks do protótipo por dados reais), verifica lint/tipos/testes/build e abre o PR da story com "Closes #N". O CI fica vermelho na rastreabilidade até o /esteira:testes. Use quando a pessoa disser "/esteira:dev", "implementar a story #N", ou quando o /esteira:status indicar esta etapa.
 argument-hint: "[número da story — padrão: a próxima pronta para dev] [--local]"
-allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) Bash(npx shadcn@4.23.1 add *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) PowerShell(npx shadcn@4.23.1 add *) Bash(git rm *) PowerShell(git rm *) Read Write Edit Glob Grep Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *)
+allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) Bash(npx shadcn@4.23.1 add *) Bash(npx shadcn@4.23.1 view *) Bash(npx shadcn@4.23.1 search *) Bash(npx shadcn@4.23.1 info *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) PowerShell(npx shadcn@4.23.1 add *) PowerShell(npx shadcn@4.23.1 view *) PowerShell(npx shadcn@4.23.1 search *) PowerShell(npx shadcn@4.23.1 info *) Bash(git rm *) PowerShell(git rm *) Read Write Edit Glob Grep Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *)
 ---
 
 # /esteira:dev
@@ -58,6 +58,12 @@ O `db` só é necessário se a Técnica tiver modelo de dados. O `tests` vale se
 Regras do código:
 
 - Só tokens do DS (a regra `esteira-ds/no-raw-styles` vale). Sem `eslint-disable`.
+- Componente do shadcn cuja API você não conhece de cor:
+  - já instalado: leia `src/components/ui/<nome>.tsx` com **Read**;
+  - ainda não instalado: use `npx shadcn@4.23.1 view <nome>` antes do `add`;
+  - para achar um no catálogo: `npx shadcn@4.23.1 search @shadcn -q <termo> --json`.
+
+  Rode na Bash, com timeout de 120000 ms.
 - Sem `any`. Os tipos vêm do schema: `typeof tabela.$inferSelect`.
 - **Sem `db.transaction()`**: o Neon via HTTP não tem, e o banco local também a bloqueia. Operação atômica é um único comando SQL (CTE).
 - Não escreva os testes de aceite (`e2e/`): isso é do `/esteira:testes`.

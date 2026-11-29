@@ -408,6 +408,53 @@ Primeiro `/esteira:retro`, sobre a issue [Diário da esteira — 2026-11](https:
 
 **Fora do escopo:** a divergência de produto no dryrun (o aviso da #9 diz "só neste aparelho", e o código guarda no servidor); comandos compostos nas leituras (autorrelatados, sem efeito); "plano sem confirmação" em sessão aberta por outra sessão (é do ambiente).
 
+## 2026-11-29 — CLIs, MCPs e skills das ferramentas: só a CLI de leitura do shadcn entra
+
+**Pergunta do Alexandre:** vale a esteira integrar as CLIs, os servidores MCP e as skills que os fornecedores publicam (GitHub, Vercel, Neon, shadcn, Next.js, Playwright, Drizzle, release-please)?
+
+**Resposta:** nenhum MCP entra no plugin. Nenhum passa nos três filtros ao mesmo tempo:
+- sem credencial no chat nem no CI: os MCPs remotos (GitHub, Vercel, Neon) pedem OAuth ou um token no header;
+- roda no piloto headless;
+- roda no sandbox dos evals, que não roda npm, então os MCPs locais via `npx` não sobem.
+
+Os scripts que devolvem JSON e são testados com fakes continuam sendo a interface com os serviços. Um MCP só complementaria.
+
+**O que entrou:** os comandos de leitura do `shadcn@4.23.1`, a mesma versão fixada no setup, que respondem no estilo do projeto (`base-nova`). São determinísticos, sem credencial, e rodam no piloto.
+- `info --json`: a base e os componentes instalados.
+- `search @shadcn -q <termo> --json`: o catálogo.
+- `view <nome>`: o código de um componente ainda não instalado.
+- `view <nome>-example`: exemplos de uso (cerca de 15 mil caracteres no `card`, por isso só quando precisa).
+- Componente já instalado: a skill manda ler `src/components/ui/<nome>.tsx`, que é o código que vale e funciona sem rede.
+- Liberados em `/esteira:prototipo`, `/esteira:dev` e `/esteira:design-system`, e no passo de dev do piloto (v6; a v5 virou legado e é atualizada pelo `/esteira:piloto`).
+- `versoes.test.mjs`: toda menção a `shadcn@<versão>` nas skills e nos workflows tem de bater com `VERSIONS.shadcn`. Nenhuma skill libera o shadcn sem versão nem um comando que altera o projeto além do `add`.
+- Sem grader de eval para as consultas: o modelo só consulta quando não conhece o componente, então um grader obrigatório seria instável, e o sandbox não roda `npx`.
+
+**Orientação, fora do plugin (na máquina da pessoa, só local):**
+- Next DevTools MCP (`next-devtools-mcp@0.4.2`);
+- Neon MCP com `?readonly=true`, para diagnosticar "Branch limit reached";
+- Vercel MCP, para ler o log de um preview que falhou.
+
+Os três foram configurados no dryrun, no escopo local.
+
+**Não usar junto com a esteira:**
+- o plugin `vercel`, com hooks que injetam skills em todo prompt, telemetria e sobreposição com o `/esteira:deploy`;
+- o plugin `playwright`, com `@latest` e navegador visível;
+- o MCP do GitHub, que pede um PAT no header (o `gh` já faz tudo, com teste);
+- as skills de Drizzle, que são só comunitárias.
+
+**Passos que continuam humanos:** a verificação de conta no Neon e o pop-up do Marketplace pedem login no navegador. A CLI da Vercel recusa comandos destrutivos para agentes, como o `vercel remove` sem `--confirm-name`.
+
+**O que deu errado / surpreendeu:**
+- O login do Neon MCP falhou com "authorization request expired or is invalid". Recriar o servidor e logar de novo, já com a sessão do console aberta, resolveu.
+- O Next DevTools estourou os 30 s de conexão na primeira vez, porque o `npx` baixa o pacote. No Windows, o comando precisa de `cmd /c`.
+- **O plano supunha o `shadcn docs` e eu só descobri rodando contra o app do dryrun.** O `docs --json` devolve só dois links (doc e exemplo), e ler links exigiria WebFetch. Ele saiu, e o `view` entrou no lugar. O `search` sem registry falha ("No registries are configured"): precisa de `@shadcn`.
+- **O eval `design-system-ponteiro` reprovou duas rodadas seguidas no CI deste PR, sem relação com o shadcn** (o modelo não chegou a consultá-lo).
+  - O sandbox nega o `npm run lint`, e a skill de DS não dizia o que fazer.
+  - Numa rodada, o modelo não registrou o diário; na outra, parou antes do `docs/design/README.md`.
+  - A skill ganhou a mesma regra de "comando negado pelo ambiente" que o protótipo já tinha: termina vitrine, README, autocrítica pelo código e diário, diz o que não foi verificado e não abre o gate.
+  - A prova são os graders `readme-sem-placeholders` e `diario-registrado` do eval, que falharam antes.
+  - O `status-repo-vazio` reprovava pelo mesmo motivo de confusão e foi corrigido no #18.
+
 ## 2026-11-29 — Juízes LLM instáveis trocados por regex
 
 **Contexto:** o job "Evals das skills" ficava vermelho em PRs que não mexem nas skills avaliadas (o #16, das consultas ao shadcn). Baixei o `eval-results.json` de 5 rodadas: o juiz recebe o arquivo inteiro, e o `focus` não consegue isolar uma seção.
