@@ -454,3 +454,23 @@ Os três foram configurados no dryrun, no escopo local.
   - A skill ganhou a mesma regra de "comando negado pelo ambiente" que o protótipo já tinha: termina vitrine, README, autocrítica pelo código e diário, diz o que não foi verificado e não abre o gate.
   - A prova são os graders `readme-sem-placeholders` e `diario-registrado` do eval, que falharam antes.
   - O `status-repo-vazio` reprovava pelo mesmo motivo de confusão e foi corrigido no #18.
+
+## 2026-11-29 — Revisão assistida nos gates (e não gates que se aprovam sozinhos)
+
+**Pedido:** a esteira deixar de depender de revisão humana nos gates. No meio do desenho, o Alexandre corrigiu o rumo: **quer revisar as etapas na mão, mas com o julgamento da IA para facilitar a decisão.** O auto-merge saiu, e a proposta virou [revisao-assistida.md](revisao-assistida.md): em cada gate, uma verificação determinística, um parecer da IA com evidência e o bloco "o que só você decide". O merge continua da pessoa em todas as etapas.
+
+**O que foi feito (passo 1, só na spec):**
+- `scripts/spec-check.mjs`: confere por máquina 10 itens do checklist do gate de spec. Status, ACs no Produto, Design preenchido, Técnica sem `_Pendente._`, as 8 subseções (ou `Não se aplica: <motivo>`), todo AC numa linha completa do Plano de testes, toda regra apontando um AC da story, funções de domínio recebendo o `db` primeiro, toda server action com `erros:` e nenhum AC inventado. O que pede julgamento sai numa lista à parte.
+- `gate.mjs`: o PR de spec traz a tabela da verificação antes do checklist do revisor. Numa revisão de um PR aberto, a versão nova vai como comentário, sem reescrever o corpo. Um item reprovado não impede o PR: a pessoa vê o ❌ e decide.
+- `/esteira:spec` roda a verificação antes do gate e corrige o que reprovar (até duas rodadas).
+- `/esteira:review <PR>` reconhece o PR de spec pelo marcador e publica um **parecer**: item × parecer × evidência, o que só a pessoa decide e uma recomendação, nunca "aprovado".
+- Provas: as três specs reais da story 10 (saídas do eval `spec-timer`, trazidas do PR #19) passam em tudo; uma mutação por item reprova só aquele item; a story de conteúdo com "Não se aplica: <motivo>" passa; CRLF e BOM não mudam nada. Um teste impede que spec, review, dev, testes e piloto liberem `gh pr merge`, `--approve` ou `gh api`.
+
+**O que deu errado / surpreendeu:**
+- No primeiro teste, a mutação "tirar a linha do AC-10.3 do plano" tirou a linha da tabela do **Design**, que vem antes e tem o mesmo formato. O script estava certo e o teste errado: as mutações agora mexem só depois de `### Plano de testes`.
+- De novo um script inline com escapes (`\|`, `\n`) dentro de heredoc quebrou. Voltei para o Edit, como o diário já mandava.
+- O desenho do auto-merge, antes do Alexandre corrigir o rumo, mostrou uma armadilha: um merge feito pelo `GITHUB_TOKEN` não dispara o `esteira-gates`, então o auto-merge teria de ser ligado com o token da pessoa. Ficou registrado em "Fora desta proposta".
+
+**A conferir:** "PR obrigatório com 0 aprovações" barra o push direto, mas talvez não barre o token do piloto de **mergear** pela API. Se não barrar, o gate humano hoje é garantido por instrução, não por máquina.
+
+**Decisão:** o parecer automático em todo PR de gate (passo 2) fica desligado por padrão, por etapa numa variável do repo, porque custa como um review (US$ 0,97 a 1,07 por PR nas medições).
