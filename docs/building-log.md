@@ -614,3 +614,19 @@ Os três foram configurados no dryrun, no escopo local.
 **Para depois:** se o protótipo de uma story foi mergeado antes da v9, o status manda "esperar o piloto" para a spec, mas ninguém dispara (a 12 precisou de `/esteira:piloto 12 spec` à mão). Num worktree, o `sync.mjs` bloqueia quando o branch de gate foi mergeado por squash (visto na pré-checagem deste retro).
 
 **Fora do escopo:** o `node_modules` ausente no worktree já foi resolvido no #25 (as entradas eram da 0.3.1). O bind do Auto-fix negado é do app. O processo filho do `npx` segurando a porta é do ambiente. O `cat >` sem entrada foi erro do modelo.
+
+## 2026-11-29 — Retro da esteira (3)
+
+**Diário analisado:** 2 entradas (29/11, 20:17 a 21:38), as duas do protótipo (stories 14 e 15 do dryrun, plugin 0.5.1), `ok` e sem falhas de script.
+
+**O que mudou (versão 0.5.2):**
+
+| Problema | Evidência | Correção | Prova |
+|---|---|---|---|
+| As capturas reaproveitavam a mesma aba: o localStorage de um roteiro vazava para o próximo, e um roteiro de "desmarcar" depois de um de "marcar" saiu invertido | issue 13: protótipo da 14 (#7262640342), Atritos | `capturas.mjs`: cada captura (rota ou roteiro, em cada tela) roda numa aba nova, num contexto de navegador novo (`Target.createBrowserContext`), descartado depois. A skill avisa que cada captura começa limpa | `capturas.test.mjs` ("cada captura começa sem o localStorage e o sessionStorage da anterior"), no Chrome de verdade |
+| O e2e AC-14.3 comparava o `innerText` inteiro da lista e do `body`. O contador da 15 quebrava o teste sem contradizer o AC, e a etapa parou para perguntar | issue 13: protótipo da 15 (#7263029627), Atritos e Desvios | Regra de lint `esteira-arch/aceite` em `e2e/`: barra `page.locator("body")` e `expect(await x.innerText() / textContent() / allInnerTexts() / allTextContents())`. O `/esteira:testes` manda conferir o que o AC diz no elemento (`toHaveText`, `toContainText`, `not.toContainText`), e o `docs/arquitetura.md` (template) registra isso. Quando um teste antigo é mais rígido que o AC, o protótipo mostra a novidade só com `?estado=` e registra "Ajuste de teste para a spec técnica"; a spec decide e o dev muda só aquela asserção | `esteira-arch.test.mjs` (3 testes da regra: barra, deixa passar, config em `e2e/**`); `tela-real.test.mjs` (a cadeia protótipo → spec → dev) |
+| O `/esteira:dev` apaga o `?estado=` e a simulação em memória, e o protótipo seguinte na mesma tela refaz tudo sem orientação (14 e 15) | issue 13: as duas entradas, Atritos | O protótipo ganha "Tela que já é real": sem `?estado=`, a página segue real. Com ele, o mesmo componente recebe a prop `simulacao` (mocks e ações em memória), registrada na "Troca dos mocks" para o dev apagar de novo | `tela-real.test.mjs` ("tela que já é real") |
+
+**Limite:** o `ensure` só copia o `eslint-rules/esteira-arch.mjs` quando ele não existe, então a regra `aceite` chega aos produtos antigos só quando alguém recopia o arquivo. O dryrun ainda tem o AC-14.3 com `innerText` e o `body`: o lint fica vermelho até ajustar esse teste.
+
+**Fora do escopo:** o `node_modules` ausente no worktree está previsto na skill. O contraste da borda do Checkbox (`border-input`) foi pego e corrigido pela autocrítica visual da própria etapa (ocorrência única). O alias `cn` do shadcn não deu erro.

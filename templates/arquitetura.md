@@ -15,6 +15,8 @@ Uma story que faz a mesma coisa de um jeito diferente cria dois padrões. Se o j
 
 `eslint-disable` não tem efeito em `src/` (fora de `src/components/ui`): se o lint barra, o código muda.
 
+Testes de aceite (`e2e/`, lint `esteira-arch/aceite`): conferem o que o AC diz, no elemento de que ele fala (`toHaveText`, `toContainText`, `not.toContainText`, `toBeVisible`). Nada de `page.locator("body")` nem `expect(await x.innerText())`: comparar o texto inteiro quebra o teste com qualquer texto novo da tela.
+
 ## Regras da esteira
 
 - **Sem transações**: o Neon via HTTP não tem `db.transaction()`. Operação atômica é um único comando SQL (CTE).

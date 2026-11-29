@@ -148,3 +148,31 @@ test("roteiro de verdade: clica, digita, aperta Enter e fotografa o estado depoi
     server.close();
   }
 });
+
+// Retro 2026-11-29 (3): o localStorage de um roteiro vazava para o próximo (o "desmarcar" saía invertido).
+test("cada captura começa sem o localStorage e o sessionStorage da anterior (pula sem navegador)", { skip: !acharNavegador() && "sem Chrome/Edge" }, async () => {
+  const server = createServer((req, res) => {
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    res.end(`<!doctype html><html lang="pt-BR"><body>
+      <p id="s"></p><button id="b">Marcar</button>
+      <script>
+        s.textContent = (localStorage.getItem("feita") || sessionStorage.getItem("feita")) ? "herdou estado" : "limpo";
+        b.onclick = () => { localStorage.setItem("feita", "1"); sessionStorage.setItem("feita", "1"); s.textContent = "marcada"; };
+      </script></body></html>`);
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const saida = mkdtempSync(join(tmpdir(), "esteira-cap-iso-"));
+  const roteiro = join(saida, "roteiro.json");
+  writeFileSync(roteiro, JSON.stringify([
+    { nome: "marcar", rota: ".", passos: [{ clicar: "Marcar" }, { ver: "marcada" }] },
+    { nome: "depois", rota: ".", passos: [{ ver: "limpo" }] },
+  ]));
+  try {
+    const r = await capturas({ url: base, saida, roteiro, telas: "desktop,celular" });
+    assert.equal(r.ok, true, JSON.stringify(r.capturas.map((c) => [c.roteiro, c.tela, c.erros])));
+    assert.ok(r.capturas.filter((c) => c.roteiro === "depois").length === 2);
+  } finally {
+    server.close();
+  }
+});

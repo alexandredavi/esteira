@@ -93,7 +93,7 @@ npx playwright install chromium
 CI=1 npm run test:e2e
 ```
 
-Precisam passar. O `CI=1` faz o Playwright usar `next start` (o build acima), como no CI; com `next dev` há falha falsa por corrida (ex.: `page.reload()` antes de a action gravar). Teste que quebrou é regressão desta story: corrija o código do app, não o teste. No GitHub Actions (piloto) o `CI` já vem definido: rode `npm run test:e2e` sem o prefixo. Se o ambiente negar o `install` ou os testes, siga e diga no resumo que os testes de aceite antigos ficam para o CI do PR.
+Precisam passar. O `CI=1` faz o Playwright usar `next start` (o build acima), como no CI; com `next dev` há falha falsa por corrida (ex.: `page.reload()` antes de a action gravar). Teste que quebrou é regressão desta story: corrija o código do app, não o teste. A única exceção é o ajuste que a spec decidiu em Decisões (vindo de "Ajuste de teste para a spec técnica"): mude só aquela asserção, para conferir o que o AC antigo diz no elemento de que ele fala, e cite o ajuste no resumo do PR. No GitHub Actions (piloto) o `CI` já vem definido: rode `npm run test:e2e` sem o prefixo. Se o ambiente negar o `install` ou os testes, siga e diga no resumo que os testes de aceite antigos ficam para o CI do PR.
 
 ## 4. Marcar a spec e abrir o PR
 

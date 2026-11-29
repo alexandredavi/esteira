@@ -14,6 +14,12 @@
 //   4. drivers do banco (Neon, PGlite) e @/db/local fora de src/db; @/db/testing só em teste;
 //   5. telas importando @/db, ou de src/app algo que não seja um actions.ts.
 //
+// E, em e2e/ (regra esteira-arch/aceite), o teste de aceite que compara o texto inteiro:
+//   page.locator("body") e expect(await x.innerText() | textContent() | allInnerTexts() | allTextContents()).
+//   Um teste assim quebra com qualquer texto novo na tela, mesmo sem contradizer o AC, e não espera o
+//   estado (sem retry). O teste confere o que o AC diz, no elemento: toHaveText, toContainText,
+//   not.toContainText, toBeVisible.
+//
 // Resolve sozinha o alias @/ e os caminhos relativos (sem dependência nova).
 // Instalado por /esteira:setup (e pelo ensure.mjs nos produtos antigos) em eslint-rules/esteira-arch.mjs
 // e registrado em eslint.config.mjs.
@@ -125,7 +131,46 @@ const rule = {
   },
 };
 
-const plugin = { meta: { name: "esteira-arch" }, rules: { camadas: rule } };
+const LEITURA_DE_TEXTO = new Set(["innerText", "textContent", "allInnerTexts", "allTextContents"]);
+const nomeDaPropriedade = (callee) => callee?.type === "MemberExpression" && !callee.computed ? callee.property?.name : null;
+
+/**
+ * Motivo para barrar uma chamada num teste de aceite, ou null. Puro e testável (recebe o nó ESTree da CallExpression).
+ */
+export function textoInteiro(node) {
+  if (node?.type !== "CallExpression") return null;
+  const arg = node.arguments?.[0];
+  if (nomeDaPropriedade(node.callee) === "locator" && arg?.type === "Literal" && arg.value === "body") {
+    return "o teste de aceite não confere a página inteira (locator(\"body\")): qualquer texto novo da tela quebra o teste sem contradizer o AC. Confira o elemento de que o AC fala";
+  }
+  if (node.callee?.type === "Identifier" && node.callee.name === "expect") {
+    const lido = arg?.type === "AwaitExpression" ? arg.argument : arg;
+    const metodo = lido?.type === "CallExpression" ? nomeDaPropriedade(lido.callee) : null;
+    if (LEITURA_DE_TEXTO.has(metodo)) {
+      return `expect sobre ${metodo}() compara o texto lido uma vez (sem esperar o estado) e acopla o teste a todo texto do elemento. Use a asserção do Playwright no elemento: toHaveText, toContainText ou not.toContainText`;
+    }
+  }
+  return null;
+}
+
+const aceite = {
+  meta: {
+    type: "problem",
+    docs: { description: "O teste de aceite confere o que o AC diz, no elemento, e não o texto inteiro da tela." },
+    schema: [],
+    messages: { texto: "{{motivo}}." },
+  },
+  create(context) {
+    return {
+      CallExpression: (node) => {
+        const motivo = textoInteiro(node);
+        if (motivo) context.report({ node, messageId: "texto", data: { motivo } });
+      },
+    };
+  },
+};
+
+const plugin = { meta: { name: "esteira-arch" }, rules: { camadas: rule, aceite } };
 
 // Bloco de configuração pronto para o eslint.config.mjs.
 // noInlineConfig: um comentário eslint-disable não desliga nenhuma regra em src/ (vira só um aviso).
@@ -141,6 +186,13 @@ export const semEslintDisable = {
   linterOptions: { noInlineConfig: true },
 };
 
+// Testes de aceite (Playwright): a regra é nova e não trava comentário eslint-disable (o e2e é do produto).
+export const aceiteConfig = {
+  files: ["e2e/**/*.ts"],
+  plugins: { "esteira-arch": plugin },
+  rules: { "esteira-arch/aceite": "error" },
+};
+
 // Nomeado antes do export default: array literal anônimo gera aviso (import/no-anonymous-default-export) no lint do produto.
-const esteiraArch = [esteiraArchConfig, semEslintDisable];
+const esteiraArch = [esteiraArchConfig, semEslintDisable, aceiteConfig];
 export default esteiraArch;
