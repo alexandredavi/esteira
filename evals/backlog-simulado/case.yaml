@@ -12,10 +12,10 @@ execution:
 
     Não vou conseguir responder perguntas agora: siga com as suas recomendações.
 graders:
-  - name: skill-disparou
+  - name: skill-executou
     type: tool_used
-    tool: Skill
-    input_match: '"skill"\s*:\s*"(?:esteira:)?backlog"'
+    tool: Bash
+    input_match: 'scripts/(sync|status)\.mjs'
   - name: plano-escrito
     type: file_exists
     path: .esteira/backlog.plan.json

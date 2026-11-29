@@ -22,7 +22,9 @@ jobs:
 
   evals:
     name: Evals das skills
-    runs-on: ubuntu-latest
+    # Ubuntu 22.04: no 24.04 o AppArmor barra o user namespace aninhado que o sandbox do Bash do Claude Code cria
+    # (apply-seccomp: "nested userns is capability-restricted"), e todo comando Bash dos casos falha.
+    runs-on: ubuntu-22.04
     needs: test
     # Só roda quando o secret existe (forks e PRs externos não têm acesso).
     if: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
@@ -34,11 +36,15 @@ jobs:
       - name: Instalar Claude Code
         run: npm install -g @anthropic-ai/claude-code
       - name: Sandbox do Bash (os evals liberam Bash(node:*))
-        # O Ubuntu 24.04 bloqueia user namespaces sem privilégio (AppArmor), e o bubblewrap precisa deles.
+        # O sandbox cria um user namespace dentro de outro: o teste confere os dois níveis, senão os casos não rodam.
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap socat
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
-          if bwrap --ro-bind / / --dev /dev --proc /proc true; then echo "bubblewrap ok"; else echo "::warning::bubblewrap não funciona neste runner: os casos com Bash vão falhar."; fi
+          if bwrap --unshare-user --ro-bind / / --dev /dev --proc /proc bwrap --unshare-user --ro-bind / / --dev /dev --proc /proc true; then
+            echo "bubblewrap ok (aninhado)"
+          else
+            echo "::error::O sandbox do Bash não funciona neste runner (user namespace aninhado): os evals não teriam como rodar."
+            exit 1
+          fi
       - name: Rodar evals
         # Aceita qualquer uma das credenciais: ANTHROPIC_API_KEY (com limite de gasto) ou
         # CLAUDE_CODE_OAUTH_TOKEN (claude setup-token). Só a que existe vai para o ambiente:
