@@ -27,7 +27,7 @@ Os comandos ficam sob o namespace do plugin: `/esteira:status`, `/esteira:discov
 | `/esteira:spec` | Seção Técnica: modelo de dados, regras, contratos, troca dos mocks, plano de testes por AC; registra os padrões de código novos | `docs/specs/<issue>-<slug>.md` + `docs/arquitetura.md` |
 | `/esteira:dev` | Implementa a Técnica: schema + migração, regras com testes de unidade, server actions, mocks → dados reais | PR `Closes #<issue>` |
 | `/esteira:testes` | Cada AC em Gherkin vira um teste Playwright com o ID no título; a rastreabilidade do CI exige todos | `e2e/<issue>-<slug>.spec.ts` |
-| `/esteira:review` | Revisão numa sessão nova, sem contexto de quem escreveu, com o checklist do revisor (spec × código, dados, segurança, testes, DS, consistência com o código que já existe) + CI e rastreabilidade; achado Importante vira issue; o merge é seu | Comentário de review no PR |
+| `/esteira:review` | Revisão numa sessão nova, sem contexto de quem escreveu, com o checklist do revisor (spec × código, dados, segurança, testes, DS, consistência com o código que já existe) + CI e rastreabilidade; achado Importante vira issue; fecha com um veredito de máquina (`bloqueia=sim/nao`). Com o piloto, roda no Actions; o merge é seu ou, com `ESTEIRA_AUTOMERGE=dev`, do piloto | Comentário de review no PR |
 | `/esteira:deploy` | Migração do banco no build da Vercel (só com `ESTEIRA_MIGRATE=1`), runbook, estado dos deploys e rollback | `docs/deploy.md` |
 | `/esteira:release` | release-please: versão e changelog em PT-BR a partir dos títulos dos PRs; o merge do Release PR é seu | `CHANGELOG.md` + tag |
 | `/esteira:status` | Status: o que está em cada etapa e o próximo passo | — |

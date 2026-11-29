@@ -529,3 +529,21 @@ Os três foram configurados no dryrun, no escopo local.
 | `skills/review/SKILL.md`: no piloto v7 as issues também são abertas. A seção "A abrir como issue" fica para quem roda sem GitHub ou com o comando negado (piloto anterior à v7), e aí o review sugere atualizar com `/esteira:piloto` | Só texto. O grader `importante-fica-para-issue` do eval `review-consistencia` (sem GitHub) continua cobrando a seção |
 
 **O token:** o review usa `ESTEIRA_PILOTO_TOKEN` (o `/esteira:piloto` já pede Issues em Read and write) ou o `github.token`, que tem `issues: write` no job. Nenhuma permissão nova no workflow.
+
+## 2026-11-29 — Piloto v8: o review do PR de código é da IA, e o merge pode ser também
+
+**Pedido do Alexandre:** tirar o review manual do PR de código e deixar a IA seguir nessa etapa, com merge sozinho. A análise de gatilhos (nota `gatilhos-actions.md`) mostrou que o review do PR do piloto já rodava no Actions: no Pauta, a story #11 teve o review publicado pelo piloto às 17:19, e mesmo assim uma sessão local revisou o mesmo PR de novo.
+
+**O que mudou (versão 0.3.0):**
+
+| Mudança | Prova |
+|---|---|
+| `esteira-piloto.yml` v8: passo "Merge automático", em shell, só com `ESTEIRA_AUTOMERGE=dev`. Mergeia (squash, `--match-head-commit`) com o token da pessoa quando o review **deste job** traz `bloqueia=nao` para o commit atual, o CI do commit está verde e o PR não tem `esteira:segurar` | `ensure.test.mjs` ("piloto v8"): o `if` com a variável, o marcador, o filtro de horário do review, o CI, a label, `gh pr merge` só nesse passo e nenhum `claude_args` com merge, aprovação ou `gh api` |
+| Input `somente_review`: revisa de novo o PR aberto (depois de uma correção) sem refazer dev e testes, e mergeia se liberado. O review recebe o número do PR (antes pegava a primeira story em review) | `ensure.test.mjs` (dev e testes pulados com `so_review`; prompt `/esteira:review <PR>`) |
+| `/esteira:review` termina com `<!-- esteira:review sha=<commit> bloqueia=<sim|nao> -->`, com a regra do que é bloqueio (achado Bloqueia, CI não verde, rastreabilidade, migrações, lint, tipos ou unidade) | Só texto da skill; o passo de merge e o `status.mjs` leem o marcador |
+| `status.mjs`: com o piloto instalado, story em review não sugere mais `/esteira:review` à mão. PR do piloto sem review → esperar; PR feito à mão → `/esteira:piloto N review`; bloqueio → `/esteira:dev N`; liberado → esperar o merge (automerge) ou o merge da pessoa | `status.test.mjs` (6 casos "automerge", incluindo review de um commit anterior e a grafia `não` que não libera) |
+| `piloto-check.mjs`: check `merge-automatico` (informa); ligado, cobra `merge-automatico-token` e `ci-obrigatorio` (CI como check obrigatório no ruleset da `main`) | `piloto-check.test.mjs` (desligado e ligado) |
+| A v7 foi para `legacy/`; o `ensure piloto` troca v2…v7 sem customização pela v8 | `ensure.test.mjs` (laço dos legados e v7 → v8) |
+| `/esteira:piloto <n> review`, a seção do merge automático, e as decisões em `docs/design.md` (Q41) e `docs/revisao-assistida.md` | Só texto |
+
+**O que continua humano:** o merge da spec e dos demais gates, ligar a variável, o token, o ruleset e o rollback na Vercel.

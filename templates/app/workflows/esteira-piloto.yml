@@ -2,23 +2,32 @@ name: esteira-piloto
 
 # Piloto automático da esteira: quando uma story fica pronta para dev (spec aprovada), roda no GitHub Actions
 #   /esteira:dev N  →  /esteira:testes N  →  espera o CI do PR  →  /esteira:review (abre uma issue por achado Importante)
+#   →  merge automático (só com a variável ESTEIRA_AUTOMERGE=dev)
 # cada etapa numa sessão nova do Claude Code (o review não viu o código ser escrito).
-# O merge continua humano: o piloto para no comentário de review do PR.
+# Sem ESTEIRA_AUTOMERGE, o merge continua humano: o piloto para no comentário de review do PR.
 #
 # Disparo:
 # - pelo workflow esteira-gates, quando o PR da spec é mergeado (labels aplicadas pelo GITHUB_TOKEN não
 #   disparam workflows; workflow_dispatch é a exceção do GitHub);
-# - por uma pessoa: label ready-for-dev numa story, ou "Run workflow" com o número da story.
+# - por uma pessoa: label ready-for-dev numa story, ou "Run workflow" com o número da story;
+# - "Run workflow" com somente_review: revisa de novo o PR aberto da story (depois de uma correção) e, com
+#   ESTEIRA_AUTOMERGE=dev, mergeia. Pula o dev e os testes.
 #
 # Secrets:
 # - ANTHROPIC_API_KEY (com limite de gasto) ou CLAUDE_CODE_OAUTH_TOKEN (claude setup-token).
-# - ESTEIRA_PILOTO_TOKEN (recomendado): token fine-grained da pessoa, só neste repo, com Contents, Pull requests
-#   e Issues (sem Workflows). Com ele, o push e o PR saem como a pessoa e o CI normal do PR roda nos checks.
+# - ESTEIRA_PILOTO_TOKEN (recomendado; obrigatório para o merge automático): token fine-grained da pessoa, só
+#   neste repo, com Contents, Pull requests e Issues (sem Workflows). Com ele, o push e o PR saem como a pessoa e o
+#   CI normal do PR roda nos checks.
+#
+# Variáveis (Settings → Secrets and variables → Actions → Variables):
+# - ESTEIRA_AUTOMERGE=dev: o piloto mergeia o PR da story quando o review deste job, para o commit atual, não
+#   aponta bloqueio e o CI desse commit está verde. A label esteira:segurar no PR impede o merge.
 #
 # Segurança:
-# - O modelo trabalha com esse token durante o dev e os testes. A garantia de que ele não pula o gate humano é
-#   técnica: a main precisa exigir PR (ruleset sem bypass). O /esteira:piloto confere isso.
+# - O modelo trabalha com esse token durante o dev e os testes. A garantia de que ele não pula o gate é técnica:
+#   a main precisa exigir PR (ruleset sem bypass). O /esteira:piloto confere isso.
 # - O token só existe nos passos que precisam dele (nunca no npm ci nem na instalação de dependências).
+# - O modelo nunca recebe gh pr merge: o merge é um passo de shell que só lê o veredito do review e o CI.
 
 on:
   workflow_dispatch:
@@ -28,6 +37,10 @@ on:
         required: true
       force:
         description: Rodar mesmo se já houver um PR aberto para a story
+        type: boolean
+        default: false
+      somente_review:
+        description: Só revisar de novo o PR aberto da story (e mergear, com ESTEIRA_AUTOMERGE=dev)
         type: boolean
         default: false
   issues:
@@ -60,12 +73,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           FORCE: ${{ github.event.inputs.force || 'false' }}
+          SO_REVIEW: ${{ github.event.inputs.somente_review || 'false' }}
           REPO: ${{ github.repository }}
         run: |
           if ! [[ "$STORY" =~ ^[0-9]+$ ]]; then echo "::error::Story inválida: '$STORY' (use o número da issue)."; exit 1; fi
           open=$(gh pr list --repo "$REPO" --state open --json headRefName --jq ".[] | select(.headRefName | startswith(\"feat/${STORY}-\")) | .headRefName" | head -n1)
-          if [ -n "$open" ] && [ "$FORCE" != "true" ]; then
-            echo "::notice::Já existe um PR aberto para a story #${STORY} ($open). Nada a fazer (use force para rodar de novo)."
+          if [ "$SO_REVIEW" = "true" ]; then
+            if [ -z "$open" ]; then echo "::error::Nenhum PR aberto para a story #${STORY}: não há o que revisar."; exit 1; fi
+            echo "Só o review do PR aberto ($open)."
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "so_review=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "$open" ] && [ "$FORCE" != "true" ]; then
+            echo "::notice::Já existe um PR aberto para a story #${STORY} ($open). Nada a fazer (use force para rodar de novo, ou somente_review para revisar de novo)."
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
@@ -84,7 +103,7 @@ jobs:
           cache: npm
       - if: steps.pre.outputs.skip != 'true'
         run: npm ci
-      - if: steps.pre.outputs.skip != 'true'
+      - if: steps.pre.outputs.skip != 'true' && steps.pre.outputs.so_review != 'true'
         run: npx playwright install --with-deps chromium
       - name: Identidade do git
         if: steps.pre.outputs.skip != 'true'
@@ -93,7 +112,7 @@ jobs:
           git config user.email "esteira-piloto@users.noreply.github.com"
 
       - name: Dev (/esteira:dev)
-        if: steps.pre.outputs.skip != 'true'
+        if: steps.pre.outputs.skip != 'true' && steps.pre.outputs.so_review != 'true'
         uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -107,7 +126,7 @@ jobs:
           claude_args: --max-turns 120 --permission-mode acceptEdits --allowedTools "Bash(node:*),Bash(npm run:*),Bash(npx shadcn@4.23.1 add:*),Bash(npx shadcn@4.23.1 view:*),Bash(npx shadcn@4.23.1 search:*),Bash(npx shadcn@4.23.1 info:*),Bash(git rm:*),Bash(git status:*)"
 
       - name: Testes de aceite (/esteira:testes)
-        if: steps.pre.outputs.skip != 'true'
+        if: steps.pre.outputs.skip != 'true' && steps.pre.outputs.so_review != 'true'
         uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -120,6 +139,7 @@ jobs:
           claude_args: --max-turns 80 --permission-mode acceptEdits --allowedTools "Bash(node:*),Bash(npm run:*),Bash(npx playwright install chromium),Bash(git rm:*),Bash(git status:*)"
 
       - name: Esperar o CI do PR
+        id: pr
         if: steps.pre.outputs.skip != 'true'
         # O review só roda depois que o CI do commit do PR termina (verde ou vermelho: o review relata).
         # github.token (actions: write no job) lê as execuções também em repo privado.
@@ -127,8 +147,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           HAS_PILOTO_TOKEN: ${{ secrets.ESTEIRA_PILOTO_TOKEN != '' }}
         run: |
-          branch=$(gh pr list --state open --json headRefName --jq ".[] | select(.headRefName | startswith(\"feat/${STORY}-\")) | .headRefName" | head -n1 || true)
-          if [ -z "$branch" ]; then echo "Nenhum PR aberto para a story #${STORY}."; exit 0; fi
+          pr=$(gh pr list --state open --json number,headRefName --jq ".[] | select(.headRefName | startswith(\"feat/${STORY}-\")) | \"\(.number) \(.headRefName)\"" | head -n1 || true)
+          if [ -z "$pr" ]; then echo "Nenhum PR aberto para a story #${STORY}."; exit 0; fi
+          number="${pr%% *}"
+          branch="${pr#* }"
+          echo "number=$number" >> "$GITHUB_OUTPUT"
           sha=$(git ls-remote origin "refs/heads/$branch" | cut -f1)
           if [ "$HAS_PILOTO_TOKEN" != "true" ]; then
             echo "::warning::Sem ESTEIRA_PILOTO_TOKEN: o CI deste PR roda pelo workflow_dispatch e não aparece nos checks do PR."
@@ -140,13 +163,19 @@ jobs:
             [ -n "$run" ] && break
             sleep 10
           done
-          if [ -z "$run" ]; then echo "::warning::O CI do commit $sha não começou em 5 minutos."; exit 0; fi
-          gh run watch "$run" --exit-status --interval 20 || echo "::warning::O CI do PR falhou: o review vai relatar."
+          if [ -z "$run" ]; then
+            echo "::warning::O CI do commit $sha não começou em 5 minutos."
+          else
+            gh run watch "$run" --exit-status --interval 20 || echo "::warning::O CI do PR falhou: o review vai relatar."
+          fi
+          # O merge automático só aceita um review publicado a partir daqui (deste job, não de um passo anterior).
+          echo "inicio_review=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
       - name: Review (/esteira:review)
-        if: steps.pre.outputs.skip != 'true'
+        if: steps.pre.outputs.skip != 'true' && steps.pr.outputs.number != ''
         # Achado Importante vira issue (gh issue create), como no /esteira:review interativo: não segura o merge e se
         # perderia no comentário. Só criar issue: o review não edita nem fecha issues.
+        # O review termina com o marcador <!-- esteira:review sha=<commit> bloqueia=<sim|nao> -->, que o merge lê.
         uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -155,8 +184,36 @@ jobs:
           allowed_bots: github-actions
           plugin_marketplaces: https://github.com/alexandredavi/esteira.git
           plugins: esteira@esteira
-          prompt: "/esteira:review"
+          prompt: "/esteira:review ${{ steps.pr.outputs.number }}"
           claude_args: --max-turns 60 --allowedTools "Bash(node:*),Bash(npm run:*),Bash(gh pr view:*),Bash(gh pr checks:*),Bash(gh pr review:*),Bash(gh issue create:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Write"
+
+      - name: Merge automático (ESTEIRA_AUTOMERGE=dev)
+        # Passo de shell, sem modelo. Mergeia só se: o review publicado neste job, para o commit atual do PR, traz
+        # bloqueia=nao; o CI desse commit terminou verde; o PR está aberto, não é rascunho e não tem esteira:segurar.
+        # O merge usa o token da pessoa: um merge pelo GITHUB_TOKEN não dispararia o esteira-gates, o CI da main nem
+        # o release-please. --match-head-commit garante que o commit mergeado é o que foi revisado.
+        if: steps.pre.outputs.skip != 'true' && steps.pr.outputs.number != '' && vars.ESTEIRA_AUTOMERGE == 'dev'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERGE_TOKEN: ${{ secrets.ESTEIRA_PILOTO_TOKEN }}
+          PR: ${{ steps.pr.outputs.number }}
+          INICIO: ${{ steps.pr.outputs.inicio_review }}
+        run: |
+          resumo() { echo "$1"; printf '## Merge automático\n\n%s\n' "$1" >> "$GITHUB_STEP_SUMMARY"; }
+          if [ -z "$MERGE_TOKEN" ]; then resumo "Não mergeado: falta o ESTEIRA_PILOTO_TOKEN (um merge pelo GITHUB_TOKEN não dispara o esteira-gates, o CI da main nem o release-please)."; exit 0; fi
+          info=$(gh pr view "$PR" --json state,isDraft,headRefOid,labels,reviews)
+          state=$(jq -r .state <<<"$info")
+          draft=$(jq -r .isDraft <<<"$info")
+          sha=$(jq -r .headRefOid <<<"$info")
+          if [ "$state" != "OPEN" ] || [ "$draft" = "true" ]; then resumo "Não mergeado: o PR #$PR não está aberto e pronto (estado $state, rascunho $draft)."; exit 0; fi
+          if jq -e '.labels[] | select(.name == "esteira:segurar")' <<<"$info" >/dev/null; then resumo "Não mergeado: o PR #$PR tem a label esteira:segurar."; exit 0; fi
+          marca="<!-- esteira:review sha=$sha bloqueia=nao -->"
+          liberado=$(jq --arg m "$marca" --arg t "$INICIO" '[.reviews[] | select(.submittedAt >= $t) | select(.body | contains($m))] | length' <<<"$info")
+          if [ "$liberado" = "0" ]; then resumo "Não mergeado: o review deste job não liberou o commit ${sha:0:7} (bloqueio, CI vermelho ou review ausente). Veja o review no PR #$PR."; exit 0; fi
+          ci=$(gh run list --workflow ci.yml --commit "$sha" --limit 1 --json status,conclusion --jq '.[0] | "\(.status)/\(.conclusion)"' || true)
+          if [ "$ci" != "completed/success" ]; then resumo "Não mergeado: o CI do commit ${sha:0:7} não está verde ($ci)."; exit 0; fi
+          GH_TOKEN="$MERGE_TOKEN" gh pr merge "$PR" --squash --match-head-commit "$sha"
+          resumo "PR #$PR mergeado (squash do commit ${sha:0:7}): review sem bloqueio e CI verde."
 
       # Diário da esteira: cada etapa registra o que aconteceu. Daqui o token do piloto não alcança o repo da
       # esteira, então o diário fica em .esteira/diario/pendentes/ e sobe como artifact (o /esteira:retro lê).

@@ -7,7 +7,10 @@
 // - Credencial do Claude: secret ANTHROPIC_API_KEY ou CLAUDE_CODE_OAUTH_TOKEN.
 // - ESTEIRA_PILOTO_TOKEN (recomendado): sem ele o CI do PR do piloto não aparece nos checks.
 // - main exige PR, sem bypass: o piloto trabalha com um token de escrita; a garantia de que ele não
-//   pula o gate humano (o merge) é a main não aceitar push direto de ninguém.
+//   pula o gate (o merge) é a main não aceitar push direto de ninguém.
+// - Merge automático (variável ESTEIRA_AUTOMERGE=dev): mostra se está ligado. Ligado, exige o
+//   ESTEIRA_PILOTO_TOKEN (o merge pelo GITHUB_TOKEN não dispara o esteira-gates nem o release-please) e o CI
+//   como check obrigatório na main (a segunda trava: nem um merge pela API entra com o CI vermelho).
 
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -22,12 +25,15 @@ export function pilotoCheck(opts = {}) {
   const main = repo.defaultBranchRef?.name ?? "main";
 
   const secrets = (json(gh(cwd, "secret", "list", "--json", "name")) ?? []).map((s) => s.name);
+  const variables = json(gh(cwd, "variable", "list", "--json", "name,value")) ?? [];
+  const automerge = variables.some((v) => v.name === "ESTEIRA_AUTOMERGE" && String(v.value).trim() === "dev");
   const hasClaude = secrets.includes("ANTHROPIC_API_KEY") || secrets.includes("CLAUDE_CODE_OAUTH_TOKEN");
 
   // Ruleset (rules/branches) ou proteção clássica, ambas com "pull request obrigatório".
   const rules = json(gh(cwd, "api", `repos/{owner}/{repo}/rules/branches/${main}`)) ?? [];
   const prRule = Array.isArray(rules) ? rules.find((r) => r.type === "pull_request") : null;
   let protectedByPr = Boolean(prRule);
+  const ciRequired = Array.isArray(rules) && rules.some((r) => r.type === "required_status_checks");
   let bypass = [];
   if (prRule?.ruleset_id) {
     const rs = json(gh(cwd, "api", `repos/{owner}/{repo}/rulesets/${prRule.ruleset_id}`));
@@ -66,8 +72,30 @@ export function pilotoCheck(opts = {}) {
       atual: !protectedByPr ? "—" : bypass.length ? `bypass: ${bypass.join(", ")}` : "ninguém pula a regra",
       comoCorrigir: "Remova os bypass do ruleset da main (ou ligue 'Do not allow bypassing'/'Include administrators'). O token do piloto é de uma pessoa: se ela pode pular a regra, o piloto também pode.",
     },
+    {
+      id: "merge-automatico",
+      ok: true,
+      atual: automerge ? "ligado (ESTEIRA_AUTOMERGE=dev): o piloto mergeia o PR da story sem bloqueio no review e com o CI verde" : "desligado: o merge do PR da story é seu",
+      comoCorrigir: "Para ligar: Settings → Secrets and variables → Actions → Variables → New repository variable ESTEIRA_AUTOMERGE = dev. Para desligar, apague a variável. A label esteira:segurar num PR impede o merge dele.",
+    },
   ];
-  return { ok: true, repo: repo.nameWithOwner, allOk: checks.every((c) => c.ok), checks };
+  if (automerge) {
+    checks.push(
+      {
+        id: "merge-automatico-token",
+        ok: secrets.includes("ESTEIRA_PILOTO_TOKEN"),
+        atual: secrets.includes("ESTEIRA_PILOTO_TOKEN") ? "presente" : "faltando: o piloto não mergeia",
+        comoCorrigir: "O merge automático usa o ESTEIRA_PILOTO_TOKEN: um merge feito pelo GITHUB_TOKEN não dispara o esteira-gates, o CI da main nem o release-please. Crie o token (veja token-piloto) ou apague a variável ESTEIRA_AUTOMERGE.",
+      },
+      {
+        id: "ci-obrigatorio",
+        ok: ciRequired,
+        atual: ciRequired ? "a main exige checks de status" : "a main não exige o CI verde",
+        comoCorrigir: `No ruleset da ${main}, ligue "Require status checks to pass" com o job do CI (Lint, tipos, testes, build, rastreabilidade e aceite). O piloto já confere o CI antes de mergear; o ruleset é a segunda trava, que vale até para um merge pela API.`,
+      },
+    );
+  }
+  return { ok: true, repo: repo.nameWithOwner, automerge, allOk: checks.every((c) => c.ok), checks };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

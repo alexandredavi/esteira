@@ -251,3 +251,75 @@ test("retro 2026-11-29: sem o piloto, story pronta para dev → /esteira:dev", (
   assert.equal(s.next.action, "run");
   assert.equal(s.next.command, "/esteira:dev 12");
 });
+
+// Merge automático (piloto v8): o review do PR de código é da IA, no Actions; a pessoa não roda review à mão.
+const SHA = "a".repeat(40);
+const devPr = (extra = {}) => ({ number: 60, url: "u60", headRefName: "feat/12-x", headRefOid: SHA, body: "Closes #12", files: [], ...extra });
+const comTeste = (gh, files = ALL) => {
+  const dir = repo({ files, gh });
+  const g = (...a) => execFileSync("git", a, { cwd: dir, stdio: "ignore" });
+  g("switch", "-q", "-c", "feat/12-x");
+  mkdirSync(join(dir, "e2e"), { recursive: true });
+  writeFileSync(join(dir, "e2e/12-x.spec.ts"), 'test("AC-12.1 — x", () => {});\n');
+  g("add", "-A");
+  g("commit", "-qm", "testes");
+  g("switch", "-q", "main");
+  return dir;
+};
+const PILOTO = [...ALL, ".github/workflows/esteira-piloto.yml"];
+const review = (sha, bloqueia, submittedAt = "2026-11-29T17:19:00Z") => ({ body: `## Review\n\n<!-- esteira:review sha=${sha} bloqueia=${bloqueia} -->`, submittedAt });
+const pilotoCommit = { authors: [{ email: "esteira-piloto@users.noreply.github.com" }] };
+
+test("automerge: o veredito vale só para o commit atual do PR, e o review mais recente vence", async () => {
+  const { reviewVerdict } = await import("./status.mjs");
+  assert.equal(reviewVerdict(devPr()), null);
+  assert.deepEqual(reviewVerdict(devPr({ reviews: [review(SHA, "nao")] })), { bloqueia: false });
+  assert.deepEqual(reviewVerdict(devPr({ reviews: [review(SHA, "sim", "2026-11-29T17:00:00Z"), review(SHA, "nao", "2026-11-29T18:00:00Z")] })), { bloqueia: false });
+  assert.deepEqual(reviewVerdict(devPr({ reviews: [review(SHA, "nao", "2026-11-29T18:00:00Z"), review(SHA, "sim", "2026-11-29T17:00:00Z")] })), { bloqueia: false });
+  // revisão de um commit anterior não vale para o commit novo
+  assert.equal(reviewVerdict(devPr({ reviews: [review("b".repeat(40), "nao")] })), null);
+  // grafia diferente não libera
+  assert.equal(reviewVerdict(devPr({ reviews: [{ body: `<!-- esteira:review sha=${SHA} bloqueia=não -->` }] })), null);
+});
+
+test("automerge: com o piloto, PR do piloto ainda sem review → esperar o piloto, não rodar /esteira:review à mão", () => {
+  const gh = { issues: [story(12, ["ready-for-dev"])], prs: [devPr({ commits: [pilotoCommit] })], variables: [{ name: "ESTEIRA_AUTOMERGE", value: "dev" }] };
+  const s = collect(comTeste(gh, PILOTO));
+  assert.equal(s.automerge, true);
+  assert.equal(s.next.action, "wait");
+  assert.equal(s.next.command, "/esteira:piloto 12 review");
+  assert.match(s.next.reason, /mergeia/);
+});
+
+test("automerge: com o piloto, PR feito à mão sem review → o review roda no Actions (/esteira:piloto N review)", () => {
+  const gh = { issues: [story(12, ["ready-for-dev"])], prs: [devPr({ commits: [{ authors: [{ email: "pessoa@example.com" }] }] })] };
+  const s = collect(comTeste(gh, PILOTO));
+  assert.equal(s.automerge, false);
+  assert.equal(s.next.action, "run");
+  assert.equal(s.next.command, "/esteira:piloto 12 review");
+});
+
+test("automerge: review com bloqueio → corrigir com /esteira:dev e pedir o review de novo no Actions", () => {
+  const gh = { issues: [story(12, ["ready-for-dev"])], prs: [devPr({ reviews: [review(SHA, "sim")], commits: [pilotoCommit] })] };
+  const s = collect(comTeste(gh, PILOTO));
+  assert.equal(s.next.action, "run");
+  assert.equal(s.next.command, "/esteira:dev 12");
+  assert.match(s.next.reason, /\/esteira:piloto 12 review/);
+});
+
+test("automerge: review liberou — com ESTEIRA_AUTOMERGE=dev espera o piloto; sem ela, o merge é da pessoa", () => {
+  const prs = [devPr({ reviews: [review(SHA, "nao")], commits: [pilotoCommit] })];
+  const ligado = collect(comTeste({ issues: [story(12, ["ready-for-dev"])], prs, variables: [{ name: "ESTEIRA_AUTOMERGE", value: "dev" }] }, PILOTO));
+  assert.equal(ligado.next.action, "wait");
+  const desligado = collect(comTeste({ issues: [story(12, ["ready-for-dev"])], prs, variables: [{ name: "ESTEIRA_AUTOMERGE", value: "off" }] }, PILOTO));
+  assert.equal(desligado.automerge, false);
+  assert.equal(desligado.next.action, "merge");
+  assert.equal(desligado.next.pr.number, 60);
+});
+
+test("automerge: sem o piloto, a variável não liga nada e o review continua sendo o /esteira:review", () => {
+  const gh = { issues: [story(12, ["ready-for-dev"])], prs: [devPr()], variables: [{ name: "ESTEIRA_AUTOMERGE", value: "dev" }] };
+  const s = collect(comTeste(gh));
+  assert.equal(s.automerge, false);
+  assert.equal(s.next.command, "/esteira:review 60");
+});

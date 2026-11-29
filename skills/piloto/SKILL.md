@@ -1,13 +1,13 @@
 ---
 name: piloto
-description: Piloto automático da esteira (episódio 12). Instala no produto um workflow do GitHub Actions que, quando uma story fica pronta para dev (spec aprovada), roda sozinho /esteira:dev → /esteira:testes → /esteira:review, cada etapa numa sessão nova do Claude Code, e para no comentário de review do PR (o merge continua humano). Também dispara o piloto para uma story à mão e mostra as execuções. Use quando a pessoa disser "/esteira:piloto", "ligar o piloto automático", "rodar a story #N no Actions", ou no episódio 12.
-argument-hint: "[número da story para disparar | status] — padrão: instalar/verificar"
+description: Piloto automático da esteira (episódio 12). Instala no produto um workflow do GitHub Actions que, quando uma story fica pronta para dev (spec aprovada), roda sozinho /esteira:dev → /esteira:testes → /esteira:review, cada etapa numa sessão nova do Claude Code, e para no comentário de review do PR. Com a variável ESTEIRA_AUTOMERGE=dev, o próprio piloto mergeia o PR quando o review não aponta bloqueio e o CI está verde. Também dispara o piloto (ou só o review de novo) para uma story à mão e mostra as execuções. Use quando a pessoa disser "/esteira:piloto", "ligar o piloto automático", "rodar a story #N no Actions", ou no episódio 12.
+argument-hint: "[número da story para disparar | <número> review | status] — padrão: instalar/verificar"
 allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/piloto-check.mjs *) Bash(gh workflow run esteira-piloto.yml *) Bash(gh run list *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/piloto-check.mjs *) PowerShell(gh workflow run esteira-piloto.yml *) PowerShell(gh run list *) Read Glob Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) Write
 ---
 
 # /esteira:piloto
 
-Você liga (ou dispara) o piloto automático: depois que a spec de uma story é aprovada, o GitHub Actions faz dev, testes de aceite e review sozinho, cada etapa numa **sessão nova** do Claude Code. O merge continua humano. Responda sempre em PT-BR.
+Você liga (ou dispara) o piloto automático: depois que a spec de uma story é aprovada, o GitHub Actions faz dev, testes de aceite e review sozinho, cada etapa numa **sessão nova** do Claude Code. **O review do PR de código é do piloto**: ninguém precisa rodar o `/esteira:review` à mão. O merge é da pessoa ou, com o merge automático ligado (`ESTEIRA_AUTOMERGE=dev`), do próprio piloto. Responda sempre em PT-BR.
 
 Pedido: `$ARGUMENTS`
 
@@ -18,6 +18,16 @@ Pedido: `$ARGUMENTS`
 ## `status` — ver as execuções
 
 Rode `gh run list --workflow esteira-piloto.yml --limit 5` e mostre uma tabela: story (do título), estado, há quanto tempo e link. Pare aqui.
+
+## `<número> review` — revisar de novo o PR da story
+
+Depois de uma correção no PR (um "Bloqueia" corrigido, ou o PR mudou depois do review), o review roda de novo no Actions, numa sessão sem contexto de quem escreveu, e com o merge automático ligado ele mergeia.
+
+1. `node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .`: a story precisa estar `in-review` em `stories[]`, com `pr`. Se não estiver, diga o estágio dela e pare.
+2. `gh workflow run esteira-piloto.yml -f story=<número> -f somente_review=true`
+3. `gh run list --workflow esteira-piloto.yml --limit 1`: mostre o link da execução.
+
+Pare aqui.
 
 ## `<número>` — disparar para uma story
 
@@ -60,6 +70,14 @@ Rode `node ${CLAUDE_PLUGIN_ROOT}/scripts/piloto-check.mjs .`. Ele confere, sem m
 
 **A main exigir PR é obrigatório antes de ligar o piloto.** O modelo trabalha com um token de escrita durante o dev e os testes. O que garante tecnicamente que ele não pula o gate humano (o merge) é a main não aceitar push direto de ninguém. Se `main-exige-pr` ou `sem-bypass` falharem, diga isso com clareza e recomende não disparar o piloto até a pessoa criar o ruleset.
 
+**Merge automático (opcional).** O check `merge-automatico` diz se está ligado. Ligado, o piloto mergeia o PR da story **sem a pessoa**, e o merge publica em produção (a Vercel promove a `main`). O passo de merge é shell, sem modelo, e só mergeia quando:
+
+1. o review publicado **naquele job**, para o commit atual do PR, termina com `<!-- esteira:review sha=<commit> bloqueia=nao -->`;
+2. o CI desse commit terminou verde;
+3. o PR está aberto, não é rascunho e não tem a label `esteira:segurar`.
+
+Para ligar, **a pessoa** cria a variável `ESTEIRA_AUTOMERGE` = `dev` em *Settings → Secrets and variables → Actions → Variables*. Você não cria nem muda variável. Ligado, o `piloto-check` cobra mais dois checks: `merge-automatico-token` (o merge usa o `ESTEIRA_PILOTO_TOKEN`; um merge pelo `GITHUB_TOKEN` não dispara o `esteira-gates`, o CI da `main` nem o release-please) e `ci-obrigatorio` (o ruleset da `main` exige o CI verde: a segunda trava). Para segurar um PR, a label `esteira:segurar`. Para desligar, apagar a variável. A spec continua com o merge humano: o merge automático vale só para o PR de código.
+
 Os secrets: **A pessoa** cria os secrets em *Settings → Secrets and variables → Actions*; você nunca pede, lê nem grava chave ou token.
 
 **a) Token do piloto: `ESTEIRA_PILOTO_TOKEN` (recomendado).** Com ele, o push e o PR do piloto saem como a pessoa, e o **CI normal do PR roda e aparece nos checks**. Sem ele, o PR é aberto pelo bot do Actions, que não dispara o CI do PR; o piloto dispara o CI à mão, mas o resultado só aparece no Actions, não nos checks do PR. Para criar:
@@ -85,7 +103,8 @@ Responda curto:
 - Como funciona:
   1. o merge do PR da spec aplica `ready-for-dev` e dispara o piloto;
   2. ele roda dev, testes e review;
-  3. o PR fica com o review comentado, esperando o **seu merge**.
+  3. o PR fica com o review comentado, esperando o **seu merge** ou, com `ESTEIRA_AUTOMERGE=dev`, o piloto mergeia sozinho (sem bloqueio no review e com o CI verde).
+  4. Com "Bloqueia": corrija no PR com `/esteira:dev <story>` e peça o review de novo com `/esteira:piloto <story> review`.
 - Como acompanhar: `/esteira:piloto status`. Para disparar à mão: `/esteira:piloto <story>`.
 
 Não dispare o piloto sem a pessoa pedir.

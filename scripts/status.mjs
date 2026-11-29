@@ -108,9 +108,11 @@ function loadGh(cwd) {
     run("gh", ["issue", "list", "--state", "all", "--limit", "500", "--json", "number,title,state,labels"], cwd) ?? "[]"
   );
   const prs = JSON.parse(
-    run("gh", ["pr", "list", "--state", "open", "--json", "number,title,url,headRefName,body,files"], cwd) ?? "[]"
+    run("gh", ["pr", "list", "--state", "open", "--json", "number,title,url,headRefName,headRefOid,body,files,reviews,commits"], cwd) ?? "[]"
   );
-  return { available: true, issues, prs };
+  // Variáveis do Actions (ESTEIRA_AUTOMERGE). Sem permissão para ler, fica vazio: o status só não sabe do merge automático.
+  const variables = JSON.parse(run("gh", ["variable", "list", "--json", "name,value"], cwd) ?? "[]");
+  return { available: true, issues, prs, variables };
 }
 
 const labelNames = (item) => (item.labels ?? []).map((l) => (typeof l === "string" ? l : l.name));
@@ -138,6 +140,25 @@ function linkedIssues(pr) {
   return [...nums];
 }
 
+// Identidade git do piloto (esteira-piloto.yml): um commit dela no PR = o PR veio do piloto, que revisa no fim do job.
+export const PILOTO_EMAIL = "esteira-piloto@users.noreply.github.com";
+
+// Veredito do /esteira:review para o commit atual do PR: <!-- esteira:review sha=<commit> bloqueia=<sim|nao> -->.
+// Vale o review mais recente com o marcador do headRefOid; null = esse commit ainda não foi revisado.
+export function reviewVerdict(pr) {
+  if (!pr?.headRefOid) return null;
+  const re = /<!-- esteira:review sha=([0-9a-f]{7,40}) bloqueia=(sim|nao) -->/;
+  const reviews = [...(pr.reviews ?? [])].sort((a, b) => String(a.submittedAt ?? "").localeCompare(String(b.submittedAt ?? "")));
+  let verdict = null;
+  for (const r of reviews) {
+    const m = re.exec(r.body ?? "");
+    if (m && pr.headRefOid.startsWith(m[1]) && m[1].length >= 7) verdict = { bloqueia: m[2] === "sim" };
+  }
+  return verdict;
+}
+
+const fromPiloto = (pr) => (pr.commits ?? []).some((c) => (c.authors ?? []).some((a) => (a.email ?? "").toLowerCase() === PILOTO_EMAIL));
+
 function pendingStagePr(prs, path) {
   return prs.find((pr) => (pr.files ?? []).some((f) => (f.path ?? f) === path || (f.path ?? f).startsWith(path)));
 }
@@ -158,7 +179,7 @@ export function collect(cwd) {
   const prsByIssue = new Map();
   const gatesByIssue = new Map();
   for (const pr of prs) {
-    const ref = { number: pr.number, url: pr.url, head: pr.headRefName };
+    const ref = { number: pr.number, url: pr.url, head: pr.headRefName, review: reviewVerdict(pr), fromPiloto: fromPiloto(pr) };
     const gate = parseGateMarker(pr.body);
     if (gate && GATE_REVIEW_STAGE[gate.stage]) {
       const stage = GATE_REVIEW_STAGE[gate.stage];
@@ -176,14 +197,21 @@ export function collect(cwd) {
     .map((s) => {
       const stage = storyStage(s, prsByIssue, gatesByIssue);
       const gate = gatesByIssue.get(s.number);
-      const pr = stage === "in-review" ? prsByIssue.get(s.number) : stage === gate?.stage ? { number: gate.number, url: gate.url } : null;
+      const devPr = stage === "in-review" ? prsByIssue.get(s.number) : null;
+      const pr = devPr ? { number: devPr.number, url: devPr.url, head: devPr.head } : stage === gate?.stage ? { number: gate.number, url: gate.url } : null;
       const tested = stage === "in-review" && pr?.head ? hasAcceptanceTests(cwd, pr.head, s.number) : null;
-      return { number: s.number, title: s.title, stage, pr, ...(tested === null ? {} : { acceptanceTests: tested }) };
+      return {
+        number: s.number, title: s.title, stage, pr,
+        ...(tested === null ? {} : { acceptanceTests: tested }),
+        ...(devPr ? { review: devPr.review, fromPiloto: devPr.fromPiloto } : {}),
+      };
     })
     .sort((a, b) => a.number - b.number);
 
   // Piloto instalado no branch padrão: ele roda o dev e os testes no GitHub Actions quando a spec é mergeada.
   const piloto = artifactState(cwd, def.ref, ".github/workflows/esteira-piloto.yml");
+  // Merge automático do PR da story (piloto v8): variável do repo ESTEIRA_AUTOMERGE=dev.
+  const automerge = piloto && (gh.available ? gh.variables ?? [] : []).some((v) => v.name === "ESTEIRA_AUTOMERGE" && String(v.value).trim() === "dev");
 
   const count = (stage) => stories.filter((s) => s.stage === stage).length;
   const summary = {
@@ -200,12 +228,12 @@ export function collect(cwd) {
 
   return {
     cwd, defaultBranch: def.name, comparedTo: def.ref, fetched: def.fetched,
-    github: gh.available ? "ok" : gh.reason, artifacts, summary, stories, specs: listSpecs(cwd, def.ref), piloto,
-    next: nextStep(artifacts, stories, gh.available, def.name, { piloto: piloto && process.env.GITHUB_WORKFLOW !== "esteira-piloto" }),
+    github: gh.available ? "ok" : gh.reason, artifacts, summary, stories, specs: listSpecs(cwd, def.ref), piloto, automerge,
+    next: nextStep(artifacts, stories, gh.available, def.name, { piloto: piloto && process.env.GITHUB_WORKFLOW !== "esteira-piloto", automerge }),
   };
 }
 
-export function nextStep(artifacts, stories, ghAvailable, defaultName = "main", { piloto = false } = {}) {
+export function nextStep(artifacts, stories, ghAvailable, defaultName = "main", { piloto = false, automerge = false } = {}) {
   const waiting = (key, cmd) => {
     const a = artifacts[key];
     if (a.merged) return null;
@@ -233,7 +261,7 @@ export function nextStep(artifacts, stories, ghAvailable, defaultName = "main", 
   if (review && review.acceptanceTests === false) {
     return { action: "run", command: `/esteira:testes ${review.number}`, reason: `O PR #${review.pr.number} da story #${review.number} ainda não tem testes de aceite (a rastreabilidade do CI falha)`, story: review.number, pr: review.pr };
   }
-  if (review) return { action: "run", command: `/esteira:review ${review.pr.number}`, reason: `PR #${review.pr.number} da story #${review.number} aguarda review`, story: review.number };
+  if (review) return reviewStep(review, { piloto, automerge });
   const gated = first("spec-review") ?? first("design-review");
   if (gated) {
     const cmd = gated.stage === "spec-review" ? "/esteira:spec" : "/esteira:prototipo";
@@ -254,6 +282,42 @@ export function nextStep(artifacts, stories, ghAvailable, defaultName = "main", 
   if (backlog) return { action: "run", command: `/esteira:prototipo ${backlog.number}`, reason: `Story #${backlog.number} ainda não tem protótipo aprovado`, story: backlog.number };
 
   return { action: "run", command: "/esteira:release", reason: "Todas as stories estão concluídas" };
+}
+
+// PR de story em review. Com o piloto instalado, o review é dele, no Actions (sessão nova): não há review manual.
+function reviewStep(story, { piloto, automerge }) {
+  const n = story.number;
+  const pr = story.pr;
+  const base = { story: n, pr };
+  const reReview = `/esteira:piloto ${n} review`;
+  if (story.review?.bloqueia) {
+    return {
+      ...base, action: "run", command: `/esteira:dev ${n}`,
+      reason: `O review da esteira apontou bloqueio no PR #${pr.number}: corrija no mesmo PR (o /esteira:dev continua no branch dele)${piloto ? ` e peça o review de novo com ${reReview}` : " e rode o /esteira:review de novo"}`,
+    };
+  }
+  if (story.review) {
+    if (automerge) {
+      return {
+        ...base, action: "wait", command: reReview,
+        reason: `O review da esteira liberou o PR #${pr.number} e o merge automático está ligado: o piloto mergeia quando o CI do commit está verde. Se ele não mergeou, veja o resumo do job (CI vermelho ou label esteira:segurar) e rode ${reReview}.`,
+      };
+    }
+    return { ...base, action: "merge", command: null, reason: `O review da esteira liberou o PR #${pr.number} da story #${n}: revise o preview e mergeie (o merge é o gate)` };
+  }
+  if (piloto && story.fromPiloto) {
+    return {
+      ...base, action: "wait", command: reReview,
+      reason: `O piloto revisa o PR #${pr.number} no fim do job${automerge ? " e mergeia se o review não apontar bloqueio e o CI estiver verde" : ""}: acompanhe a aba Actions. ${reReview} é só para quando o review do piloto não rodou ou o PR mudou depois dele.`,
+    };
+  }
+  if (piloto) {
+    return {
+      ...base, action: "run", command: reReview,
+      reason: `PR #${pr.number} da story #${n} aguarda review: o piloto revisa no Actions, numa sessão sem contexto de quem escreveu${automerge ? ", e mergeia sem bloqueio e com o CI verde" : ""}`,
+    };
+  }
+  return { ...base, action: "run", command: `/esteira:review ${pr.number}`, reason: `PR #${pr.number} da story #${n} aguarda review` };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
