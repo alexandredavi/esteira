@@ -24,14 +24,25 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs .
 node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .
 ```
 
-- `sync` com `blocking: true` → mostre o `reason` e pergunte antes de seguir.
+- `sync` com `blocking: true` → mostre o `reason` e pergunte antes de seguir. No piloto (`rodandoNoPiloto: true`), não há a quem perguntar: pare com o `reason` (registre o diário com `--resultado falhou`).
 - Story: o número em `$ARGUMENTS`; ou, se o `next.command` for `/esteira:spec <n>`, esse `<n>`.
+- `next.action` = `wait` para esta story → **o piloto já escreve esta spec** no GitHub Actions. Sem `--local` em `$ARGUMENTS`, diga isso, mostre o `next.reason` e **pare** (sem diário): rodar aqui ao mesmo tempo duplica o trabalho e os dois brigam pelo mesmo branch. Com `--local` (o piloto não rodou ou falhou), siga.
+- `rodandoNoPiloto: true` → esta execução é o piloto, no GitHub Actions: siga a seção **Sem como perguntar** abaixo durante toda a etapa.
 - Em `specs[]`, encontre a spec da story. O `status` dela (no branch padrão) diz o que já foi aprovado:
   - `design` → protótipo aprovado: siga.
   - `backlog` → falta o protótipo. Diga para rodar `/esteira:prototipo <n>` e pare.
   - `spec`, `dev` ou `done` → esta etapa já passou. Diga isso e pare.
   - `status` ausente (`null`, spec anterior à esteira F3) → use o estágio da story em `stories[]`: `design-approved` vale como `design`.
 - Se a story estiver em `spec-review` em `stories[]` → já há PR aberto. Para revisar: `node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs . --to docs/spec-<n>-<slug>`, ajuste e rode o passo 4 de novo.
+
+### Sem como perguntar (o piloto)
+
+No piloto (`rodandoNoPiloto: true`) ninguém responde. Vale o mesmo num modo não interativo, ou quando a ferramenta AskUserQuestion falha. **Não pergunte nada** à pessoa, nem com a ferramenta nem no texto, e não espere resposta: **não pare**. É o mesmo jeito do `/esteira:dev` no piloto, que vai até o fim sozinho, e o gate continua humano, porque o PR da spec só entra com o merge da pessoa.
+
+- Toda escolha que você perguntaria (modelo de dados, nome ou formato de um contrato, arredondamento, limite, o que fazer com um dado antigo, um estado adiado) segue **a sua recomendação**, a que mais respeita o PRD, o protótipo aprovado e os padrões de `docs/arquitetura.md`.
+- Cada uma vira uma linha em **Decisões e riscos** com a marca `(escolha do piloto)`: `- <decisão> (escolha do piloto) — <motivo>; alternativa: <a outra opção e o que mudaria>`. A marca diz à pessoa e ao parecer do `/esteira:review` o que ninguém confirmou. Escolha que só segue o padrão de `docs/arquitetura.md` não leva a marca.
+- No `--summary` do gate, diga quantas escolhas do piloto a spec tem (ex.: `3 escolhas do piloto em Decisões e riscos`).
+- Se faltar informação que nenhuma recomendação cobre (o PRD e o protótipo se contradizem, por exemplo), escolha o caminho mais conservador, registre como `(escolha do piloto)` e abra o PR do mesmo jeito: a pessoa decide no merge.
 
 Leia com a ferramenta **Read**:
 
@@ -138,7 +149,8 @@ Responda curto:
 - Tabelas novas e alteradas, regras de negócio e server actions
 - Decisões relevantes e os padrões novos ou trocados em `docs/arquitetura.md`
 - A verificação automática: "passou em tudo o que a máquina confere" ou os itens reprovados
-- Link do PR e: "**Revise e mergeie o PR. O merge é o gate**, e a story fica `ready-for-dev`. Para um parecer da IA sobre o que pede julgamento, rode `/esteira:review <PR>` numa sessão nova antes de decidir. Depois do merge, rode `/esteira:dev <n>`."
+- Link do PR e: "**Revise e mergeie o PR. O merge é o gate**, e a story fica `ready-for-dev`. Para um parecer da IA sobre o que pede julgamento, rode `/esteira:review <PR>` numa sessão nova antes de decidir. Depois do merge, rode `/esteira:dev <n>`." Com o piloto instalado (`piloto: true` no status), troque as duas últimas frases por: "O piloto dá o parecer no PR e, depois do seu merge, roda o dev sozinho."
+- No piloto (`rodandoNoPiloto: true`): liste as escolhas marcadas `(escolha do piloto)` e termine com "O parecer vem a seguir, no mesmo job. **O merge do PR da spec é da pessoa**: o piloto nunca o mergeia."
 
 Não rode a próxima etapa.
 

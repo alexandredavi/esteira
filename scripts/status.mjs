@@ -50,6 +50,12 @@ export function resolveDefault(cwd) {
   return { name, ref, fetched };
 }
 
+// Conteúdo de um arquivo no branch padrão (sem git, no disco); null se não existe.
+function readAt(cwd, ref, path) {
+  if (ref) return run("git", ["show", `${ref}:${path}`], cwd);
+  return existsSync(join(cwd, path)) ? readFileSync(join(cwd, path), "utf8") : null;
+}
+
 // Um artefato só conta quando está no branch padrão (entrou por PR mergeado). Sem git, vale o disco.
 function artifactState(cwd, ref, path) {
   if (ref) return run("git", ["cat-file", "-e", `${ref}:${path}`], cwd) !== null;
@@ -211,7 +217,14 @@ export function collect(cwd) {
   // Piloto instalado no branch padrão: ele roda o dev e os testes no GitHub Actions quando a spec é mergeada.
   const piloto = artifactState(cwd, def.ref, ".github/workflows/esteira-piloto.yml");
   // Merge automático do PR da story (piloto v8): variável do repo ESTEIRA_AUTOMERGE=dev.
-  const automerge = piloto && (gh.available ? gh.variables ?? [] : []).some((v) => v.name === "ESTEIRA_AUTOMERGE" && String(v.value).trim() === "dev");
+  const vars = gh.available ? gh.variables ?? [] : [];
+  const automerge = piloto && vars.some((v) => v.name === "ESTEIRA_AUTOMERGE" && String(v.value).trim() === "dev");
+  // Spec pelo piloto (v9): o esteira-gates dispara a etapa spec quando o protótipo é aprovado. Desliga com a variável
+  // ESTEIRA_PILOTO_SPEC=manual; um piloto anterior à v9 (sem o passo da spec) também não a roda.
+  const pilotoSpec = piloto && (readAt(cwd, def.ref, ".github/workflows/esteira-piloto.yml") ?? "").includes("prompt: \"/esteira:spec ")
+    && !vars.some((v) => v.name === "ESTEIRA_PILOTO_SPEC" && String(v.value).trim() === "manual");
+  // Esta execução é o próprio piloto (GitHub Actions): ninguém responde, e a etapa segue sem esperar por ele.
+  const rodandoNoPiloto = process.env.GITHUB_WORKFLOW === "esteira-piloto";
 
   const count = (stage) => stories.filter((s) => s.stage === stage).length;
   const summary = {
@@ -228,9 +241,9 @@ export function collect(cwd) {
 
   return {
     cwd, defaultBranch: def.name, comparedTo: def.ref, fetched: def.fetched,
-    github: gh.available ? "ok" : gh.reason, artifacts, summary, stories, specs: listSpecs(cwd, def.ref), piloto, automerge,
+    github: gh.available ? "ok" : gh.reason, artifacts, summary, stories, specs: listSpecs(cwd, def.ref), piloto, automerge, pilotoSpec, rodandoNoPiloto,
     checagens: checagensInstaladas(cwd),
-    next: nextStep(artifacts, stories, gh.available, def.name, { piloto: piloto && process.env.GITHUB_WORKFLOW !== "esteira-piloto", automerge }),
+    next: nextStep(artifacts, stories, gh.available, def.name, { piloto: piloto && !rodandoNoPiloto, automerge, pilotoSpec: pilotoSpec && !rodandoNoPiloto }),
   };
 }
 
@@ -245,7 +258,7 @@ export function checagensInstaladas(cwd) {
   };
 }
 
-export function nextStep(artifacts, stories, ghAvailable, defaultName = "main", { piloto = false, automerge = false } = {}) {
+export function nextStep(artifacts, stories, ghAvailable, defaultName = "main", { piloto = false, automerge = false, pilotoSpec = false } = {}) {
   const waiting = (key, cmd) => {
     const a = artifacts[key];
     if (a.merged) return null;
@@ -289,6 +302,12 @@ export function nextStep(artifacts, stories, ghAvailable, defaultName = "main", 
   }
   if (ready) return { action: "run", command: `/esteira:dev ${ready.number}`, reason: `Story #${ready.number} está pronta para desenvolvimento`, story: ready.number };
   const designed = first("design-approved");
+  if (designed && pilotoSpec) {
+    return {
+      action: "wait", command: `/esteira:spec ${designed.number} --local`, story: designed.number,
+      reason: `O piloto escreve a spec da story #${designed.number} no GitHub Actions quando o protótipo é mergeado e dá o parecer no PR docs/spec-${designed.number}-*: acompanhe a aba Actions. O merge do PR da spec continua sendo seu. Rode a spec aqui (com --local) só se o piloto não rodou ou falhou.`,
+    };
+  }
   if (designed) return { action: "run", command: `/esteira:spec ${designed.number}`, reason: `Story #${designed.number} tem protótipo aprovado e falta a spec técnica`, story: designed.number };
   const backlog = first("backlog");
   if (backlog) return { action: "run", command: `/esteira:prototipo ${backlog.number}`, reason: `Story #${backlog.number} ainda não tem protótipo aprovado`, story: backlog.number };

@@ -2,8 +2,11 @@ name: esteira-gates
 
 # Quando um PR de gate da esteira é mergeado, aplica nas stories as labels da etapa aprovada.
 # O PR traz o marcador <!-- esteira:gate stage=<etapa> stories=<n,n> --> (escrito por gate.mjs).
-# Spec aprovada + piloto automático instalado → dispara o esteira-piloto para cada story
-# (label aplicada pelo GITHUB_TOKEN não dispara workflow; workflow_dispatch é a exceção do GitHub).
+# Com o piloto automático instalado, também o dispara para cada story
+# (label aplicada pelo GITHUB_TOKEN não dispara workflow; workflow_dispatch é a exceção do GitHub):
+# - spec aprovada → piloto em modo dev (dev → testes → review → merge automático, se ligado);
+# - protótipo aprovado → piloto em modo spec (escreve a spec e dá o parecer; o merge do PR da spec é da pessoa).
+#   Desligado com a variável ESTEIRA_PILOTO_SPEC=manual, ou com um piloto anterior à v9 (sem o input etapa).
 
 on:
   pull_request:
@@ -24,6 +27,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BODY: ${{ github.event.pull_request.body }}
           REPO: ${{ github.repository }}
+          PILOTO_SPEC: ${{ vars.ESTEIRA_PILOTO_SPEC }}
         run: |
           marker=$(printf '%s' "$BODY" | grep -oE '<!-- esteira:gate stage=[a-z-]+( stories=[0-9,]+)? -->' | head -n1 || true)
           if [ -z "$marker" ]; then echo "PR sem marcador de gate da esteira."; exit 0; fi
@@ -38,9 +42,21 @@ jobs:
             echo "#$n ← $labels"
             gh issue edit "$n" --repo "$REPO" --add-label "$labels"
           done
-          if [ "$stage" = "spec" ] && gh workflow view esteira-piloto.yml --repo "$REPO" >/dev/null 2>&1; then
+          if ! gh workflow view esteira-piloto.yml --repo "$REPO" >/dev/null 2>&1; then exit 0; fi
+          if [ "$stage" = "spec" ]; then
             for n in $stories; do
-              echo "Piloto automático: story #$n"
+              echo "Piloto automático (dev): story #$n"
               gh workflow run esteira-piloto.yml --repo "$REPO" -f story="$n"
+            done
+          elif [ "$stage" = "prototipo" ]; then
+            if [ "$PILOTO_SPEC" = "manual" ]; then echo "ESTEIRA_PILOTO_SPEC=manual: a spec continua à mão (/esteira:spec)."; exit 0; fi
+            # Piloto anterior à v9 não tem o input etapa: a spec continua à mão até o /esteira:piloto atualizar o workflow.
+            if ! gh workflow view esteira-piloto.yml --repo "$REPO" --yaml | grep -q 'etapa:'; then
+              echo "::notice::O esteira-piloto.yml instalado não roda a spec (anterior à v9). Rode /esteira:piloto para atualizar."
+              exit 0
+            fi
+            for n in $stories; do
+              echo "Piloto automático (spec): story #$n"
+              gh workflow run esteira-piloto.yml --repo "$REPO" -f story="$n" -f etapa=spec
             done
           fi

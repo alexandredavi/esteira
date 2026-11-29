@@ -141,9 +141,9 @@ export function upgradeCi(current) {
 export function upgradeGates(current) {
   return upgradeWorkflow(current, {
     latest: "esteira-gates.yml",
-    legacy: ["esteira-gates-v1.yml"],
-    keepIf: (c) => c.includes("esteira-piloto.yml"),
-    note: "O esteira-gates.yml foi customizado: acrescente o disparo do piloto (gh workflow run esteira-piloto.yml) e a permissão actions: write (veja templates/app/workflows/esteira-gates.yml).",
+    legacy: ["esteira-gates-v1.yml", "esteira-gates-v2.yml"],
+    keepIf: (c) => c.includes("esteira-piloto.yml") && c.includes("etapa=spec"),
+    note: "O esteira-gates.yml foi customizado: acrescente o disparo do piloto (gh workflow run esteira-piloto.yml quando a spec é aprovada, e com -f etapa=spec quando o protótipo é aprovado, respeitando ESTEIRA_PILOTO_SPEC=manual) e a permissão actions: write (veja templates/app/workflows/esteira-gates.yml).",
   });
 }
 
@@ -214,9 +214,9 @@ export function ensure(feature, opts = {}) {
     applyUpgrade(".github/workflows/esteira-gates.yml", upgradeGates);
     applyUpgrade(".github/workflows/esteira-piloto.yml", (cur) => upgradeWorkflow(cur, {
       latest: "esteira-piloto.yml",
-      legacy: ["esteira-piloto-v1.yml", "esteira-piloto-v2.yml", "esteira-piloto-v3.yml", "esteira-piloto-v4.yml", "esteira-piloto-v5.yml", "esteira-piloto-v6.yml", "esteira-piloto-v7.yml"],
-      keepIf: (c) => c.includes("allowed_bots") && c.includes("ESTEIRA_PILOTO_TOKEN") && c.includes("steps.pre.outputs.skip") && c.includes("esteira-diario") && c.includes("shadcn@4.23.1 view") && c.includes("gh issue create") && c.includes("ESTEIRA_AUTOMERGE") && c.includes("somente_review"),
-      note: "O esteira-piloto.yml foi customizado: compare com o template da esteira (allowed_bots: github-actions, ESTEIRA_PILOTO_TOKEN só nos passos que precisam, pré-checagem da story, a espera pelo CI antes do review, o artifact esteira-diario no fim, as consultas ao shadcn (search, view e info) liberadas no passo de dev, o gh issue create liberado no passo de review, o input somente_review para revisar de novo o PR aberto e o passo de merge automático com ESTEIRA_AUTOMERGE=dev).",
+      legacy: ["esteira-piloto-v1.yml", "esteira-piloto-v2.yml", "esteira-piloto-v3.yml", "esteira-piloto-v4.yml", "esteira-piloto-v5.yml", "esteira-piloto-v6.yml", "esteira-piloto-v7.yml", "esteira-piloto-v8.yml"],
+      keepIf: (c) => c.includes("allowed_bots") && c.includes("ESTEIRA_PILOTO_TOKEN") && c.includes("steps.pre.outputs.skip") && c.includes("esteira-diario") && c.includes("shadcn@4.23.1 view") && c.includes("gh issue create") && c.includes("ESTEIRA_AUTOMERGE") && c.includes("somente_review") && c.includes("/esteira:spec"),
+      note: "O esteira-piloto.yml foi customizado: compare com o template da esteira (allowed_bots: github-actions, ESTEIRA_PILOTO_TOKEN só nos passos que precisam, pré-checagem da story, a espera pelo CI antes do review, o artifact esteira-diario no fim, as consultas ao shadcn (search, view e info) liberadas no passo de dev, o gh issue create liberado no passo de review, o input somente_review para revisar de novo o PR aberto, o passo de merge automático com ESTEIRA_AUTOMERGE=dev e o input etapa com a etapa spec, que roda /esteira:spec e o parecer e nunca mergeia o PR da spec).",
     }));
   }
 

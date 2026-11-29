@@ -194,7 +194,7 @@ Responda curto:
 - Rotas criadas e o mapa `AC → onde ver`
 - Links de estado (`?estado=vazio` etc.)
 - Autocrítica visual: o que foi achado e mudado
-- Link do PR e: "Abra o **preview** do PR (o comentário da Vercel aparece em 1 a 2 minutos) ou rode `npm run dev`. **Revise e mergeie. O merge é o gate**, e a story recebe `design:approved`. Depois, rode `/esteira:spec`."
+- Link do PR e: "Abra o **preview** do PR (o comentário da Vercel aparece em 1 a 2 minutos) ou rode `npm run dev`. **Revise e mergeie. O merge é o gate**, e a story recebe `design:approved`. Depois, rode `/esteira:spec`." Com o piloto instalado (`pilotoSpec: true` no status), troque a última frase por: "Depois do merge, o piloto escreve a spec no GitHub Actions e dá o parecer no PR dela; o merge da spec é seu."
 
 Não rode a próxima etapa.
 

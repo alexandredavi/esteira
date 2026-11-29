@@ -86,3 +86,19 @@ test("merge automático ligado: exige o token do piloto; o CI obrigatório na ma
   assert.equal(r.allOk, true, JSON.stringify(r.checks));
   delete process.env.ESTEIRA_FAKE_GH_VARIABLES;
 });
+
+test("spec pelo piloto: ligada por padrão; ESTEIRA_PILOTO_SPEC=manual desliga (só informa)", () => {
+  secrets("ANTHROPIC_API_KEY", "ESTEIRA_PILOTO_TOKEN");
+  process.env.ESTEIRA_FAKE_GH_API = JSON.stringify({
+    "repos/{owner}/{repo}/rules/branches/main": [{ type: "pull_request", ruleset_id: 7 }],
+    "repos/{owner}/{repo}/rulesets/7": { bypass_actors: [] },
+  });
+  let r = pilotoCheck({ cwd: "." });
+  assert.equal(r.specAutomatica, true);
+  assert.match(r.checks.find((c) => c.id === "spec-automatica").atual, /ligada.*merge do PR da spec é seu/);
+  process.env.ESTEIRA_FAKE_GH_VARIABLES = JSON.stringify([{ name: "ESTEIRA_PILOTO_SPEC", value: "manual" }]);
+  r = pilotoCheck({ cwd: "." });
+  assert.equal(r.specAutomatica, false);
+  assert.equal(r.allOk, true);
+  assert.match(r.checks.find((c) => c.id === "spec-automatica").atual, /desligada/);
+});

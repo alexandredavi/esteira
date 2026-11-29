@@ -132,6 +132,7 @@ Se esta conversa escreveu a spec, diga isso e peça para rodar numa sessão nova
    - Item que o `spec-check` confere: cite o resultado dele e não refaça a conferência. Um item com `aviso` (ex.: funções marcadas `(pura)` em `regras-recebem-db`) passou, mas pede o seu olho: confira na spec que cada função listada de fato não consulta o banco; se consulta, é ❌.
    - Item que pede julgamento (os de `pedeJulgamento` no JSON): julgue com evidência. Uma contradição entre a Técnica e um AC é ❌; uma escolha defensável que diverge do padrão sem justificativa é ⚠️.
 4. **O que só você decide** (no máximo 3): escolhas de produto ou trade-offs que a spec fez e que mudam o que a pessoa vai ver ou pagar. Exemplos: arredondar para baixo, descartar dados, travar um limite, adiar um estado. Para cada um, a pergunta em uma linha e a sua recomendação. Se não houver nenhum, diga "nenhuma decisão de produto nova".
+   **Spec escrita pelo piloto:** toda linha de "Decisões e riscos" marcada `(escolha do piloto)` foi decidida sem ninguém para consultar. Liste **todas** aqui, fora do limite de 3: a escolha, a alternativa e se você concorda (✅) ou recomenda a alternativa (⚠️), com o motivo. Escolha do piloto que contradiz um AC, o PRD ou o protótipo aprovado é ❌ no item do checklist correspondente.
 5. **Recomendação:** "mergear", ou "ajustar antes" com a lista do que ajustar. É uma recomendação: a decisão é da pessoa.
 6. Escreva `.esteira/parecer-<PR>.md` com a ferramenta Write:
 
@@ -149,6 +150,7 @@ Se esta conversa escreveu a spec, diga isso e peça para rodar numa sessão nova
    ```
 
    Com GitHub, publique: `gh pr review <PR> --comment --body-file .esteira/parecer-<PR>.md`.
+   No piloto (GitHub Actions), o parecer é publicado do mesmo jeito e o job termina aí: **o piloto nunca mergeia o PR da spec**, e você não escreve o marcador `<!-- esteira:review … -->` no parecer (ele é só do PR de código).
 7. Registre o **Diário da execução** com `--etapa review` e responda curto: o resultado do `spec-check`, os ❌ e ⚠️, as decisões que são da pessoa, a recomendação e o link do parecer. Termine com: "**A decisão é sua: mergeie o PR para aprovar a spec**, ou peça os ajustes com `/esteira:spec <n>`."
 
 ## Diário da execução

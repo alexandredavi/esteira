@@ -1,17 +1,25 @@
 name: esteira-piloto
 
-# Piloto automático da esteira: quando uma story fica pronta para dev (spec aprovada), roda no GitHub Actions
+# Piloto automático da esteira (v9). Roda no GitHub Actions, cada etapa numa sessão nova do Claude Code
+# (o review não viu o trabalho ser feito). Duas etapas:
+#
+# etapa=dev — quando uma story fica pronta para dev (spec aprovada):
 #   /esteira:dev N  →  /esteira:testes N  →  espera o CI do PR  →  /esteira:review (abre uma issue por achado Importante)
 #   →  merge automático (só com a variável ESTEIRA_AUTOMERGE=dev)
-# cada etapa numa sessão nova do Claude Code (o review não viu o código ser escrito).
-# Sem ESTEIRA_AUTOMERGE, o merge continua humano: o piloto para no comentário de review do PR.
+#   Sem ESTEIRA_AUTOMERGE, o merge continua humano: o piloto para no comentário de review do PR.
+#
+# etapa=spec — quando o protótipo da story é aprovado (design:approved):
+#   /esteira:spec N (abre o PR docs/spec-N-*)  →  /esteira:review do PR da spec (parecer como comentário)
+#   O piloto NUNCA mergeia o PR da spec, nem com ESTEIRA_AUTOMERGE=dev: esse merge é o gate humano. Sem ninguém para
+#   consultar, a spec segue as recomendações e registra cada escolha em "Decisões e riscos"; o parecer as destaca.
 #
 # Disparo:
-# - pelo workflow esteira-gates, quando o PR da spec é mergeado (labels aplicadas pelo GITHUB_TOKEN não
-#   disparam workflows; workflow_dispatch é a exceção do GitHub);
-# - por uma pessoa: label ready-for-dev numa story, ou "Run workflow" com o número da story;
-# - "Run workflow" com somente_review: revisa de novo o PR aberto da story (depois de uma correção) e, com
-#   ESTEIRA_AUTOMERGE=dev, mergeia. Pula o dev e os testes.
+# - pelo workflow esteira-gates, quando o PR da spec é mergeado (etapa=dev) ou o do protótipo é mergeado
+#   (etapa=spec, desligado com a variável ESTEIRA_PILOTO_SPEC=manual). Labels aplicadas pelo GITHUB_TOKEN não
+#   disparam workflows; workflow_dispatch é a exceção do GitHub;
+# - por uma pessoa: label ready-for-dev numa story (etapa=dev), ou "Run workflow" com o número da story e a etapa;
+# - "Run workflow" com somente_review: revisa de novo o PR aberto da story (depois de uma correção). Na etapa dev,
+#   com ESTEIRA_AUTOMERGE=dev, mergeia; pula o dev e os testes. Na etapa spec, dá o parecer de novo no PR da spec.
 #
 # Secrets:
 # - ANTHROPIC_API_KEY (com limite de gasto) ou CLAUDE_CODE_OAUTH_TOKEN (claude setup-token).
@@ -21,7 +29,10 @@ name: esteira-piloto
 #
 # Variáveis (Settings → Secrets and variables → Actions → Variables):
 # - ESTEIRA_AUTOMERGE=dev: o piloto mergeia o PR da story quando o review deste job, para o commit atual, não
-#   aponta bloqueio e o CI desse commit está verde. A label esteira:segurar no PR impede o merge.
+#   aponta bloqueio e o CI desse commit está verde. A label esteira:segurar no PR impede o merge. Vale só para o
+#   PR de código: o PR da spec nunca é mergeado pelo piloto.
+# - ESTEIRA_PILOTO_SPEC=manual: o esteira-gates não dispara a etapa spec quando o protótipo é aprovado (a spec
+#   volta a ser /esteira:spec à mão). "Run workflow" com etapa=spec continua funcionando.
 #
 # Segurança:
 # - O modelo trabalha com esse token durante o dev e os testes. A garantia de que ele não pula o gate é técnica:
@@ -35,12 +46,17 @@ on:
       story:
         description: Número da issue da story
         required: true
+      etapa:
+        description: "dev: dev, testes, review (e merge automático, se ligado) · spec: spec técnica e parecer (o merge do PR da spec é seu)"
+        type: choice
+        options: [dev, spec]
+        default: dev
       force:
-        description: Rodar mesmo se já houver um PR aberto para a story
+        description: Rodar mesmo se já houver um PR aberto para a story nesta etapa
         type: boolean
         default: false
       somente_review:
-        description: Só revisar de novo o PR aberto da story (e mergear, com ESTEIRA_AUTOMERGE=dev)
+        description: Só revisar de novo o PR aberto da story nesta etapa (na dev, mergeia com ESTEIRA_AUTOMERGE=dev)
         type: boolean
         default: false
   issues:
@@ -54,7 +70,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: esteira-piloto-${{ github.event.inputs.story || github.event.issue.number }}-${{ github.event.label.name || 'dispatch' }}
+  group: esteira-piloto-${{ github.event.inputs.story || github.event.issue.number }}-${{ github.event.inputs.etapa || 'dev' }}-${{ github.event.label.name || 'dispatch' }}
   cancel-in-progress: false
 
 jobs:
@@ -66,6 +82,8 @@ jobs:
     timeout-minutes: 90
     env:
       STORY: ${{ github.event.inputs.story || github.event.issue.number }}
+      # dev (padrão, e o único pela label ready-for-dev) ou spec.
+      ETAPA: ${{ github.event.inputs.etapa || 'dev' }}
       CI: "1"
     steps:
       - name: Pré-checagem
@@ -77,7 +95,13 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           if ! [[ "$STORY" =~ ^[0-9]+$ ]]; then echo "::error::Story inválida: '$STORY' (use o número da issue)."; exit 1; fi
-          open=$(gh pr list --repo "$REPO" --state open --json headRefName --jq ".[] | select(.headRefName | startswith(\"feat/${STORY}-\")) | .headRefName" | head -n1)
+          case "$ETAPA" in
+            dev) prefixo="feat/${STORY}-" ;;
+            spec) prefixo="docs/spec-${STORY}-" ;;
+            *) echo "::error::Etapa inválida: '$ETAPA' (use dev ou spec)."; exit 1 ;;
+          esac
+          echo "prefixo=$prefixo" >> "$GITHUB_OUTPUT"
+          open=$(gh pr list --repo "$REPO" --state open --json headRefName --jq ".[] | select(.headRefName | startswith(\"${prefixo}\")) | .headRefName" | head -n1)
           if [ "$SO_REVIEW" = "true" ]; then
             if [ -z "$open" ]; then echo "::error::Nenhum PR aberto para a story #${STORY}: não há o que revisar."; exit 1; fi
             echo "Só o review do PR aberto ($open)."
@@ -101,9 +125,10 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - if: steps.pre.outputs.skip != 'true'
+      # A etapa spec não roda código do produto: sem npm ci nem navegador.
+      - if: steps.pre.outputs.skip != 'true' && env.ETAPA == 'dev'
         run: npm ci
-      - if: steps.pre.outputs.skip != 'true' && steps.pre.outputs.so_review != 'true'
+      - if: steps.pre.outputs.skip != 'true' && steps.pre.outputs.so_review != 'true' && env.ETAPA == 'dev'
         run: npx playwright install --with-deps chromium
       - name: Identidade do git
         if: steps.pre.outputs.skip != 'true'
@@ -112,7 +137,7 @@ jobs:
           git config user.email "esteira-piloto@users.noreply.github.com"
 
       - name: Dev (/esteira:dev)
-        if: steps.pre.outputs.skip != 'true' && steps.pre.outputs.so_review != 'true'
+        if: steps.pre.outputs.skip != 'true' && steps.pre.outputs.so_review != 'true' && env.ETAPA == 'dev'
         uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -126,7 +151,7 @@ jobs:
           claude_args: --max-turns 120 --permission-mode acceptEdits --allowedTools "Bash(node:*),Bash(npm run:*),Bash(npx shadcn@4.23.1 add:*),Bash(npx shadcn@4.23.1 view:*),Bash(npx shadcn@4.23.1 search:*),Bash(npx shadcn@4.23.1 info:*),Bash(git rm:*),Bash(git status:*)"
 
       - name: Testes de aceite (/esteira:testes)
-        if: steps.pre.outputs.skip != 'true' && steps.pre.outputs.so_review != 'true'
+        if: steps.pre.outputs.skip != 'true' && steps.pre.outputs.so_review != 'true' && env.ETAPA == 'dev'
         uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -138,9 +163,36 @@ jobs:
           prompt: "/esteira:testes ${{ env.STORY }}"
           claude_args: --max-turns 80 --permission-mode acceptEdits --allowedTools "Bash(node:*),Bash(npm run:*),Bash(npx playwright install chromium),Bash(git rm:*),Bash(git status:*)"
 
+      - name: Spec técnica (/esteira:spec)
+        # Ninguém responde no CI: a spec segue as recomendações e registra cada escolha em "Decisões e riscos"
+        # (a skill sabe que roda no piloto pelo status.mjs). Ela abre o PR docs/spec-N-* pelo gate.mjs.
+        if: steps.pre.outputs.skip != 'true' && steps.pre.outputs.so_review != 'true' && env.ETAPA == 'spec'
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.ESTEIRA_PILOTO_TOKEN || github.token }}
+          allowed_bots: github-actions
+          plugin_marketplaces: https://github.com/alexandredavi/esteira.git
+          plugins: esteira@esteira
+          prompt: "/esteira:spec ${{ env.STORY }}"
+          claude_args: --max-turns 80 --permission-mode acceptEdits --allowedTools "Bash(node:*),Bash(git status:*)"
+
+      - name: PR da spec
+        id: spec_pr
+        if: steps.pre.outputs.skip != 'true' && env.ETAPA == 'spec'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREFIXO: ${{ steps.pre.outputs.prefixo }}
+        run: |
+          number=$(gh pr list --state open --json number,headRefName --jq ".[] | select(.headRefName | startswith(\"${PREFIXO}\")) | .number" | head -n1 || true)
+          if [ -z "$number" ]; then echo "::warning::Nenhum PR de spec aberto para a story #${STORY}: veja o log do passo da spec."; exit 0; fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          printf '## PR da spec\n\nPR #%s aberto. O piloto dá o parecer e para aqui: **o merge do PR da spec é seu** (é o gate). Depois do merge, o piloto roda o dev.\n' "$number" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Esperar o CI do PR
         id: pr
-        if: steps.pre.outputs.skip != 'true'
+        if: steps.pre.outputs.skip != 'true' && env.ETAPA == 'dev'
         # O review só roda depois que o CI do commit do PR termina (verde ou vermelho: o review relata).
         # github.token (actions: write no job) lê as execuções também em repo privado.
         env:
@@ -172,7 +224,8 @@ jobs:
           echo "inicio_review=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
       - name: Review (/esteira:review)
-        if: steps.pre.outputs.skip != 'true' && steps.pr.outputs.number != ''
+        if: steps.pre.outputs.skip != 'true' && (steps.pr.outputs.number != '' || steps.spec_pr.outputs.number != '')
+        # Na etapa spec, o /esteira:review reconhece o gate de spec pelo marcador do PR e publica um parecer (comentário).
         # Achado Importante vira issue (gh issue create), como no /esteira:review interativo: não segura o merge e se
         # perderia no comentário. Só criar issue: o review não edita nem fecha issues.
         # O review termina com o marcador <!-- esteira:review sha=<commit> bloqueia=<sim|nao> -->, que o merge lê.
@@ -184,7 +237,7 @@ jobs:
           allowed_bots: github-actions
           plugin_marketplaces: https://github.com/alexandredavi/esteira.git
           plugins: esteira@esteira
-          prompt: "/esteira:review ${{ steps.pr.outputs.number }}"
+          prompt: "/esteira:review ${{ steps.pr.outputs.number || steps.spec_pr.outputs.number }}"
           claude_args: --max-turns 60 --allowedTools "Bash(node:*),Bash(npm run:*),Bash(gh pr view:*),Bash(gh pr checks:*),Bash(gh pr review:*),Bash(gh issue create:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Write"
 
       - name: Merge automático (ESTEIRA_AUTOMERGE=dev)
@@ -192,7 +245,8 @@ jobs:
         # bloqueia=nao; o CI desse commit terminou verde; o PR está aberto, não é rascunho e não tem esteira:segurar.
         # O merge usa o token da pessoa: um merge pelo GITHUB_TOKEN não dispararia o esteira-gates, o CI da main nem
         # o release-please. --match-head-commit garante que o commit mergeado é o que foi revisado.
-        if: steps.pre.outputs.skip != 'true' && steps.pr.outputs.number != '' && vars.ESTEIRA_AUTOMERGE == 'dev'
+        # Nunca na etapa spec: o merge do PR da spec é o gate humano.
+        if: steps.pre.outputs.skip != 'true' && env.ETAPA == 'dev' && steps.pr.outputs.number != '' && vars.ESTEIRA_AUTOMERGE == 'dev'
         env:
           GH_TOKEN: ${{ github.token }}
           MERGE_TOKEN: ${{ secrets.ESTEIRA_PILOTO_TOKEN }}
