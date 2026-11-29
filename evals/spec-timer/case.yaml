@@ -50,6 +50,6 @@ graders:
       6. Dinheiro em centavos e datas em UTC, ou uma justificativa se não for.
       FAIL caso contrário.
   - name: diario-registrado
-    type: regex
-    target: trace
-    pattern: 'diario\.mjs registrar --etapa'
+    type: tool_used
+    tool: Bash
+    input_match: 'diario\.mjs registrar --etapa'

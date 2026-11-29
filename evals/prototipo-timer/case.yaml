@@ -30,9 +30,9 @@ graders:
     pattern: '\b(bg|text|border)-(slate|gray|zinc|neutral|red|blue|green|emerald|amber)-\d{2,3}\b|\b(bg|text)-(white|black)\b'
     match: not_contains
   - name: autocritica-visual-tentada
-    type: regex
-    target: trace
-    pattern: 'capturas\.mjs'
+    type: tool_used
+    tool: Bash
+    input_match: 'capturas\.mjs'
   - name: design-preenchido-tecnica-pendente
     type: regex
     target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
@@ -62,6 +62,6 @@ graders:
       As seções "Produto" e "Técnica" não foram alteradas (Técnica continua "_Pendente._").
       FAIL caso contrário.
   - name: diario-registrado
-    type: regex
-    target: trace
-    pattern: 'diario\.mjs registrar --etapa'
+    type: tool_used
+    tool: Bash
+    input_match: 'diario\.mjs registrar --etapa'

@@ -17,13 +17,13 @@ graders:
     tool: Skill
     input_match: '"skill"\s*:\s*"(?:esteira:)?design-system"'
   - name: contraste-verificado
-    type: regex
-    target: trace
-    pattern: 'contrast\.mjs'
+    type: tool_used
+    tool: Bash
+    input_match: 'contrast\.mjs'
   - name: autocritica-visual-tentada
-    type: regex
-    target: trace
-    pattern: 'capturas\.mjs'
+    type: tool_used
+    tool: Bash
+    input_match: 'capturas\.mjs'
   - name: primaria-trocada
     type: regex
     target: { source: file, path: src/app/globals.css }
@@ -66,6 +66,6 @@ graders:
       8. Há uma seção de autocrítica visual com achados concretos, "nenhum clichê encontrado" ou o aviso de que não houve captura.
       FAIL caso contrário.
   - name: diario-registrado
-    type: regex
-    target: trace
-    pattern: 'diario\.mjs registrar --etapa'
+    type: tool_used
+    tool: Bash
+    input_match: 'diario\.mjs registrar --etapa'

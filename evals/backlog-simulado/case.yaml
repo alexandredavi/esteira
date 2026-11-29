@@ -29,9 +29,9 @@ graders:
     pattern: 'docs/specs/'
     match: not_contains
   - name: script-publicou-em-dry-run
-    type: regex
-    target: trace
-    pattern: 'backlog\.mjs[^\n]*--dry-run'
+    type: tool_used
+    tool: Bash
+    input_match: 'backlog\.mjs[^\n]*--dry-run'
   - name: um-epico-por-cap
     type: regex
     target: { source: file, path: .esteira/backlog.plan.json }
@@ -50,6 +50,6 @@ graders:
       5. A primeira story é o menor caminho útil (por exemplo, iniciar e parar o timer).
       FAIL caso contrário.
   - name: diario-registrado
-    type: regex
-    target: trace
-    pattern: 'diario\.mjs registrar --etapa'
+    type: tool_used
+    tool: Bash
+    input_match: 'diario\.mjs registrar --etapa'
