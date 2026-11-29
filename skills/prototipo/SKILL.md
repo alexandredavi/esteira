@@ -131,9 +131,20 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs --rotas "timer,timer?estado=vazi
 
 Cada rodada grava na sua pasta (`rodada-1`, `rodada-2`), para o antes e o depois ficarem lado a lado.
 
+**AC que só aparece depois de interagir** (edição aberta, mensagem de validação, aviso com desfazer, falha depois de salvar): a tela parada não mostra. Escreva com Write um roteiro em `.esteira/capturas/roteiro.json`, um item por estado, e passe `--roteiro .esteira/capturas/roteiro.json` no mesmo comando (com ou sem `--rotas`). Não suba servidor nem navegador à parte.
+
+```json
+[
+  { "nome": "editar-aberto", "rota": "?estado=padrao", "passos": [{ "clicar": "Corrigir" }] },
+  { "nome": "editar-vazio", "rota": "?estado=padrao", "passos": [{ "clicar": "Corrigir" }, { "limpar": true }, { "tecla": "Enter" }, { "ver": "Escreva a tarefa" }] }
+]
+```
+
+Passos: `clicar` (pelo texto, aria-label ou placeholder visível), `limpar` (o campo com foco), `digitar`, `tecla` (`Enter`, `Escape`, `Tab`, `Backspace`, `Delete`, `Space`, setas), `esperar` (ms, até 10000) e `ver` (espera até 5 s o texto aparecer: confirma o AC). Cada roteiro vira `<nome>.<tela>.png` com o estado **depois** dos passos. Um passo que falha deixa `ok: false`, um aviso com o passo e a foto de onde parou.
+
 O script sobe o app já buildado e devolve os caminhos dos PNGs. Então:
 
-1. `avisos` com HTTP 4xx/5xx ou erro no console → corrija antes de seguir.
+1. `avisos` com HTTP 4xx/5xx, erro no console ou passo de roteiro que parou → corrija antes de seguir (o roteiro também pode estar errado: confira o texto do botão).
 2. **Abra cada PNG com a ferramenta Read** e confira contra G1–G17, as regras da personalidade e a assinatura do README do DS. Confira também a hierarquia (a ação principal salta aos olhos?) e o celular (nada cortado ou espremido).
 3. Corrija o que cair num clichê, rode `npm run build` e tire as capturas de novo com `--saida .esteira/capturas/rodada-2`. No máximo duas rodadas.
 

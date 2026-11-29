@@ -596,3 +596,21 @@ Os três foram configurados no dryrun, no escopo local.
 | `piloto-check`: check informativo `spec-automatica`; `/esteira:piloto <n> spec` e `<n> review` para o PR da spec | `piloto-check.test.mjs` ("spec pelo piloto") |
 
 **Risco aceito:** a spec decide modelo de dados e contratos sem ninguém para consultar. Mitigação: as escolhas ficam marcadas, o parecer roda numa sessão sem contexto de quem escreveu, e o merge continua humano.
+
+## 2026-11-29 — Retro da esteira (2)
+
+**Diário analisado:** 3 entradas (29/11, 17:29 a 20:17): protótipo 2 (stories 12 e 13, plugin 0.3.1) e piloto 1 (atualização para a v9, scripts da 0.5.0 rodados à mão), todas `ok`. O protótipo da 13 registrou uma falha do `gate.mjs`.
+
+**O que mudou (versão 0.5.1):**
+
+| Problema | Evidência | Correção | Prova |
+|---|---|---|---|
+| O `gate.mjs` cria o branch a partir da `main` **local**. Num worktree em dia com `origin/main`, mas com a `main` local atrasada no checkout principal, a troca esbarra nos próprios arquivos da etapa e o gate falha | issue 13: protótipo da 13 (#7261960266), `falhas`: gate.mjs | O branch nasce de `origin/<padrão>` (com `--no-track`) quando a `main` local está atrás dele. Main local à frente (commit não empurrado) ou divergente continua sendo a base | `gate.test.mjs` ("worktree em dia com origin/main e main local atrasada"; "main local à frente continua sendo a base") |
+| Os ACs que só aparecem depois de interagir (edição aberta, validação, aviso com desfazer) não saem nas capturas, e a etapa improvisa servidor e navegador à parte. É a 3ª ocorrência (11, 12, 13) | issue 13: protótipos da 12 (#7260744678) e da 13 (#7261960266); retro anterior (story 11) | `capturas.mjs --roteiro <json>`: por roteiro, `clicar` (pelo texto visível), `limpar`, `digitar`, `tecla`, `esperar` e `ver` (confirma o texto na tela), e a foto `<nome>.<tela>.png` do estado depois dos passos. Passo que falha reprova (`ok: false`), com aviso e a foto de onde parou. O passo 4 do protótipo ensina o roteiro | `capturas.test.mjs`: validação do roteiro (formato, tecla, rota, nome repetido) e um roteiro de verdade no Chrome (clica, limpa, digita, Enter, `ver`), mais um passo que não acha o botão |
+| Um plugin mais velho que o workflow instalado no produto não dizia nada. O piloto foi atualizado com os scripts do repo, à mão | issue 13: piloto (#7261559779) | `upgradeWorkflow` compara o `(vN)` do cabeçalho: se o produto tem uma versão mais nova que a do plugin, não mexe e avisa para rodar `/plugin update` e reiniciar. A skill do piloto para nesse aviso | `ensure.test.mjs` ("workflow do produto mais novo que o do plugin"), inclusive quando a versão futura não tem as marcas do `keepIf` |
+
+**Limite:** o aviso de plugin velho só vale a partir da 0.5.1. Um plugin anterior a ela não tem esse código.
+
+**Para depois:** se o protótipo de uma story foi mergeado antes da v9, o status manda "esperar o piloto" para a spec, mas ninguém dispara (a 12 precisou de `/esteira:piloto 12 spec` à mão). Num worktree, o `sync.mjs` bloqueia quando o branch de gate foi mergeado por squash (visto na pré-checagem deste retro).
+
+**Fora do escopo:** o `node_modules` ausente no worktree já foi resolvido no #25 (as entradas eram da 0.3.1). O bind do Auto-fix negado é do app. O processo filho do `npx` segurando a porta é do ambiente. O `cat >` sem entrada foi erro do modelo.

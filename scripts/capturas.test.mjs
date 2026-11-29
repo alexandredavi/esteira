@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { acharNavegador, argsDoNavegador, capturas, parseRotas, slug } from "./capturas.mjs";
+import { acharNavegador, argsDoNavegador, capturas, parseRoteiro, parseRotas, slug } from "./capturas.mjs";
 
 test("slug: rota e estado viram nome de arquivo", () => {
   assert.equal(slug("/timer?estado=vazio"), "timer--estado-vazio");
@@ -96,4 +96,55 @@ test("sem --url: sobe o app buildado, captura e derruba o servidor (pula sem nav
   const pid = Number(readFileSync(join(cwd, "pid.txt"), "utf8"));
   await new Promise((res) => setTimeout(res, 500));
   assert.throws(() => process.kill(pid, 0), "o servidor do app ficou rodando");
+});
+
+// Retro 2026-11-29 (2): os ACs que só aparecem depois de interagir (edição aberta, aviso, desfazer) não saíam nas capturas.
+test("roteiro: passos válidos, e erros de formato apontam o roteiro e o passo", () => {
+  const ok = parseRoteiro(JSON.stringify([{ nome: "editar", rota: ".", passos: [{ clicar: "Corrigir" }, { limpar: true }, { digitar: "Novo" }, { tecla: "Enter" }, { esperar: 300 }, { ver: "Salvo" }] }]));
+  assert.equal(ok.ok, true, ok.error);
+  assert.equal(ok.roteiros[0].rota, "/");
+  assert.equal(ok.roteiros[0].passos.length, 6);
+  const erro = (json) => parseRoteiro(JSON.stringify(json)).error;
+  assert.match(parseRoteiro("{nao é json").error, /JSON/);
+  assert.match(erro({ nome: "x" }), /lista/);
+  assert.match(erro([{ rota: "." , passos: [] }]), /nome/);
+  assert.match(erro([{ nome: "a", rota: "C:/x", passos: [] }]), /Rota inválida/);
+  assert.match(erro([{ nome: "a", rota: ".", passos: [{ arrastar: "x" }] }]), /"a".*passo 1/);
+  assert.match(erro([{ nome: "a", rota: ".", passos: [{ tecla: "F13" }] }]), /tecla/);
+  assert.match(erro([{ nome: "a", rota: ".", passos: [] }, { nome: "a", rota: ".", passos: [] }]), /repetido/);
+});
+
+test("roteiro de verdade: clica, digita, aperta Enter e fotografa o estado depois (pula sem navegador)", { skip: !acharNavegador() && "sem Chrome/Edge" }, async () => {
+  const server = createServer((req, res) => {
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    res.end(`<!doctype html><html lang="pt-BR"><body>
+      <p id="t">Ligar pro contador</p><button id="b">Corrigir</button>
+      <form id="f" hidden><input id="i" value="Ligar pro contador"></form><p id="s"></p>
+      <script>
+        b.onclick = () => { f.hidden = false; i.focus(); };
+        f.onsubmit = (e) => { e.preventDefault(); s.textContent = "Salvo: " + i.value; f.hidden = true; };
+      </script></body></html>`);
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const saida = mkdtempSync(join(tmpdir(), "esteira-cap-rot-"));
+  const roteiro = join(saida, "roteiro.json");
+  writeFileSync(roteiro, JSON.stringify([
+    { nome: "editar-salvo", rota: ".", passos: [{ clicar: "Corrigir" }, { limpar: true }, { digitar: "Novo texto" }, { tecla: "Enter" }, { ver: "Salvo: Novo texto" }] },
+    { nome: "quebrado", rota: ".", passos: [{ clicar: "Botão que não existe" }] },
+  ]));
+  try {
+    const r = await capturas({ url: base, saida, roteiro, telas: "celular" });
+    const salvo = r.capturas.find((c) => c.roteiro === "editar-salvo");
+    assert.ok(salvo && existsSync(salvo.arquivo), JSON.stringify(r));
+    assert.ok(salvo.arquivo.endsWith("editar-salvo.celular.png"));
+    assert.deepEqual(salvo.erros, [], "o ver confirmou o estado depois da interação");
+    const quebrado = r.capturas.find((c) => c.roteiro === "quebrado");
+    assert.ok(existsSync(quebrado.arquivo), "fotografa mesmo com o passo falhando, para ver onde parou");
+    assert.match(quebrado.erros.join(" "), /passo 1.*Botão que não existe/);
+    assert.equal(r.ok, false, "passo que falha reprova as capturas");
+    assert.ok(r.avisos.some((a) => a.includes("quebrado")));
+  } finally {
+    server.close();
+  }
 });
