@@ -112,6 +112,8 @@ const MUTACOES = {
     "plano-uma-linha-preenchida-por-ac": semLinhasNaSecao("### Plano de testes", /^\|\s*AC-10\.3\s*\|/),
     "plano-diz-como-preparar-os-45-min": semLinhasNaSecao("### Plano de testes", /^\|\s*AC-10\.2\s*\|/),
     "centavos-e-utc": (t) => t.replace(/centavos/gi, "reais"),
+    "leitura-usa-funcoes-das-regras": trocaNaSecao("### Contratos", "**Leitura:** ", "**Leitura:** `listarFantasmas` e "),
+    "troca-usa-funcoes-das-regras": trocaNaSecao("### Troca dos mocks", "| Vira |", "| Vira |\n|---|---|\n| fantasmas | `listarFantasmas(db)` |"),
   },
   "backlog-simulado": {
     "um-epico-por-cap": plano((p) => ({ epics: [...p.epics, { ...p.epics[1], cap: "CAP-3", title: "Extra" }] })),

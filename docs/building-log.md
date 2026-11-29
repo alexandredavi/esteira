@@ -414,10 +414,10 @@ Primeiro `/esteira:retro`, sobre a issue [Diário da esteira — 2026-11](https:
 
 | Grader | O que as rodadas mostraram | Agora |
 |---|---|---|
-| `spec-timer` / `qualidade-da-tecnica` (spec de ~10 mil caracteres, 6 critérios num juiz) | PPP, FPF, FFP, PPP, PFF para specs equivalentes | 14 regex, uma por critério, cada uma presa à sua subseção. Sem juiz |
+| `spec-timer` / `qualidade-da-tecnica` (spec de ~10 mil caracteres, 6 critérios num juiz) | PPP, FPF, FFP, PPP, PFF para specs equivalentes | 14 regex, uma por critério, cada uma presa à sua subseção; 2 regex de coerência entre subseções (toda função citada na leitura e na troca dos mocks existe nas Regras); um juiz de **uma** pergunta: a Técnica contradiz algum AC? |
 | `status-repo-vazio` / `formato.md` (resposta curta) | FFF e PFF para respostas que atendiam ao critério. Era o que derrubava o job: o caso tinha 3 graders, e um voto perdido dava nota 0,67 | 4 regex: tabela com App, Discovery e PRD pendentes; linha "Próximo passo" com `/esteira:setup`; PT-BR; nenhuma afirmação de ter criado algo (com "não criei" permitido) |
 | `backlog-simulado` / `qualidade-do-plano` | O único FFF **não era ruído**: nessa rodada a primeira story era "Cadastrar cliente e projeto", não o timer. Nas outras 4, PPP | 8 regex (ordem das CAPs, título com verbo, sem termo técnico, no máximo 5 ACs, só passos Gherkin, sem detalhe de implementação, critério de erro ou vazio, primeira story é o timer) + um juiz de **uma** pergunta: as stories são fatias verticais? |
 
 **Como sei que as regex não passam por vácuo:** o `scripts/eval-graders.test.mjs` aplica os padrões às saídas reais do CI (`scripts/eval-graders/<caso>/boa-*`): todas passam. Para cada grader há uma saída ruim (uma mutação da boa ou um arquivo real, como o plano com o cadastro primeiro), e o grader precisa reprová-la. Ele já pegou um padrão meu errado antes de qualquer rodada paga.
 
-**Limite:** regex confere a presença e a forma, não se a regra está certa. A coerência da Técnica como um todo deixa de ser julgada. Era isso que oscilava, e o revisor do PR continua lendo a spec.
+**Sem depender de revisão humana:** a esteira deve ser autônoma, então a coerência não pode ficar só para quem lê o PR. A regex confere presença, forma e referências cruzadas. O que pede leitura (contradição com os ACs, fatia vertical) fica com juízes de uma pergunta só, diluídos entre 23 e 13 graders: um voto perdido custa menos de 0,1 na nota e não derruba o caso.

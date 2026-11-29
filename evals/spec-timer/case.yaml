@@ -109,6 +109,27 @@ graders:
     target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
     pattern: '### Plano de testes[^\n]*(?:\n(?!##)[^\n]*)*?\n\|\s*AC-10\.2\s*\|[^\n]*(?:45|clock|relógio|horário fixo|hora real)'
     flags: i
+  # Coerência entre as subseções: toda função de domínio citada na leitura dos Contratos e na Troca dos mocks
+  # está definida nas Regras de negócio (o lookbehind procura "- `nome(" dentro das Regras).
+  - name: leitura-usa-funcoes-das-regras
+    type: regex
+    target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
+    pattern: '### Contratos[^\n]*(?:\n(?!##)[^\n]*)*?\n[^\n]*\*\*Leitura:?\*\*:?[^\n]*?`([a-z]+[A-Z]\w*)(?:\([^`]*\))?`(?<!### Regras de negócio[^\n]*(?:\n(?!##)[^\n]*)*?\n- `\1\([\s\S]*)'
+    match: not_contains
+  - name: troca-usa-funcoes-das-regras
+    type: regex
+    target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
+    pattern: '### Troca dos mocks[^\n]*(?:\n(?!##)[^\n]*)*?`(\w+)\(db\b(?<!### Regras de negócio[^\n]*(?:\n(?!##)[^\n]*)*?\n- `\1\([\s\S]*)'
+    match: not_contains
+  # Coerência com o produto: a única pergunta que pede leitura. Um juiz de uma pergunta oscila menos que o de
+  # seis critérios, e entre 23 graders um voto perdido custa 1/23 da nota, sem derrubar o caso.
+  - name: tecnica-nao-contradiz-os-acs
+    type: llm
+    focus: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
+    criteria: |
+      Responda só a esta pergunta: a seção "## Técnica" contradiz algum critério de aceite (AC-10.1 a AC-10.4) da seção "## Produto"?
+      FAIL se houver contradição concreta. Exemplos: a regra grava registro com menos de 1 minuto; parar não gera o registro; permite dois timers ao mesmo tempo; sem projetos a tela não mostra o convite; o aviso de descarte não existe.
+      PASS se não houver contradição. Não avalie formato, completude nem estilo: isso é conferido por outros graders.
   # 6. Dinheiro em centavos e datas em UTC.
   - name: centavos-e-utc
     type: regex
