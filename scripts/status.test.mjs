@@ -65,9 +65,20 @@ test("discovery e prd prontos, sem stories → /backlog", () => {
   assert.equal(s.next.command, "/esteira:backlog");
 });
 
-test("sem GitHub, depois do PRD pede setup", () => {
+test("sem GitHub, depois do PRD pede para conectar o GitHub (action github, sem comando)", () => {
   const s = nextStep({ app: { merged: true }, discovery: { merged: true }, prd: { merged: true }, designSystem: { merged: false } }, [], false);
-  assert.equal(s.action, "setup");
+  assert.equal(s.action, "github");
+  assert.equal(s.command, null);
+  assert.match(s.reason, /\/esteira:backlog/);
+});
+
+test("nenhum next usa action setup: o nome colide com o comando /esteira:setup", () => {
+  const casos = [
+    [{ app: { merged: false }, discovery: { merged: false }, prd: { merged: false } }, [], false],
+    [{ app: { merged: true }, discovery: { merged: true }, prd: { merged: true }, designSystem: { merged: false } }, [], false],
+    [{ app: { merged: true }, discovery: { merged: true }, prd: { merged: true }, designSystem: { merged: false } }, [], true],
+  ];
+  for (const args of casos) assert.notEqual(nextStep(...args).action, "setup");
 });
 
 test("issues criadas mas specs em PR aberto → mergear o PR do backlog", () => {
