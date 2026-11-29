@@ -547,3 +547,20 @@ Os três foram configurados no dryrun, no escopo local.
 | `/esteira:piloto <n> review`, a seção do merge automático, e as decisões em `docs/design.md` (Q41) e `docs/revisao-assistida.md` | Só texto |
 
 **O que continua humano:** o merge da spec e dos demais gates, ligar a variável, o token, o ruleset e o rollback na Vercel.
+
+## 2026-11-29 — Retro da esteira
+
+**Diário analisado:** 5 entradas (29/11, 12:07 a 17:29; plugin 0.2.1 no `esteira-dryrun`): piloto 1, protótipo 1, spec 1, review 2, todas `ok`. A pré-checagem deste retro também achou um problema: o `sync.mjs` falhou num git worktree.
+
+**O que mudou (versão 0.3.1):**
+
+| Problema | Evidência | Correção | Prova |
+|---|---|---|---|
+| `regras-recebem-db` reprova toda função de domínio sem banco (ex.: `normalizarTexto`), embora a tabela de camadas permita tela → "funções puras do domínio". Duas specs seguidas com o mesmo ❌ deliberado | issue 13: spec (#7259337170) e review (#7259429644) da story 11; o protótipo duplicou a regra no mock | A marca `(pura)` na linha da regra libera a função do `db`, com um `aviso` no check (⚠️ no corpo do PR de spec) para o revisor conferir que ela não consulta o banco. Texto solto ("função pura") não libera. A skill de spec ensina a marca; a de review manda conferir o aviso. **Afrouxa um check: decisão do Alexandre neste retro** | `spec-check.test.mjs` ("função marcada (pura) passa com aviso; sem a marca continua reprovando"), que também confere que o `parseRegras` do trace ainda acha a regra |
+| O `docs/arquitetura.md` que a spec cria num produto antigo diz "O CI barra" e "impostas pelo lint" sobre checagens que só chegam no próximo dev (o `ensure`) | issue 13: spec (#7259337170) e review (#7259429644); o revisor comparou o `traceability.mjs` à mão | `status.mjs` devolve `checagens: { camadas, migracoes, regras }` (a `esteira-arch` registrada no `eslint.config.mjs`, o `migracoes.mjs`, o trace com regras). A skill de spec troca a promessa por "chega no próximo `/esteira:dev`" no que estiver `false` | `status.test.mjs` ("checagens instaladas no produto"): produto antigo, novo e regra copiada sem registro |
+| `eslint-rules/esteira-arch.mjs` gera o aviso `import/no-anonymous-default-export` em todo lint do produto | issue 13: review (#7259734783) | O array ganha nome antes do `export default` | `esteira-arch.test.mjs` ("export default nomeado") |
+| `sync.mjs` falha num git worktree: `git switch main` não troca quando a main está em outro checkout | Pré-checagem deste retro (sessão do Claude Code num worktree) | Com o target em outro worktree: se o branch atual não tem commits próprios, avança até `origin/<target>` (ff); se tem, bloqueia dizendo onde está o target, sem mexer | `sync.test.mjs` (worktree sem commits próprios recebe o merge; com commits próprios bloqueia e mantém o HEAD) |
+
+**Para depois (1 ocorrência cada):** o protótipo não captura ACs que dependem de interação (o `capturas.mjs` só fotografa a tela parada) e não tem regra para story que muda uma tela já real; o `ensure piloto` não avisa de um PR de piloto aberto em outro branch (ex.: `chore/piloto-v6`); o checklist do revisor não cita o `page.reload()` antes da resposta da action.
+
+**Fora do escopo:** o bug do `await anotar` sem try/catch é do produto (já tem spec e teste na story 11). O clique em coordenada errada foi da ferramenta do navegador. "Achado Importante vira issue" já está pronto desde a v7 (#21), e o review local abriu a #49. Produtos que já têm o `esteira-arch.mjs` mantêm o aviso até recopiar o arquivo: o `ensure` só instala o que falta.

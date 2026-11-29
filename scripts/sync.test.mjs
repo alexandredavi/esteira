@@ -103,3 +103,39 @@ test("fora de um repo git o sync não bloqueia", () => {
   assert.equal(r.synced, false);
   assert.equal(r.blocking, false);
 });
+
+// Sessão num git worktree (ex.: Claude Code): a main está presa no checkout principal e `git switch main` falha.
+function worktree({ root, dev }) {
+  const wt = join(root, "wt-sessao");
+  g(dev, "worktree", "add", "-q", "-b", "sessao", wt);
+  ident(wt);
+  return wt;
+}
+
+test("worktree sem commits próprios: o sync avança o branch da sessão até origin/main em vez de falhar", () => {
+  const repo = setup();
+  const wt = worktree(repo);
+  g(repo.dev, "switch", "-q", "main");
+  gateAndRemoteMerge(repo);
+  g(repo.dev, "switch", "-q", "main");
+  const r = sync(wt);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.synced, true, JSON.stringify(r));
+  assert.equal(r.branch, "sessao");
+  assert.equal(r.switched, false);
+  assert.match(r.reason, /worktree/);
+  assert.ok(existsSync(join(wt, "docs/product/discovery.md")), "o artefato aprovado chegou ao worktree");
+});
+
+test("worktree com commits próprios: o sync bloqueia dizendo onde a main está, sem mexer no branch", () => {
+  const repo = setup();
+  const wt = worktree(repo);
+  writeFileSync(join(wt, "nota.md"), "x\n");
+  g(wt, "add", "-A"); g(wt, "commit", "-q", "-m", "trabalho da sessão");
+  const antes = g(wt, "rev-parse", "HEAD");
+  const r = sync(wt);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.blocking, true, JSON.stringify(r));
+  assert.match(r.reason, /worktree/);
+  assert.equal(g(wt, "rev-parse", "HEAD"), antes);
+});

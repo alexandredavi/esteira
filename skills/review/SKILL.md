@@ -129,7 +129,7 @@ Se esta conversa escreveu a spec, diga isso e peça para rodar numa sessão nova
 
 2. Leia com a ferramenta **Read**: a spec inteira; `docs/product/prd.md`; o código do protótipo citado na seção Design (rotas, `src/lib/types/*`, `src/lib/mocks/*`); `src/db/schema.ts`, se existir; a seção Técnica das outras specs com status `spec`, `dev` ou `done`; `docs/arquitetura.md`, se existir; e o checklist `${CLAUDE_PLUGIN_ROOT}/templates/gates/spec.md`.
 3. Para **cada item do checklist**, dê ✅, ⚠️ ou ❌ com a **evidência** (a subseção e o trecho, ou o arquivo e a linha):
-   - Item que o `spec-check` confere: cite o resultado dele e não refaça a conferência.
+   - Item que o `spec-check` confere: cite o resultado dele e não refaça a conferência. Um item com `aviso` (ex.: funções marcadas `(pura)` em `regras-recebem-db`) passou, mas pede o seu olho: confira na spec que cada função listada de fato não consulta o banco; se consulta, é ❌.
    - Item que pede julgamento (os de `pedeJulgamento` no JSON): julgue com evidência. Uma contradição entre a Técnica e um AC é ❌; uma escolha defensável que diverge do padrão sem justificativa é ⚠️.
 4. **O que só você decide** (no máximo 3): escolhas de produto ou trade-offs que a spec fez e que mudam o que a pessoa vai ver ou pagar. Exemplos: arredondar para baixo, descartar dados, travar um limite, adiar um estado. Para cada um, a pergunta em uma linha e a sua recomendação. Se não houver nenhum, diga "nenhuma decisão de produto nova".
 5. **Recomendação:** "mergear", ou "ajustar antes" com a lista do que ajustar. É uma recomendação: a decisão é da pessoa.

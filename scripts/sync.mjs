@@ -28,6 +28,19 @@ export function sync(cwd, { to } = {}) {
     return { ok: true, synced: false, blocking: true, branch: current, reason: `Há mudanças não commitadas em ${current}; não troquei para ${target}. Commite ou guarde antes.`, dirty: dirty.split("\n") };
   }
 
+  // Sessão num git worktree: o target está em outro checkout e não dá para trocar para ele aqui.
+  const outro = current !== target ? worktreeDoBranch(cwd, target) : null;
+  if (outro) {
+    const ref = hasRemoteRef ? remoteRef : target;
+    if (!git(cwd, "merge-base", "--is-ancestor", "HEAD", ref).ok) {
+      return { ok: true, synced: false, blocking: true, branch: current, worktree: outro, reason: `${target} está em outro worktree (${outro}) e ${current} tem commits que ${ref} não tem; não mexi. Rode a etapa no worktree de ${target} ou leve o trabalho para lá.` };
+    }
+    const before = git(cwd, "rev-parse", "HEAD").out;
+    const ff = git(cwd, "merge", "--ff-only", ref);
+    if (!ff.ok) return { ok: true, synced: false, blocking: true, branch: current, worktree: outro, reason: `${target} está em outro worktree (${outro}) e não consegui avançar ${current} até ${ref}: ${ff.err}` };
+    return { ok: true, synced: true, branch: current, switched: false, updated: git(cwd, "rev-parse", "HEAD").out !== before, worktree: outro, reason: `${target} está em outro worktree (${outro}); ${current} não tinha commits próprios e foi avançado até ${ref}.` };
+  }
+
   let switched = false;
   if (current !== target) {
     const local = git(cwd, "rev-parse", "--verify", "--quiet", `refs/heads/${target}`).ok;
@@ -45,6 +58,18 @@ export function sync(cwd, { to } = {}) {
     updated = git(cwd, "rev-parse", "HEAD").out !== before;
   }
   return { ok: true, synced: true, branch: target, switched, updated };
+}
+
+// Caminho de outro worktree que tem o branch em checkout, ou null.
+function worktreeDoBranch(cwd, branch) {
+  const lista = git(cwd, "worktree", "list", "--porcelain");
+  if (!lista.ok) return null;
+  const aqui = git(cwd, "rev-parse", "--show-toplevel").out.replace(/\\/g, "/").toLowerCase();
+  for (const bloco of lista.out.split(/\r?\n\r?\n/)) {
+    const caminho = /^worktree (.+)$/m.exec(bloco)?.[1];
+    if (caminho && bloco.includes(`\nbranch refs/heads/${branch}`) && caminho.replace(/\\/g, "/").toLowerCase() !== aqui) return caminho;
+  }
+  return null;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

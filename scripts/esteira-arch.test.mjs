@@ -137,3 +137,10 @@ test("bloco do eslint.config: regra ligada em src e eslint-disable sem efeito fo
   assert.deepEqual(semEslintDisable.ignores, ["src/components/ui/**"]);
   assert.ok(configs.includes(semEslintDisable));
 });
+
+test("export default nomeado: o lint do produto (import/no-anonymous-default-export) não avisa no arquivo da esteira", async () => {
+  const { readFileSync } = await import("node:fs");
+  const fonte = readFileSync(new URL("../templates/app/eslint-rules/esteira-arch.mjs", import.meta.url), "utf8");
+  assert.doesNotMatch(fonte, /^export default\s*[[{(]/m, "export default de array/objeto literal gera aviso no lint do produto");
+  assert.ok(Array.isArray(configs) && configs.length === 2);
+});

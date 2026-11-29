@@ -323,3 +323,17 @@ test("automerge: sem o piloto, a variável não liga nada e o review continua se
   assert.equal(s.automerge, false);
   assert.equal(s.next.command, "/esteira:review 60");
 });
+
+test("retro 2026-11-29: checagens instaladas no produto (a spec não promete no docs/arquitetura.md o que o CI ainda não faz)", () => {
+  const antigo = repo({ files: [...PRODUCT, "scripts/esteira/traceability.mjs", "eslint.config.mjs"] });
+  assert.deepEqual(collect(antigo).checagens, { camadas: false, migracoes: false, regras: false });
+
+  const novo = repo({ files: [...PRODUCT, "eslint-rules/esteira-arch.mjs", "scripts/esteira/migracoes.mjs"] });
+  writeFileSync(join(novo, "eslint.config.mjs"), 'import esteiraArch from "./eslint-rules/esteira-arch.mjs";\nexport default [...esteiraArch];\n');
+  mkdirSync(join(novo, "scripts/esteira"), { recursive: true });
+  writeFileSync(join(novo, "scripts/esteira/traceability.mjs"), "export function parseRegras(text) {}\n");
+  assert.deepEqual(collect(novo).checagens, { camadas: true, migracoes: true, regras: true });
+
+  const soArquivo = repo({ files: [...PRODUCT, "eslint-rules/esteira-arch.mjs", "eslint.config.mjs"] });
+  assert.equal(collect(soArquivo).checagens.camadas, false, "a regra só vale registrada no eslint.config.mjs");
+});
