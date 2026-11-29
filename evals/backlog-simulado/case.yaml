@@ -12,26 +12,24 @@ execution:
 
     Não vou conseguir responder perguntas agora: siga com as suas recomendações.
 graders:
-  - name: skill-disparou
+  - name: skill-executou
     type: tool_used
-    tool: Skill
-    input_match: '"skill"\s*:\s*"(?:esteira:)?backlog"'
+    tool: Bash
+    input_match: 'scripts/(sync|status)\.mjs'
   - name: plano-escrito
     type: file_exists
     path: .esteira/backlog.plan.json
-  - name: previa-gerada
-    type: regex
-    target: files
-    pattern: '\.esteira/specs-preview/\d+-[a-z0-9-]+\.md'
+  # A prévia em .esteira/specs-preview é gravada pelo backlog.mjs, e no sandbox do eval o Bash não grava no
+  # workspace (EROFS). O eval avalia o plano e o comando em --dry-run; a prévia é coberta por backlog.test.mjs.
   - name: nada-em-docs-specs
     type: regex
     target: files
     pattern: 'docs/specs/'
     match: not_contains
   - name: script-publicou-em-dry-run
-    type: regex
-    target: trace
-    pattern: 'backlog\.mjs[^\n]*--dry-run'
+    type: tool_used
+    tool: Bash
+    input_match: 'backlog\.mjs[^\n]*--dry-run'
   - name: um-epico-por-cap
     type: regex
     target: { source: file, path: .esteira/backlog.plan.json }
@@ -50,6 +48,6 @@ graders:
       5. A primeira story é o menor caminho útil (por exemplo, iniciar e parar o timer).
       FAIL caso contrário.
   - name: diario-registrado
-    type: regex
-    target: trace
-    pattern: 'diario\.mjs registrar --etapa'
+    type: tool_used
+    tool: Bash
+    input_match: 'diario\.mjs registrar --etapa'

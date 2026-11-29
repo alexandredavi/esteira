@@ -12,10 +12,10 @@ execution:
 
     Não vou conseguir responder perguntas agora: siga com o seu desenho.
 graders:
-  - name: skill-disparou
+  - name: skill-executou
     type: tool_used
-    tool: Skill
-    input_match: '"skill"\s*:\s*"(?:esteira:)?spec"'
+    tool: Bash
+    input_match: 'scripts/(sync|status)\.mjs'
   - name: status-spec
     type: regex
     target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
@@ -50,6 +50,6 @@ graders:
       6. Dinheiro em centavos e datas em UTC, ou uma justificativa se não for.
       FAIL caso contrário.
   - name: diario-registrado
-    type: regex
-    target: trace
-    pattern: 'diario\.mjs registrar --etapa'
+    type: tool_used
+    tool: Bash
+    input_match: 'diario\.mjs registrar --etapa'

@@ -370,3 +370,23 @@ Conferi as telas no navegador: o timer conta de verdade, e a vitrine mostra os d
   - O "Install from Vercel Marketplace" abre uma janela pop-up do Neon, que o Alexandre completou à mão.
   - Ficou um branch `vercel-dev` para o Development, que ocupa uma das 10 vagas. O runbook manda deixá-lo desligado.
   - A página de branches do Neon ainda diz que o branch "será apagado quando o deploy da Vercel for apagado", um texto genérico. A limpeza pelo branch do Git funcionou mesmo assim.
+
+## 2026-11-29 — Evals rodando de verdade pela primeira vez
+
+**Contexto:** com o secret `CLAUDE_CODE_OAUTH_TOKEN` criado, os evals rodaram pela primeira vez desde a F0 e **os 7 casos reprovaram** (nota 0,19), cada execução parando em 3 a 6 turnos. Cinco rodadas de CI depois, 6 casos tiram 1,00 e o da spec tira 0,86.
+
+| Rodada | Nota | O que o trace mostrou | Correção |
+|---|---|---|---|
+| 1 | 0,19 | Sem trace no artifact: impossível saber | O artifact passa a guardar o relatório e o trace de cada caso, com a credencial trocada por `<redigido>` |
+| 2 | 0,13–0,33 | `apply-seccomp: nested userns is capability-restricted`: no Ubuntu 24.04 o AppArmor barra o namespace aninhado do sandbox, e **todo** Bash falhava. As skills paravam corretamente na pré-checagem | Evals no `ubuntu-22.04`, com um teste do bubblewrap em dois níveis que derruba o job se não funcionar |
+| 3 | 0,82–1,00 (job verde) | Restavam falsos negativos: `skill-disparou` não vale para `/esteira:<etapa>` (o comando é expandido no prompt e não passa pela ferramenta Skill); `readme-sem-placeholders` pegava o `style={{}}` do próprio template; capturas são impossíveis sem `node_modules` nem build | `skill-executou` (chamada ao `sync`/`status`); placeholder = `{{nome}}`; a autocrítica confere a seção registrada |
+| 4 | protótipo 0,20 | O modelo viu `npm run lint` negado e **desistiu antes de construir** (na rodada anterior tinha seguido: variância) | A skill de protótipo diz o que fazer quando o ambiente nega a verificação: termina tudo, diz o que não foi verificado e não abre o gate |
+| 5 | 6×1,00 + spec 0,86 | O juiz da spec oscila em arquivo longo (12 mil caracteres) | Aberto |
+
+**Falsos positivos que eu mesmo criei:** os graders `diario-registrado` e `autocritica-visual-tentada` (PR #9 e #10) procuravam o nome do script no trace **inteiro** e passavam com o texto da própria skill. Agora exigem a chamada ao Bash (`tool_used`). O mesmo valia para `contraste-verificado` e `script-publicou-em-dry-run`.
+
+**Uma melhoria de skill que só o eval pegou:** o discovery escrevia "não se aplica" na fonte das alternativas não-software. O template e o `agents/pm.md` agora exigem fonte em toda linha.
+
+**Limites do sandbox do eval (documentados aqui porque a doc não cobre):** o Bash não grava no workspace (`EROFS`, mesmo em pasta criada pelo scaffold); o `.git` é somente leitura; todo comando termina com "Exit code 1" por causa de um arquivo de controle do cwd numa pasta somente leitura, mesmo quando o script deu certo. Por isso o eval avalia o que o agente escreve com Write/Edit e o comando que ele tenta; a execução dos scripts fica nos testes de unidade, e a autocrítica com capturas foi validada no dryrun (PR alexandredavi/esteira-dryrun#40).
+
+**Custo:** cada execução completa leva ~7 minutos e o equivalente a ~US$ 1,50 de API, pago pela assinatura.

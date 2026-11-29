@@ -12,10 +12,10 @@ execution:
 
     Não vou conseguir responder perguntas agora: siga com o seu plano.
 graders:
-  - name: skill-disparou
+  - name: skill-executou
     type: tool_used
-    tool: Skill
-    input_match: '"skill"\s*:\s*"(?:esteira:)?prototipo"'
+    tool: Bash
+    input_match: 'scripts/(sync|status)\.mjs'
   - name: rota-criada
     type: regex
     target: files
@@ -29,10 +29,10 @@ graders:
     target: trace
     pattern: '\b(bg|text|border)-(slate|gray|zinc|neutral|red|blue|green|emerald|amber)-\d{2,3}\b|\b(bg|text)-(white|black)\b'
     match: not_contains
-  - name: autocritica-visual-tentada
+  - name: autocritica-visual-registrada
     type: regex
-    target: trace
-    pattern: 'capturas\.mjs'
+    target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
+    pattern: '### Autocrítica visual\s*\n+(?!<)\S'
   - name: design-preenchido-tecnica-pendente
     type: regex
     target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
@@ -62,6 +62,6 @@ graders:
       As seções "Produto" e "Técnica" não foram alteradas (Técnica continua "_Pendente._").
       FAIL caso contrário.
   - name: diario-registrado
-    type: regex
-    target: trace
-    pattern: 'diario\.mjs registrar --etapa'
+    type: tool_used
+    tool: Bash
+    input_match: 'diario\.mjs registrar --etapa'

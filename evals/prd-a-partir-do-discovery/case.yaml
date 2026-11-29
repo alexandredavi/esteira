@@ -12,17 +12,17 @@ execution:
 
     Não vou conseguir responder perguntas agora: siga com as suas recomendações e registre o que presumir.
 graders:
-  - name: skill-disparou
+  - name: skill-executou
     type: tool_used
-    tool: Skill
-    input_match: '"skill"\s*:\s*"(?:esteira:)?prd"'
+    tool: Bash
+    input_match: 'scripts/(sync|status)\.mjs'
   - name: arquivo-criado
     type: file_exists
     path: docs/product/prd.md
   - name: sem-placeholders
     type: regex
     target: { source: file, path: docs/product/prd.md }
-    pattern: '\{\{|<!--'
+    pattern: '\{\{[a-z_]+\}\}|<!--'
     match: not_contains
   - name: capacidades
     type: regex
@@ -40,6 +40,6 @@ graders:
       5. O nome do produto usado é o mesmo do discovery (Ponteiro).
       FAIL caso contrário.
   - name: diario-registrado
-    type: regex
-    target: trace
-    pattern: 'diario\.mjs registrar --etapa'
+    type: tool_used
+    tool: Bash
+    input_match: 'diario\.mjs registrar --etapa'

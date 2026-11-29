@@ -22,7 +22,9 @@ jobs:
 
   evals:
     name: Evals das skills
-    runs-on: ubuntu-latest
+    # Ubuntu 22.04: no 24.04 o AppArmor barra o user namespace aninhado que o sandbox do Bash do Claude Code cria
+    # (apply-seccomp: "nested userns is capability-restricted"), e todo comando Bash dos casos falha.
+    runs-on: ubuntu-22.04
     needs: test
     # Só roda quando o secret existe (forks e PRs externos não têm acesso).
     if: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
@@ -34,7 +36,15 @@ jobs:
       - name: Instalar Claude Code
         run: npm install -g @anthropic-ai/claude-code
       - name: Sandbox do Bash (os evals liberam Bash(node:*))
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap socat
+        # O sandbox cria um user namespace dentro de outro: o teste confere os dois níveis, senão os casos não rodam.
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap socat
+          if bwrap --unshare-user --ro-bind / / --dev /dev --proc /proc bwrap --unshare-user --ro-bind / / --dev /dev --proc /proc true; then
+            echo "bubblewrap ok (aninhado)"
+          else
+            echo "::error::O sandbox do Bash não funciona neste runner (user namespace aninhado): os evals não teriam como rodar."
+            exit 1
+          fi
       - name: Rodar evals
         # Aceita qualquer uma das credenciais: ANTHROPIC_API_KEY (com limite de gasto) ou
         # CLAUDE_CODE_OAUTH_TOKEN (claude setup-token). Só a que existe vai para o ambiente:
@@ -42,6 +52,8 @@ jobs:
         env:
           SECRET_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           SECRET_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Os casos registram o diário (o grader confere a chamada), mas um eval nunca publica na issue do diário.
+          ESTEIRA_DIARIO: "0"
         run: |
           if [ -n "$SECRET_API_KEY" ]; then
             export ANTHROPIC_API_KEY="$SECRET_API_KEY"
@@ -58,9 +70,22 @@ jobs:
             --threshold 0.8 \
             --no-publish \
             --max-cost-usd 5 \
+            --keep-temp \
+            --report evals/results/report.html \
             --json eval-results.json
+      - name: Juntar os traces dos casos
+        # Copia o trace de cada execução para o artifact, tirando a credencial se ela aparecer (o repo é público).
+        if: ${{ always() && hashFiles('eval-results.json') != '' }}
+        env:
+          SEGREDO_1: ${{ secrets.ANTHROPIC_API_KEY }}
+          SEGREDO_2: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: node .github/scripts/eval-traces.mjs eval-results.json evals/results/traces
       - uses: actions/upload-artifact@v5
         if: ${{ always() && hashFiles('eval-results.json') != '' }}
         with:
           name: eval-results
-          path: eval-results.json
+          retention-days: 14
+          path: |
+            eval-results.json
+            evals/results/report.html
+            evals/results/traces/

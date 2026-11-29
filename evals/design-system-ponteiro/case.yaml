@@ -12,18 +12,18 @@ execution:
 
     Não vou conseguir responder perguntas agora: siga com as suas recomendações.
 graders:
-  - name: skill-disparou
+  - name: skill-executou
     type: tool_used
-    tool: Skill
-    input_match: '"skill"\s*:\s*"(?:esteira:)?design-system"'
+    tool: Bash
+    input_match: 'scripts/(sync|status)\.mjs'
   - name: contraste-verificado
+    type: tool_used
+    tool: Bash
+    input_match: 'contrast\.mjs'
+  - name: autocritica-visual-registrada
     type: regex
-    target: trace
-    pattern: 'contrast\.mjs'
-  - name: autocritica-visual-tentada
-    type: regex
-    target: trace
-    pattern: 'capturas\.mjs'
+    target: { source: file, path: docs/design/README.md }
+    pattern: '## 8\. Autocrítica visual\s*\n+(?!<!--)\S'
   - name: primaria-trocada
     type: regex
     target: { source: file, path: src/app/globals.css }
@@ -48,7 +48,7 @@ graders:
   - name: readme-sem-placeholders
     type: regex
     target: { source: file, path: docs/design/README.md }
-    pattern: '\{\{|<!--'
+    pattern: '\{\{[a-z_]+\}\}|<!--'
     match: not_contains
   - name: qualidade-do-readme
     type: llm
@@ -66,6 +66,6 @@ graders:
       8. Há uma seção de autocrítica visual com achados concretos, "nenhum clichê encontrado" ou o aviso de que não houve captura.
       FAIL caso contrário.
   - name: diario-registrado
-    type: regex
-    target: trace
-    pattern: 'diario\.mjs registrar --etapa'
+    type: tool_used
+    tool: Bash
+    input_match: 'diario\.mjs registrar --etapa'
