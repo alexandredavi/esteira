@@ -169,16 +169,69 @@ test("dry-run F5: piloto v1 e v2 são atualizados; o atual libera só o bot gith
   assert.doesNotMatch(wf, /allowed_bots: "\*"|allowed_bots: \*/);
   assert.match(wf, /ESTEIRA_PILOTO_TOKEN/);
   assert.match(wf, /name: Esperar o CI do PR[\s\S]*name: Review/);
-  for (const v of ["esteira-piloto-v2.yml", "esteira-piloto-v3.yml", "esteira-piloto-v4.yml", "esteira-piloto-v5.yml"]) {
+  for (const v of ["esteira-piloto-v2.yml", "esteira-piloto-v3.yml", "esteira-piloto-v4.yml", "esteira-piloto-v5.yml", "esteira-piloto-v6.yml"]) {
     writeFileSync(join(dir, ".github/workflows/esteira-piloto.yml"), readFileSync(new URL("../templates/app/workflows/legacy/" + v, import.meta.url), "utf8"));
     ensure("piloto", { cwd: dir, "skip-install": true });
     const cur = read(dir, ".github/workflows/esteira-piloto.yml");
     assert.match(cur, /steps.pre.outputs.skip/, v);
     assert.match(cur, /name: esteira-diario/, v);
     assert.match(cur, /Bash\(npx shadcn@4\.23\.1 view:\*\)/, v);
+    assert.match(cur, /Bash\(gh issue create:\*\)/, v);
     // o token nunca fica no env do job inteiro (npm ci, dependências)
     assert.ok(!cur.split("steps:")[0].includes("secrets.ESTEIRA_PILOTO_TOKEN"), `${v}: token no env do job`);
   }
+});
+
+// claude_args de cada passo do piloto, pela skill que o passo chama (dev, testes, review).
+const argsPorEtapa = (wf) => Object.fromEntries([...wf.matchAll(/prompt: "\/esteira:(\w+)[^\n]*\n\s*claude_args: ([^\n]*)/g)].map(([, etapa, a]) => [etapa, a]));
+
+test("piloto v7: só o passo de review libera gh issue create (um achado Importante vira issue)", () => {
+  const atual = readFileSync(new URL("../templates/app/workflows/esteira-piloto.yml", import.meta.url), "utf8");
+  const v6 = readFileSync(new URL("../templates/app/workflows/legacy/esteira-piloto-v6.yml", import.meta.url), "utf8");
+  const porEtapa = argsPorEtapa(atual);
+  assert.deepEqual(Object.keys(porEtapa).sort(), ["dev", "review", "testes"]);
+  assert.match(porEtapa.review, /--allowedTools "[^"]*Bash\(gh issue create:\*\)[^"]*"/);
+  // nada além de criar: o review não edita, fecha nem comenta issues
+  assert.doesNotMatch(porEtapa.review, /gh issue (edit|close|delete|comment|reopen|transfer)|Bash\(gh issue:\*\)|Bash\(gh:\*\)/);
+  for (const etapa of ["dev", "testes"]) assert.doesNotMatch(porEtapa[etapa], /gh issue/, etapa);
+  // o review continua sem aceitar edições automaticamente, e fora a permissão e os comentários o workflow é a v6
+  assert.doesNotMatch(porEtapa.review, /acceptEdits|bypassPermissions/);
+  const semComentarios = (s) => s.replace(/^\s*#.*\n/gm, "");
+  assert.equal(semComentarios(atual.replace("Bash(gh issue create:*),", "")), semComentarios(v6));
+  assert.doesNotMatch(argsPorEtapa(v6).review, /gh issue create/);
+});
+
+test("ensure piloto: v6 sem customização vira v7; v6 customizada fica e gera aviso; v7 customizada fica sem aviso", () => {
+  const dir = app();
+  const wfPath = join(dir, ".github/workflows/esteira-piloto.yml");
+  const v6 = readFileSync(new URL("../templates/app/workflows/legacy/esteira-piloto-v6.yml", import.meta.url), "utf8");
+  const v7 = readFileSync(new URL("../templates/app/workflows/esteira-piloto.yml", import.meta.url), "utf8");
+
+  writeFileSync(wfPath, v6);
+  let r = ensure("piloto", { cwd: dir, "skip-install": true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(read(dir, ".github/workflows/esteira-piloto.yml"), v7);
+  assert.match(argsPorEtapa(read(dir, ".github/workflows/esteira-piloto.yml")).review, /Bash\(gh issue create:\*\)/);
+  assert.ok(r.changed.includes(".github/workflows/esteira-piloto.yml"));
+  assert.ok(!r.notes.some((n) => n.includes("esteira-piloto.yml")));
+
+  // v6 com um ajuste da pessoa (timeout maior): não sobrescreve, avisa o que falta
+  const v6Custom = v6.replace("timeout-minutes: 90", "timeout-minutes: 120");
+  assert.notEqual(v6Custom, v6);
+  writeFileSync(wfPath, v6Custom);
+  r = ensure("piloto", { cwd: dir, "skip-install": true });
+  assert.equal(read(dir, ".github/workflows/esteira-piloto.yml"), v6Custom);
+  const aviso = r.notes.find((n) => n.includes("esteira-piloto.yml"));
+  assert.ok(aviso, "sem aviso para a v6 customizada");
+  assert.match(aviso, /gh issue create/);
+  assert.match(aviso, /review/);
+
+  // v7 com o mesmo ajuste: já tem tudo, fica como está e sem aviso
+  const v7Custom = v7.replace("timeout-minutes: 90", "timeout-minutes: 120");
+  writeFileSync(wfPath, v7Custom);
+  r = ensure("piloto", { cwd: dir, "skip-install": true });
+  assert.equal(read(dir, ".github/workflows/esteira-piloto.yml"), v7Custom);
+  assert.ok(!r.notes.some((n) => n.includes("esteira-piloto.yml")));
 });
 
 // eslint.config.mjs do Pauta (esteira-dryrun) depois do /esteira:setup: já tem a regra do DS.
