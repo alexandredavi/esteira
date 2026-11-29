@@ -53,7 +53,7 @@ jobs:
           SECRET_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           SECRET_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # Os casos registram o diário (o grader confere a chamada), mas um eval nunca publica na issue do diário.
-          ESTEIRA_DIARIO: "0"
+          FSF_DIARIO: "0"
         run: |
           if [ -n "$SECRET_API_KEY" ]; then
             export ANTHROPIC_API_KEY="$SECRET_API_KEY"

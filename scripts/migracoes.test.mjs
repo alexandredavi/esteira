@@ -5,11 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { analisarSql, checarMigracoes, comandos } from "../templates/app/esteira/migracoes.mjs";
+import { analisarSql, checarMigracoes, comandos } from "../templates/app/fsf/migracoes.mjs";
 
-const SCRIPT = fileURLToPath(new URL("../templates/app/esteira/migracoes.mjs", import.meta.url));
+const SCRIPT = fileURLToPath(new URL("../templates/app/fsf/migracoes.mjs", import.meta.url));
 
-// A migração real da story 8 do Pauta (esteira-dryrun, drizzle/0000_easy_talos.sql).
+// A migração real da story 8 do Pauta (fsf-dryrun, drizzle/0000_easy_talos.sql).
 const PAUTA_0000 = `CREATE TABLE "aparelhos" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"criado_em" timestamp with time zone DEFAULT now() NOT NULL
@@ -58,25 +58,26 @@ test("coluna nova NOT NULL sem DEFAULT numa tabela existente falha", () => {
 
 test("comentário com DROP não conta; a marca de destrutiva só vale na primeira linha", () => {
   assert.deepEqual(motivos(`-- antes: DROP TABLE "x"\nALTER TABLE "tarefas" ADD COLUMN "a" text;`), []);
-  const marcada = `-- esteira: destrutiva — a coluna dia não é lida desde a #16\nALTER TABLE "tarefas" DROP COLUMN "dia";`;
+  const marcada = `-- fsf: destrutiva — a coluna dia não é lida desde a #16\nALTER TABLE "tarefas" DROP COLUMN "dia";`;
   assert.equal(analisarSql(marcada).destrutivaAprovada, true);
-  assert.equal(analisarSql(`ALTER TABLE "tarefas" DROP COLUMN "dia";\n-- esteira: destrutiva — tarde demais`).destrutivaAprovada, false);
-  assert.equal(analisarSql(`-- esteira: destrutiva\nDROP TABLE "x";`).destrutivaAprovada, false, "sem motivo não vale");
+  assert.equal(analisarSql(`-- esteira: destrutiva — marca de antes do nome novo\nDROP TABLE "x";`).destrutivaAprovada, true);
+  assert.equal(analisarSql(`ALTER TABLE "tarefas" DROP COLUMN "dia";\n-- fsf: destrutiva — tarde demais`).destrutivaAprovada, false);
+  assert.equal(analisarSql(`-- fsf: destrutiva\nDROP TABLE "x";`).destrutivaAprovada, false, "sem motivo não vale");
 });
 
 function repo(arquivos) {
-  const dir = mkdtempSync(join(tmpdir(), "esteira-migracoes-"));
+  const dir = mkdtempSync(join(tmpdir(), "fsf-migracoes-"));
   mkdirSync(join(dir, "drizzle", "meta"), { recursive: true });
   for (const [nome, sql] of Object.entries(arquivos)) writeFileSync(join(dir, "drizzle", nome), sql);
   return dir;
 }
 
 test("checarMigracoes: sem pasta drizzle passa; destrutiva sem marca falha; com marca passa e é listada", () => {
-  assert.deepEqual(checarMigracoes(mkdtempSync(join(tmpdir(), "esteira-sem-drizzle-"))), { ok: true, arquivos: 0, falhas: [], aprovadas: [] });
+  assert.deepEqual(checarMigracoes(mkdtempSync(join(tmpdir(), "fsf-sem-drizzle-"))), { ok: true, arquivos: 0, falhas: [], aprovadas: [] });
   const ruim = checarMigracoes(repo({ "0000_a.sql": PAUTA_0000, "0001_b.sql": `ALTER TABLE "tarefas" DROP COLUMN "dia";` }));
   assert.equal(ruim.ok, false);
   assert.deepEqual(ruim.falhas.map((f) => f.arquivo), ["drizzle/0001_b.sql"]);
-  const aprovada = checarMigracoes(repo({ "0001_b.sql": `-- esteira: destrutiva — sem uso desde a #16\nALTER TABLE "tarefas" DROP COLUMN "dia";` }));
+  const aprovada = checarMigracoes(repo({ "0001_b.sql": `-- fsf: destrutiva — sem uso desde a #16\nALTER TABLE "tarefas" DROP COLUMN "dia";` }));
   assert.equal(aprovada.ok, true);
   assert.deepEqual(aprovada.aprovadas.map((f) => f.arquivo), ["drizzle/0001_b.sql"]);
 });

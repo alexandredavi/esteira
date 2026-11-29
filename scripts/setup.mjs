@@ -29,15 +29,15 @@ export function sh(cmd, args, cwd) {
   return { ok: r.status === 0, out: (r.stdout ?? "").trim(), err: ((r.stderr ?? "") + (r.error?.message ?? "")).trim() };
 }
 
-export function mergeGitignore(current, incoming, extra = [".esteira/"]) {
+export function mergeGitignore(current, incoming, extra = [".fsf/"]) {
   const have = new Set(current.split(/\r?\n/).map((l) => l.trim()));
   const add = [...incoming.split(/\r?\n/), ...extra].map((l) => l.trim()).filter((l) => l && !l.startsWith("#") && !have.has(l));
   const unique = [...new Set(add)];
   if (!unique.length) return current;
-  return `${current.trimEnd()}${current.trim() ? "\n\n" : ""}# esteira / Next.js\n${unique.join("\n")}\n`;
+  return `${current.trimEnd()}${current.trim() ? "\n\n" : ""}# fábrica / Next.js\n${unique.join("\n")}\n`;
 }
 
-/** Registra um bloco da esteira no eslint.config.mjs do Next: import + entrada logo depois do nextTs. Idempotente. */
+/** Registra um bloco da fábrica no eslint.config.mjs do Next: import + entrada logo depois do nextTs. Idempotente. */
 function registerEslintBlock(src, { file, ident, entry, label }) {
   if (src.includes(file)) return src;
   const importLine = `import ${ident} from "./eslint-rules/${file}";\n`;
@@ -46,19 +46,19 @@ function registerEslintBlock(src, { file, ident, entry, label }) {
     ? src.slice(0, lastImport.index + lastImport[0].length) + "\n" + importLine.trimEnd() + src.slice(lastImport.index + lastImport[0].length)
     : importLine + src;
   // Depois do bloco do DS, se ele já estiver lá; senão, depois do nextTs ou no início do defineConfig.
-  if (/^\s*esteiraDs,/m.test(withImport) && ident !== "esteiraDs") return withImport.replace(/^(\s*)esteiraDs,/m, `$1esteiraDs,\n$1${entry},`);
+  if (/^\s*fsfDs,/m.test(withImport) && ident !== "fsfDs") return withImport.replace(/^(\s*)fsfDs,/m, `$1fsfDs,\n$1${entry},`);
   if (/\.\.\.nextTs,/.test(withImport)) return withImport.replace(/(\.\.\.nextTs,)/, `$1\n  ${entry},`);
   if (/defineConfig\(\[/.test(withImport)) return withImport.replace(/defineConfig\(\[/, `defineConfig([\n  ${entry},`);
   throw new Error(`Não reconheci o formato do eslint.config.mjs para registrar ${label}.`);
 }
 
 export function patchEslintConfig(src) {
-  return registerEslintBlock(src, { file: "esteira-ds.mjs", ident: "esteiraDs", entry: "esteiraDs", label: "a regra do DS" });
+  return registerEslintBlock(src, { file: "fsf-ds.mjs", ident: "fsfDs", entry: "fsfDs", label: "a regra do DS" });
 }
 
-/** Regra de camadas (esteira-arch/camadas) + eslint-disable sem efeito em src/. O módulo exporta uma lista. */
+/** Regra de camadas (fsf-arch/camadas) + eslint-disable sem efeito em src/. O módulo exporta uma lista. */
 export function patchEslintArch(src) {
-  return registerEslintBlock(src, { file: "esteira-arch.mjs", ident: "esteiraArch", entry: "...esteiraArch", label: "a regra de camadas" });
+  return registerEslintBlock(src, { file: "fsf-arch.mjs", ident: "fsfArch", entry: "...fsfArch", label: "a regra de camadas" });
 }
 
 /** Nome de pacote npm válido a partir do nome da pasta do repo. */
@@ -99,7 +99,7 @@ function writeIfMissing(cwd, rel, content) {
 
 // Tudo o que o setup cria ou altera no repo: é o que vai para o commit do gate (filtrado pelo que existe).
 export const SETUP_PATHS = [
-  ".github/workflows/ci.yml", ".github/workflows/esteira-gates.yml", ".gitignore", "AGENTS.md", "CLAUDE.md",
+  ".github/workflows/ci.yml", ".github/workflows/fsf-gates.yml", ".gitignore", "AGENTS.md", "CLAUDE.md",
   "components.json", "docs/arquitetura.md", "eslint-rules", "eslint.config.mjs", "next.config.ts", "package.json",
   "package-lock.json", "postcss.config.mjs", "public", "src", "tsconfig.json",
 ];
@@ -113,10 +113,10 @@ export function missingParts(cwd) {
   const pkg = readJson(join(cwd, "package.json"));
   if (!pkg) return ["app"];
   if (!pkg.scripts?.typecheck) missing.push("typecheck");
-  if (!existsSync(join(cwd, "eslint-rules/esteira-ds.mjs"))) missing.push("regra do DS");
+  if (!existsSync(join(cwd, "eslint-rules/fsf-ds.mjs"))) missing.push("regra do DS");
   const eslint = join(cwd, "eslint.config.mjs");
-  if (!existsSync(eslint) || !readFileSync(eslint, "utf8").includes("esteira-ds")) missing.push("ESLint com a regra do DS");
-  for (const wf of ["ci.yml", "esteira-gates.yml"]) if (!existsSync(join(cwd, ".github/workflows", wf))) missing.push(`workflow ${wf}`);
+  if (!existsSync(eslint) || !readFileSync(eslint, "utf8").includes("fsf-ds")) missing.push("ESLint com a regra do DS");
+  for (const wf of ["ci.yml", "fsf-gates.yml"]) if (!existsSync(join(cwd, ".github/workflows", wf))) missing.push(`workflow ${wf}`);
   if (!existsSync(join(cwd, "node_modules"))) missing.push("dependências");
   if (!existsSync(join(cwd, "components.json"))) missing.push("shadcn");
   return missing;
@@ -131,7 +131,7 @@ export function setup(opts = {}) {
   const pkgPath = join(cwd, "package.json");
   const existing = readJson(pkgPath);
   if (existsSync(pkgPath) && !isNextApp(existing)) {
-    return { ok: false, error: "Já existe um package.json que não é de um app Next.js. O setup da esteira não se aplica a este repo." };
+    return { ok: false, error: "Já existe um package.json que não é de um app Next.js. O setup da fábrica não se aplica a este repo." };
   }
   const missing = missingParts(cwd);
   if (missing.length === 0) return { ok: true, already: true, reason: "O app já está montado e completo. Nada a fazer.", paths: pathsIn(cwd) };
@@ -140,7 +140,7 @@ export function setup(opts = {}) {
 
   // 1. Next.js num diretório temporário (o create-next-app recusa diretórios com arquivos que não conhece).
   if (!existing) {
-    const tmp = mkdtempSync(join(tmpdir(), "esteira-setup-"));
+    const tmp = mkdtempSync(join(tmpdir(), "fsf-setup-"));
     try {
       const app = join(tmp, "app");
       const cna = sh("npx", ["--yes", `create-next-app@${VERSIONS["create-next-app"]}`, app,
@@ -168,34 +168,34 @@ export function setup(opts = {}) {
   writeFileSync(pkgPath, JSON.stringify(pkgJson, null, 2) + "\n");
 
   // 4. Regras de lint do Design System e das camadas (idempotente).
-  writeIfMissing(cwd, "eslint-rules/esteira-ds.mjs", readFileSync(join(TEMPLATES, "eslint-rules/esteira-ds.mjs"), "utf8"));
-  writeIfMissing(cwd, "eslint-rules/esteira-arch.mjs", readFileSync(join(TEMPLATES, "eslint-rules/esteira-arch.mjs"), "utf8"));
+  writeIfMissing(cwd, "eslint-rules/fsf-ds.mjs", readFileSync(join(TEMPLATES, "eslint-rules/fsf-ds.mjs"), "utf8"));
+  writeIfMissing(cwd, "eslint-rules/fsf-arch.mjs", readFileSync(join(TEMPLATES, "eslint-rules/fsf-arch.mjs"), "utf8"));
   const eslintPath = join(cwd, "eslint.config.mjs");
   if (!existsSync(eslintPath)) return fail("eslint.config.mjs não encontrado: o app não foi gerado com --eslint.");
   writeFileSync(eslintPath, patchEslintArch(patchEslintConfig(readFileSync(eslintPath, "utf8"))));
-  steps.push("regras esteira-ds/no-raw-styles, esteira-arch/camadas e esteira-arch/aceite registradas no ESLint");
+  steps.push("regras fsf-ds/no-raw-styles, fsf-arch/camadas e fsf-arch/aceite registradas no ESLint");
 
   // 4b. Padrões de arquitetura em vigor: a spec técnica lê e atualiza a cada story.
   writeIfMissing(cwd, "docs/arquitetura.md", readFileSync(join(TEMPLATES, "../arquitetura.md"), "utf8"));
   steps.push("docs/arquitetura.md");
 
   // 5. Workflows: CI e labels dos gates (não sobrescreve).
-  for (const wf of ["ci.yml", "esteira-gates.yml"]) {
+  for (const wf of ["ci.yml", "fsf-gates.yml"]) {
     writeIfMissing(cwd, `.github/workflows/${wf}`, readFileSync(join(TEMPLATES, "workflows", wf), "utf8"));
   }
-  steps.push("workflows ci.yml e esteira-gates.yml");
+  steps.push("workflows ci.yml e fsf-gates.yml");
 
   // 6. Dependências e shadcn/ui. Cada passo é idempotente: rodar de novo depois de uma falha completa o que faltou.
   if (!opts["skip-install"]) {
     const install = sh("npm", ["install", "--no-audit", "--no-fund"], cwd);
-    if (!install.ok) return fail(`npm install falhou: ${install.err.slice(-800)}. Rode /esteira:setup de novo para retomar.`);
+    if (!install.ok) return fail(`npm install falhou: ${install.err.slice(-800)}. Rode /fsf:setup de novo para retomar.`);
     steps.push("npm install");
     if (!existsSync(join(cwd, "components.json"))) {
       const init = sh("npx", ["--yes", `shadcn@${VERSIONS.shadcn}`, "init", "-d", "-y"], cwd);
-      if (!init.ok) return fail(`shadcn init falhou: ${init.err.slice(-800)}. Rode /esteira:setup de novo para retomar.`);
+      if (!init.ok) return fail(`shadcn init falhou: ${init.err.slice(-800)}. Rode /fsf:setup de novo para retomar.`);
     }
     const add = sh("npx", ["--yes", `shadcn@${VERSIONS.shadcn}`, "add", ...UI_COMPONENTS, "-y"], cwd);
-    if (!add.ok) return fail(`shadcn add falhou: ${add.err.slice(-800)}. Rode /esteira:setup de novo para retomar.`);
+    if (!add.ok) return fail(`shadcn add falhou: ${add.err.slice(-800)}. Rode /fsf:setup de novo para retomar.`);
     steps.push(`shadcn@${VERSIONS.shadcn} init + ${UI_COMPONENTS.length} componentes`);
   }
 

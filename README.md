@@ -1,46 +1,57 @@
-# esteira
+# Fantastic Software Factory
 
-Esteira de produto e desenvolvimento conduzida por IA — do **discovery ao deploy** — como plugin do [Claude Code](https://claude.com/claude-code).
+A **Fantastic Software Factory** (`fsf`) é uma fábrica de produto e desenvolvimento conduzida por IA — do **discovery ao deploy** — como plugin do [Claude Code](https://claude.com/claude-code).
 
-Você entra com uma ideia bruta. A esteira conduz discovery, PRD, backlog, design system, protótipo, spec, código, testes, review, deploy e release. Você aprova cada etapa num Pull Request.
+Você entra com uma ideia bruta. A fábrica conduz discovery, PRD, backlog, design system, protótipo, spec, código, testes, review, deploy e release. Você aprova cada etapa num Pull Request.
+
+Na linha de produção trabalha o **Mr. Whiz**, o piloto automático: depois que você aprova o protótipo de uma story, ele escreve a spec; depois que você aprova a spec, ele faz o código, os testes e o review no GitHub Actions, cada etapa numa sessão nova.
 
 > 🚧 Em construção. Acompanhe a série no YouTube *(link em breve)*.
 
 ## Instalação
 
 ```
-/plugin install esteira --marketplace alexandredavi/esteira
+/plugin marketplace add alexandredavi/fantastic-software-factory
+/plugin install fsf@fsf
 ```
 
-Os comandos ficam sob o namespace do plugin: `/esteira:status`, `/esteira:discovery` etc.
+Os comandos ficam sob o namespace do plugin: `/fsf:status`, `/fsf:discovery` etc.
+
+### Vindo da esteira
+
+O plugin se chamava **esteira** (`/esteira:*`), e o Mr. Whiz era o **piloto** (`/esteira:piloto`). Para trocar:
+
+1. Troque o plugin: `/plugin uninstall esteira@esteira`, `/plugin marketplace remove esteira`, `/plugin marketplace add alexandredavi/fantastic-software-factory` e `/plugin install fsf@fsf`. Reinicie a sessão.
+2. Em cada produto, rode `/fsf:setup`: ele migra workflows, scripts, regras de lint e a pasta `.esteira/` para os nomes novos e abre um PR.
+3. Renomeie à mão, no GitHub Actions, `ESTEIRA_PILOTO_TOKEN` → `FSF_WHIZ_TOKEN`, `ESTEIRA_AUTOMERGE` → `FSF_AUTOMERGE` e `ESTEIRA_PILOTO_SPEC` → `FSF_WHIZ_SPEC`, e na Vercel `ESTEIRA_MIGRATE` → `FSF_MIGRATE`. O `/fsf:whiz` aponta o que ainda tiver o nome antigo.
 
 ## Etapas
 
 | Comando | O que faz | Artefato |
 |---|---|---|
-| `/esteira:setup` | Monta o app: Next.js + shadcn/ui + regras de lint do DS e das camadas + workflows de CI e de labels | App + `.github/workflows/` + `docs/arquitetura.md` |
-| `/esteira:discovery` | Ideia → problema, persona, concorrentes, proposta de valor | `docs/product/discovery.md` |
-| `/esteira:prd` | Visão e escopo do MVP | `docs/product/prd.md` |
-| `/esteira:backlog` | Épicos e stories com critérios em Gherkin, no GitHub Projects | Issues + `docs/specs/` |
-| `/esteira:design-system` | Identidade, tokens oklch claro/escuro, contraste WCAG verificado, vitrine `/design` | `globals.css` + `docs/design/` |
-| `/esteira:prototipo` | Telas navegáveis com o DS, PR com preview | Código + preview |
-| `/esteira:spec` | Seção Técnica: modelo de dados, regras, contratos, troca dos mocks, plano de testes por AC; registra os padrões de código novos. Com o piloto, roda no Actions depois do merge do protótipo (sem perguntas: as escolhas vão marcadas para "Decisões e riscos"); o merge do PR da spec é sempre seu | `docs/specs/<issue>-<slug>.md` + `docs/arquitetura.md` |
-| `/esteira:dev` | Implementa a Técnica: schema + migração, regras com testes de unidade, server actions, mocks → dados reais | PR `Closes #<issue>` |
-| `/esteira:testes` | Cada AC em Gherkin vira um teste Playwright com o ID no título; a rastreabilidade do CI exige todos | `e2e/<issue>-<slug>.spec.ts` |
-| `/esteira:review` | Revisão numa sessão nova, sem contexto de quem escreveu, com o checklist do revisor (spec × código, dados, segurança, testes, DS, consistência com o código que já existe) + CI e rastreabilidade; achado Importante vira issue; fecha com um veredito de máquina (`bloqueia=sim/nao`). Com o piloto, roda no Actions; o merge é seu ou, com `ESTEIRA_AUTOMERGE=dev`, do piloto | Comentário de review no PR |
-| `/esteira:deploy` | Migração do banco no build da Vercel (só com `ESTEIRA_MIGRATE=1`), runbook, estado dos deploys e rollback | `docs/deploy.md` |
-| `/esteira:release` | release-please: versão e changelog em PT-BR a partir dos títulos dos PRs; o merge do Release PR é seu | `CHANGELOG.md` + tag |
-| `/esteira:piloto` | Piloto automático no GitHub Actions. Merge do protótipo → spec + parecer (o merge da spec é seu; `ESTEIRA_PILOTO_SPEC=manual` desliga). Merge da spec → dev, testes e review, e o merge com `ESTEIRA_AUTOMERGE=dev`. Cada etapa numa sessão nova | `.github/workflows/esteira-piloto.yml` |
-| `/esteira:status` | Status: o que está em cada etapa e o próximo passo | — |
-| `/esteira:retro` | Roda **no repo da esteira**: lê o diário das execuções, agrupa os problemas recorrentes e abre um PR com as correções, cada uma com prova (teste ou eval) | PR no repo `esteira` |
+| `/fsf:setup` | Monta o app: Next.js + shadcn/ui + regras de lint do DS e das camadas + workflows de CI e de labels | App + `.github/workflows/` + `docs/arquitetura.md` |
+| `/fsf:discovery` | Ideia → problema, persona, concorrentes, proposta de valor | `docs/product/discovery.md` |
+| `/fsf:prd` | Visão e escopo do MVP | `docs/product/prd.md` |
+| `/fsf:backlog` | Épicos e stories com critérios em Gherkin, no GitHub Projects | Issues + `docs/specs/` |
+| `/fsf:design-system` | Identidade, tokens oklch claro/escuro, contraste WCAG verificado, vitrine `/design` | `globals.css` + `docs/design/` |
+| `/fsf:prototipo` | Telas navegáveis com o DS, PR com preview | Código + preview |
+| `/fsf:spec` | Seção Técnica: modelo de dados, regras, contratos, troca dos mocks, plano de testes por AC; registra os padrões de código novos. Com o Mr. Whiz, roda no Actions depois do merge do protótipo (sem perguntas: as escolhas vão marcadas para "Decisões e riscos"); o merge do PR da spec é sempre seu | `docs/specs/<issue>-<slug>.md` + `docs/arquitetura.md` |
+| `/fsf:dev` | Implementa a Técnica: schema + migração, regras com testes de unidade, server actions, mocks → dados reais | PR `Closes #<issue>` |
+| `/fsf:testes` | Cada AC em Gherkin vira um teste Playwright com o ID no título; a rastreabilidade do CI exige todos | `e2e/<issue>-<slug>.spec.ts` |
+| `/fsf:review` | Revisão numa sessão nova, sem contexto de quem escreveu, com o checklist do revisor (spec × código, dados, segurança, testes, DS, consistência com o código que já existe) + CI e rastreabilidade; achado Importante vira issue; fecha com um veredito de máquina (`bloqueia=sim/nao`). Com o Mr. Whiz, roda no Actions; o merge é seu ou, com `FSF_AUTOMERGE=dev`, do Mr. Whiz | Comentário de review no PR |
+| `/fsf:deploy` | Migração do banco no build da Vercel (só com `FSF_MIGRATE=1`), runbook, estado dos deploys e rollback | `docs/deploy.md` |
+| `/fsf:release` | release-please: versão e changelog em PT-BR a partir dos títulos dos PRs; o merge do Release PR é seu | `CHANGELOG.md` + tag |
+| `/fsf:whiz` | Mr. Whiz, o piloto automático no GitHub Actions. Merge do protótipo → spec + parecer (o merge da spec é seu; `FSF_WHIZ_SPEC=manual` desliga). Merge da spec → dev, testes e review, e o merge com `FSF_AUTOMERGE=dev`. Cada etapa numa sessão nova | `.github/workflows/fsf-whiz.yml` |
+| `/fsf:status` | Status: o que está em cada etapa e o próximo passo | — |
+| `/fsf:retro` | Roda **no repo da fábrica**: lê o diário das execuções, agrupa os problemas recorrentes e abre um PR com as correções, cada uma com prova (teste ou eval) | PR no repo `alexandredavi/fantastic-software-factory` |
 
 ## Como funciona
 
-- **Todo artefato entra por PR.** O merge é o gate humano; a esteira aplica a label e move o card no GitHub Projects.
+- **Todo artefato entra por PR.** O merge é o gate humano; a fábrica aplica a label e move o card no GitHub Projects.
 - **Critérios de aceite têm ID** (`AC-12.1`) e cada um precisa de um teste. O CI falha se algum ficar descoberto.
 - **O Design System é imposto**: lint barra estilos crus e o review checa o uso de componentes.
 - **A arquitetura é imposta**: o lint barra import fora da camada (domínio sem framework e com o `db` por parâmetro; banco só no domínio), `eslint-disable` não tem efeito em `src/`, o CI barra migração destrutiva e regra de negócio da spec sem teste de unidade, e `docs/arquitetura.md` guarda os padrões que a spec cria e o review cobra.
-- **A esteira aprende com o uso.** Cada etapa deixa uma entrada no [diário](https://github.com/alexandredavi/esteira/issues?q=%22Di%C3%A1rio+da+esteira%22+in%3Atitle): os fatos dos scripts (o que falhou e por quê) e um autorrelato (retrabalho, atritos, desvios, sugestão), sem segredos nem dados pessoais. Repo de produto privado não publica: o diário fica local. `ESTEIRA_DIARIO=0` desliga. O `/esteira:retro` transforma o que se repete em correções.
+- **A fábrica aprende com o uso.** Cada etapa deixa uma entrada no [diário](https://github.com/alexandredavi/fantastic-software-factory/issues?q=%22Di%C3%A1rio+da%22+in%3Atitle): os fatos dos scripts (o que falhou e por quê) e um autorrelato (retrabalho, atritos, desvios, sugestão), sem segredos nem dados pessoais. Repo de produto privado não publica: o diário fica local. `FSF_DIARIO=0` desliga. O `/fsf:retro` transforma o que se repete em correções.
 - **As verificações rodam sem ninguém olhando; a decisão é sua.** Toda verificação nova é automática: teste, regex ou um juiz LLM de uma pergunta só. O `npm test` de todo PR roda o [`scripts/autonomia.test.mjs`](scripts/autonomia.test.mjs), que barra juiz instável capaz de deixar o CI vermelho sozinho (e pedir alguém para rodar de novo), grader que delega a uma pessoa e skill que pergunta sem saber seguir quando ninguém responde. O merge de cada gate continua seu.
 
 Detalhes no [documento de design](docs/design.md).

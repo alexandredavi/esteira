@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { collect, nextStep, readSpecFrontmatter } from "./status.mjs";
 
 function repo({ files = [], gh = null } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "esteira-status-"));
+  const dir = mkdtempSync(join(tmpdir(), "fsf-status-"));
   const git = (...args) => execFileSync("git", args, { cwd: dir, stdio: "ignore" });
   git("init", "-q", "-b", "main");
   git("config", "user.email", "test@example.com");
@@ -23,9 +23,9 @@ function repo({ files = [], gh = null } = {}) {
   if (gh) {
     const fixture = join(dir, "..", `${dir.split(/[\\/]/).pop()}-gh.json`);
     writeFileSync(fixture, JSON.stringify(gh));
-    process.env.ESTEIRA_GH_FIXTURE = fixture;
+    process.env.FSF_GH_FIXTURE = fixture;
   } else {
-    delete process.env.ESTEIRA_GH_FIXTURE;
+    delete process.env.FSF_GH_FIXTURE;
   }
   return dir;
 }
@@ -37,13 +37,13 @@ const ALL = [...BACKLOG, "docs/design/README.md"];
 
 test("repo vazio sugere /setup (episódio 0)", () => {
   const s = collect(repo({ gh: { issues: [], prs: [] } }));
-  assert.equal(s.next.command, "/esteira:setup");
+  assert.equal(s.next.command, "/fsf:setup");
   assert.equal(s.next.action, "run");
 });
 
 test("app montado e nada mais → /discovery", () => {
   const s = collect(repo({ files: ["package.json"], gh: { issues: [], prs: [] } }));
-  assert.equal(s.next.command, "/esteira:discovery");
+  assert.equal(s.next.command, "/fsf:discovery");
 });
 
 test("discovery em PR aberto pede merge, não rodar de novo", () => {
@@ -57,22 +57,22 @@ test("arquivo só no working tree (não commitado) não conta como mergeado", ()
   const dir = repo({ files: ["package.json"], gh: { issues: [], prs: [] } });
   mkdirSync(join(dir, "docs/product"), { recursive: true });
   writeFileSync(join(dir, "docs/product/discovery.md"), "rascunho\n");
-  assert.equal(collect(dir).next.command, "/esteira:discovery");
+  assert.equal(collect(dir).next.command, "/fsf:discovery");
 });
 
 test("discovery e prd prontos, sem stories → /backlog", () => {
   const s = collect(repo({ files: PRODUCT, gh: { issues: [], prs: [] } }));
-  assert.equal(s.next.command, "/esteira:backlog");
+  assert.equal(s.next.command, "/fsf:backlog");
 });
 
 test("sem GitHub, depois do PRD pede para conectar o GitHub (action github, sem comando)", () => {
   const s = nextStep({ app: { merged: true }, discovery: { merged: true }, prd: { merged: true }, designSystem: { merged: false } }, [], false);
   assert.equal(s.action, "github");
   assert.equal(s.command, null);
-  assert.match(s.reason, /\/esteira:backlog/);
+  assert.match(s.reason, /\/fsf:backlog/);
 });
 
-test("nenhum next usa action setup: o nome colide com o comando /esteira:setup", () => {
+test("nenhum next usa action setup: o nome colide com o comando /fsf:setup", () => {
   const casos = [
     [{ app: { merged: false }, discovery: { merged: false }, prd: { merged: false } }, [], false],
     [{ app: { merged: true }, discovery: { merged: true }, prd: { merged: true }, designSystem: { merged: false } }, [], false],
@@ -85,19 +85,19 @@ test("issues criadas mas specs em PR aberto → mergear o PR do backlog", () => 
   const gh = { issues: [story(10)], prs: [{ number: 4, url: "u", headRefName: "docs/backlog", body: "", files: [{ path: "docs/specs/10-timer.md" }] }] };
   const s = collect(repo({ files: PRODUCT, gh }));
   assert.equal(s.next.action, "merge");
-  assert.equal(s.next.command, "/esteira:backlog");
+  assert.equal(s.next.command, "/fsf:backlog");
   assert.equal(s.next.pr.number, 4);
 });
 
 test("issues criadas sem specs nem PR → rodar /backlog de novo", () => {
   const s = collect(repo({ files: PRODUCT, gh: { issues: [story(10)], prs: [] } }));
-  assert.equal(s.next.command, "/esteira:backlog");
+  assert.equal(s.next.command, "/fsf:backlog");
   assert.equal(s.next.action, "run");
 });
 
 test("stories sem design system → /design-system", () => {
   const s = collect(repo({ files: BACKLOG, gh: { issues: [story(10)], prs: [] } }));
-  assert.equal(s.next.command, "/esteira:design-system");
+  assert.equal(s.next.command, "/fsf:design-system");
 });
 
 test("estágios das stories e prioridade do próximo passo", () => {
@@ -107,7 +107,7 @@ test("estágios das stories e prioridade do próximo passo", () => {
   };
   const s = collect(repo({ files: ALL, gh }));
   assert.deepEqual(s.summary, { epics: 1, stories: 4, backlog: 1, designReview: 0, designApproved: 1, specReview: 0, readyForDev: 1, inReview: 0, done: 1 });
-  assert.equal(s.next.command, "/esteira:dev 12");
+  assert.equal(s.next.command, "/fsf:dev 12");
 });
 
 test("PR com Closes # coloca a story em review e review vem primeiro", () => {
@@ -117,7 +117,7 @@ test("PR com Closes # coloca a story em review e review vem primeiro", () => {
   };
   const s = collect(repo({ files: ALL, gh }));
   assert.equal(s.stories.find((x) => x.number === 12).stage, "in-review");
-  assert.equal(s.next.command, "/esteira:review 20");
+  assert.equal(s.next.command, "/fsf:review 20");
 });
 
 test("branch feat/<issue>-slug também liga o PR à story", () => {
@@ -127,10 +127,10 @@ test("branch feat/<issue>-slug também liga o PR à story", () => {
 
 test("tudo concluído → /release", () => {
   const s = collect(repo({ files: ALL, gh: { issues: [story(10, [], "CLOSED")], prs: [] } }));
-  assert.equal(s.next.command, "/esteira:release");
+  assert.equal(s.next.command, "/fsf:release");
 });
 
-const gatePr = (number, stage, stories) => ({ number, url: `u${number}`, headRefName: `design/${stories[0]}-x`, body: `Gate\n\n<!-- esteira:gate stage=${stage} stories=${stories.join(",")} -->`, files: [] });
+const gatePr = (number, stage, stories) => ({ number, url: `u${number}`, headRefName: `design/${stories[0]}-x`, body: `Gate\n\n<!-- fsf:gate stage=${stage} stories=${stories.join(",")} -->`, files: [] });
 
 test("protótipo em PR de gate aberto: story em design-review e o próximo passo é o merge", () => {
   const gh = { issues: [story(10), story(11)], prs: [gatePr(30, "prototipo", [10])] };
@@ -140,7 +140,7 @@ test("protótipo em PR de gate aberto: story em design-review e o próximo passo
   assert.equal(s.stories[1].stage, "backlog");
   assert.equal(s.summary.designReview, 1);
   assert.equal(s.next.action, "merge");
-  assert.equal(s.next.command, "/esteira:prototipo 10");
+  assert.equal(s.next.command, "/fsf:prototipo 10");
   assert.equal(s.next.pr.number, 30);
 });
 
@@ -148,11 +148,11 @@ test("spec em PR de gate aberto: spec-review tem prioridade sobre protótipos pe
   const gh = { issues: [story(10, ["design:approved"]), story(11)], prs: [gatePr(31, "spec", [10]), gatePr(32, "prototipo", [11])] };
   const s = collect(repo({ files: ALL, gh }));
   assert.equal(s.stories[0].stage, "spec-review");
-  assert.equal(s.next.command, "/esteira:spec 10");
+  assert.equal(s.next.command, "/fsf:spec 10");
 });
 
 test("PR de gate não é confundido com PR de dev (não vira in-review)", () => {
-  const pr = { ...gatePr(33, "prototipo", [12]), body: "Closes #12\n<!-- esteira:gate stage=prototipo stories=12 -->" };
+  const pr = { ...gatePr(33, "prototipo", [12]), body: "Closes #12\n<!-- fsf:gate stage=prototipo stories=12 -->" };
   const s = collect(repo({ files: ALL, gh: { issues: [story(12)], prs: [pr] } }));
   assert.equal(s.stories[0].stage, "design-review");
 });
@@ -161,7 +161,7 @@ test("design system em PR aberto pede merge antes do protótipo", () => {
   const gh = { issues: [story(10)], prs: [{ number: 5, url: "u5", headRefName: "design/system", body: "", files: [{ path: "docs/design/README.md" }] }] };
   const s = collect(repo({ files: BACKLOG, gh }));
   assert.equal(s.next.action, "merge");
-  assert.equal(s.next.command, "/esteira:design-system");
+  assert.equal(s.next.command, "/fsf:design-system");
 });
 
 test("revisão F2: PR de revisão do protótipo aberto vence a label design:approved", () => {
@@ -188,7 +188,7 @@ test("F3: specs aprovadas listadas do branch padrão com o status do frontmatter
   assert.deepEqual(s.specs, [{ path: "docs/specs/10-timer.md", issue: 10, slug: "timer", status: "spec" }]);
 });
 
-test("F3: story em review sem teste de aceite no branch do PR → /esteira:testes; com teste → /esteira:review", () => {
+test("F3: story em review sem teste de aceite no branch do PR → /fsf:testes; com teste → /fsf:review", () => {
   const dir = repo({ files: ALL, gh: { issues: [story(12, ["ready-for-dev"])], prs: [{ number: 50, url: "u50", headRefName: "feat/12-timer", body: "Closes #12", files: [] }] } });
   const g = (...a) => execFileSync("git", a, { cwd: dir, stdio: "ignore" });
   g("switch", "-q", "-c", "feat/12-timer");
@@ -196,14 +196,14 @@ test("F3: story em review sem teste de aceite no branch do PR → /esteira:teste
   g("commit", "-qam", "dev sem teste");
   let s = collect(dir);
   assert.equal(s.stories[0].acceptanceTests, false);
-  assert.equal(s.next.command, "/esteira:testes 12");
+  assert.equal(s.next.command, "/fsf:testes 12");
   mkdirSync(join(dir, "e2e"), { recursive: true });
   writeFileSync(join(dir, "e2e/12-timer.spec.ts"), 'test("AC-12.1 — x", () => {});\n');
   g("add", "-A");
   g("commit", "-qm", "testes");
   s = collect(dir);
   assert.equal(s.stories[0].acceptanceTests, true);
-  assert.equal(s.next.command, "/esteira:review 50");
+  assert.equal(s.next.command, "/fsf:review 50");
 });
 
 test("revisão F3: frontmatter com BOM, aspas e comentário; status ausente = null", () => {
@@ -223,36 +223,36 @@ test("revisão F3: só título de test() com o AC conta como teste de aceite no 
   assert.equal(collect(dir).stories[0].acceptanceTests, false);
 });
 
-test("retro 2026-11-29: com o piloto instalado, story pronta para dev → esperar o piloto, não rodar o dev local", () => {
+test("retro 2026-11-29: com o Mr. Whiz instalado, story pronta para dev → esperar o Mr. Whiz, não rodar o dev local", () => {
   const gh = { issues: [story(12, ["spec:approved", "ready-for-dev"])], prs: [] };
   const antes = process.env.GITHUB_WORKFLOW;
   delete process.env.GITHUB_WORKFLOW;
   try {
-    const s = collect(repo({ files: [...ALL, ".github/workflows/esteira-piloto.yml"], gh }));
-    assert.equal(s.piloto, true);
+    const s = collect(repo({ files: [...ALL, ".github/workflows/fsf-whiz.yml"], gh }));
+    assert.equal(s.whiz, true);
     assert.equal(s.next.action, "wait");
     assert.equal(s.next.story, 12);
-    assert.equal(s.next.command, "/esteira:dev 12 --local");
-    assert.match(s.next.reason, /piloto/);
-    // Dentro do próprio piloto (GitHub Actions), o dev segue normalmente.
-    process.env.GITHUB_WORKFLOW = "esteira-piloto";
-    const noPiloto = collect(repo({ files: [...ALL, ".github/workflows/esteira-piloto.yml"], gh }));
-    assert.equal(noPiloto.next.action, "run");
-    assert.equal(noPiloto.next.command, "/esteira:dev 12");
+    assert.equal(s.next.command, "/fsf:dev 12 --local");
+    assert.match(s.next.reason, /Mr. Whiz/);
+    // Dentro do próprio Mr. Whiz (GitHub Actions), o dev segue normalmente.
+    process.env.GITHUB_WORKFLOW = "fsf-whiz";
+    const noWhiz = collect(repo({ files: [...ALL, ".github/workflows/fsf-whiz.yml"], gh }));
+    assert.equal(noWhiz.next.action, "run");
+    assert.equal(noWhiz.next.command, "/fsf:dev 12");
   } finally {
     if (antes === undefined) delete process.env.GITHUB_WORKFLOW; else process.env.GITHUB_WORKFLOW = antes;
   }
 });
 
-test("retro 2026-11-29: sem o piloto, story pronta para dev → /esteira:dev", () => {
+test("retro 2026-11-29: sem o Mr. Whiz, story pronta para dev → /fsf:dev", () => {
   const gh = { issues: [story(12, ["spec:approved", "ready-for-dev"])], prs: [] };
   const s = collect(repo({ files: ALL, gh }));
-  assert.equal(s.piloto, false);
+  assert.equal(s.whiz, false);
   assert.equal(s.next.action, "run");
-  assert.equal(s.next.command, "/esteira:dev 12");
+  assert.equal(s.next.command, "/fsf:dev 12");
 });
 
-// Merge automático (piloto v8): o review do PR de código é da IA, no Actions; a pessoa não roda review à mão.
+// Merge automático (Mr. Whiz v8): o review do PR de código é da IA, no Actions; a pessoa não roda review à mão.
 const SHA = "a".repeat(40);
 const devPr = (extra = {}) => ({ number: 60, url: "u60", headRefName: "feat/12-x", headRefOid: SHA, body: "Closes #12", files: [], ...extra });
 const comTeste = (gh, files = ALL) => {
@@ -266,9 +266,9 @@ const comTeste = (gh, files = ALL) => {
   g("switch", "-q", "main");
   return dir;
 };
-const PILOTO = [...ALL, ".github/workflows/esteira-piloto.yml"];
-const review = (sha, bloqueia, submittedAt = "2026-11-29T17:19:00Z") => ({ body: `## Review\n\n<!-- esteira:review sha=${sha} bloqueia=${bloqueia} -->`, submittedAt });
-const pilotoCommit = { authors: [{ email: "esteira-piloto@users.noreply.github.com" }] };
+const WHIZ = [...ALL, ".github/workflows/fsf-whiz.yml"];
+const review = (sha, bloqueia, submittedAt = "2026-11-29T17:19:00Z") => ({ body: `## Review\n\n<!-- fsf:review sha=${sha} bloqueia=${bloqueia} -->`, submittedAt });
+const whizCommit = { authors: [{ email: "fsf-whiz@users.noreply.github.com" }] };
 
 test("automerge: o veredito vale só para o commit atual do PR, e o review mais recente vence", async () => {
   const { reviewVerdict } = await import("./status.mjs");
@@ -279,71 +279,71 @@ test("automerge: o veredito vale só para o commit atual do PR, e o review mais 
   // revisão de um commit anterior não vale para o commit novo
   assert.equal(reviewVerdict(devPr({ reviews: [review("b".repeat(40), "nao")] })), null);
   // grafia diferente não libera
-  assert.equal(reviewVerdict(devPr({ reviews: [{ body: `<!-- esteira:review sha=${SHA} bloqueia=não -->` }] })), null);
+  assert.equal(reviewVerdict(devPr({ reviews: [{ body: `<!-- fsf:review sha=${SHA} bloqueia=não -->` }] })), null);
 });
 
-test("automerge: com o piloto, PR do piloto ainda sem review → esperar o piloto, não rodar /esteira:review à mão", () => {
-  const gh = { issues: [story(12, ["ready-for-dev"])], prs: [devPr({ commits: [pilotoCommit] })], variables: [{ name: "ESTEIRA_AUTOMERGE", value: "dev" }] };
-  const s = collect(comTeste(gh, PILOTO));
+test("automerge: com o Mr. Whiz, PR do Mr. Whiz ainda sem review → esperar o Mr. Whiz, não rodar /fsf:review à mão", () => {
+  const gh = { issues: [story(12, ["ready-for-dev"])], prs: [devPr({ commits: [whizCommit] })], variables: [{ name: "FSF_AUTOMERGE", value: "dev" }] };
+  const s = collect(comTeste(gh, WHIZ));
   assert.equal(s.automerge, true);
   assert.equal(s.next.action, "wait");
-  assert.equal(s.next.command, "/esteira:piloto 12 review");
+  assert.equal(s.next.command, "/fsf:whiz 12 review");
   assert.match(s.next.reason, /mergeia/);
 });
 
-test("automerge: com o piloto, PR feito à mão sem review → o review roda no Actions (/esteira:piloto N review)", () => {
+test("automerge: com o Mr. Whiz, PR feito à mão sem review → o review roda no Actions (/fsf:whiz N review)", () => {
   const gh = { issues: [story(12, ["ready-for-dev"])], prs: [devPr({ commits: [{ authors: [{ email: "pessoa@example.com" }] }] })] };
-  const s = collect(comTeste(gh, PILOTO));
+  const s = collect(comTeste(gh, WHIZ));
   assert.equal(s.automerge, false);
   assert.equal(s.next.action, "run");
-  assert.equal(s.next.command, "/esteira:piloto 12 review");
+  assert.equal(s.next.command, "/fsf:whiz 12 review");
 });
 
-test("automerge: review com bloqueio → corrigir com /esteira:dev e pedir o review de novo no Actions", () => {
-  const gh = { issues: [story(12, ["ready-for-dev"])], prs: [devPr({ reviews: [review(SHA, "sim")], commits: [pilotoCommit] })] };
-  const s = collect(comTeste(gh, PILOTO));
+test("automerge: review com bloqueio → corrigir com /fsf:dev e pedir o review de novo no Actions", () => {
+  const gh = { issues: [story(12, ["ready-for-dev"])], prs: [devPr({ reviews: [review(SHA, "sim")], commits: [whizCommit] })] };
+  const s = collect(comTeste(gh, WHIZ));
   assert.equal(s.next.action, "run");
-  assert.equal(s.next.command, "/esteira:dev 12");
-  assert.match(s.next.reason, /\/esteira:piloto 12 review/);
+  assert.equal(s.next.command, "/fsf:dev 12");
+  assert.match(s.next.reason, /\/fsf:whiz 12 review/);
 });
 
-test("automerge: review liberou — com ESTEIRA_AUTOMERGE=dev espera o piloto; sem ela, o merge é da pessoa", () => {
-  const prs = [devPr({ reviews: [review(SHA, "nao")], commits: [pilotoCommit] })];
-  const ligado = collect(comTeste({ issues: [story(12, ["ready-for-dev"])], prs, variables: [{ name: "ESTEIRA_AUTOMERGE", value: "dev" }] }, PILOTO));
+test("automerge: review liberou — com FSF_AUTOMERGE=dev espera o Mr. Whiz; sem ela, o merge é da pessoa", () => {
+  const prs = [devPr({ reviews: [review(SHA, "nao")], commits: [whizCommit] })];
+  const ligado = collect(comTeste({ issues: [story(12, ["ready-for-dev"])], prs, variables: [{ name: "FSF_AUTOMERGE", value: "dev" }] }, WHIZ));
   assert.equal(ligado.next.action, "wait");
-  const desligado = collect(comTeste({ issues: [story(12, ["ready-for-dev"])], prs, variables: [{ name: "ESTEIRA_AUTOMERGE", value: "off" }] }, PILOTO));
+  const desligado = collect(comTeste({ issues: [story(12, ["ready-for-dev"])], prs, variables: [{ name: "FSF_AUTOMERGE", value: "off" }] }, WHIZ));
   assert.equal(desligado.automerge, false);
   assert.equal(desligado.next.action, "merge");
   assert.equal(desligado.next.pr.number, 60);
 });
 
-test("automerge: sem o piloto, a variável não liga nada e o review continua sendo o /esteira:review", () => {
-  const gh = { issues: [story(12, ["ready-for-dev"])], prs: [devPr()], variables: [{ name: "ESTEIRA_AUTOMERGE", value: "dev" }] };
+test("automerge: sem o Mr. Whiz, a variável não liga nada e o review continua sendo o /fsf:review", () => {
+  const gh = { issues: [story(12, ["ready-for-dev"])], prs: [devPr()], variables: [{ name: "FSF_AUTOMERGE", value: "dev" }] };
   const s = collect(comTeste(gh));
   assert.equal(s.automerge, false);
-  assert.equal(s.next.command, "/esteira:review 60");
+  assert.equal(s.next.command, "/fsf:review 60");
 });
 
 test("retro 2026-11-29: checagens instaladas no produto (a spec não promete no docs/arquitetura.md o que o CI ainda não faz)", () => {
-  const antigo = repo({ files: [...PRODUCT, "scripts/esteira/traceability.mjs", "eslint.config.mjs"] });
+  const antigo = repo({ files: [...PRODUCT, "scripts/fsf/traceability.mjs", "eslint.config.mjs"] });
   assert.deepEqual(collect(antigo).checagens, { camadas: false, migracoes: false, regras: false });
 
-  const novo = repo({ files: [...PRODUCT, "eslint-rules/esteira-arch.mjs", "scripts/esteira/migracoes.mjs"] });
-  writeFileSync(join(novo, "eslint.config.mjs"), 'import esteiraArch from "./eslint-rules/esteira-arch.mjs";\nexport default [...esteiraArch];\n');
-  mkdirSync(join(novo, "scripts/esteira"), { recursive: true });
-  writeFileSync(join(novo, "scripts/esteira/traceability.mjs"), "export function parseRegras(text) {}\n");
+  const novo = repo({ files: [...PRODUCT, "eslint-rules/fsf-arch.mjs", "scripts/fsf/migracoes.mjs"] });
+  writeFileSync(join(novo, "eslint.config.mjs"), 'import fsfArch from "./eslint-rules/fsf-arch.mjs";\nexport default [...fsfArch];\n');
+  mkdirSync(join(novo, "scripts/fsf"), { recursive: true });
+  writeFileSync(join(novo, "scripts/fsf/traceability.mjs"), "export function parseRegras(text) {}\n");
   assert.deepEqual(collect(novo).checagens, { camadas: true, migracoes: true, regras: true });
 
-  const soArquivo = repo({ files: [...PRODUCT, "eslint-rules/esteira-arch.mjs", "eslint.config.mjs"] });
+  const soArquivo = repo({ files: [...PRODUCT, "eslint-rules/fsf-arch.mjs", "eslint.config.mjs"] });
   assert.equal(collect(soArquivo).checagens.camadas, false, "a regra só vale registrada no eslint.config.mjs");
 });
 
-// Spec pelo piloto (v9): com o protótipo aprovado, o piloto escreve a spec no Actions; o merge do PR da spec é da pessoa.
+// Spec pelo Mr. Whiz (v9): com o protótipo aprovado, o Mr. Whiz escreve a spec no Actions; o merge do PR da spec é da pessoa.
 const WF = (f) => readFileSync(new URL(`../templates/app/workflows/${f}`, import.meta.url), "utf8");
-const comPilotoInstalado = (gh, conteudo) => {
-  const dir = repo({ files: PILOTO, gh });
-  writeFileSync(join(dir, ".github/workflows/esteira-piloto.yml"), conteudo);
-  execFileSync("git", ["commit", "-qam", "piloto"], { cwd: dir, stdio: "ignore" });
+const comWhizInstalado = (gh, conteudo) => {
+  const dir = repo({ files: WHIZ, gh });
+  writeFileSync(join(dir, ".github/workflows/fsf-whiz.yml"), conteudo);
+  execFileSync("git", ["commit", "-qam", "whiz"], { cwd: dir, stdio: "ignore" });
   return dir;
 };
 const semGithubWorkflow = (fn) => {
@@ -352,49 +352,57 @@ const semGithubWorkflow = (fn) => {
   try { return fn(); } finally { if (antes === undefined) delete process.env.GITHUB_WORKFLOW; else process.env.GITHUB_WORKFLOW = antes; }
 };
 
-test("piloto v9: story com protótipo aprovado → esperar o piloto escrever a spec, não rodar /esteira:spec", () => semGithubWorkflow(() => {
+test("Mr. Whiz v9: story com protótipo aprovado → esperar o Mr. Whiz escrever a spec, não rodar /fsf:spec", () => semGithubWorkflow(() => {
   const gh = { issues: [story(12, ["design:approved"])], prs: [] };
-  const s = collect(comPilotoInstalado(gh, WF("esteira-piloto.yml")));
-  assert.equal(s.pilotoSpec, true);
-  assert.equal(s.rodandoNoPiloto, false);
+  const s = collect(comWhizInstalado(gh, WF("fsf-whiz.yml")));
+  assert.equal(s.whizSpec, true);
+  assert.equal(s.rodandoNoWhiz, false);
   assert.equal(s.next.action, "wait");
   assert.equal(s.next.story, 12);
-  assert.equal(s.next.command, "/esteira:spec 12 --local");
-  assert.match(s.next.reason, /piloto/);
+  assert.equal(s.next.command, "/fsf:spec 12 --local");
+  assert.match(s.next.reason, /Mr. Whiz/);
   assert.match(s.next.reason, /merge do PR da spec continua sendo seu/);
 }));
 
-test("piloto v9: dentro do próprio piloto, a spec roda (e o status avisa que ninguém responde)", () => {
+test("Mr. Whiz v9: dentro do próprio Mr. Whiz, a spec roda (e o status avisa que ninguém responde)", () => {
   const antes = process.env.GITHUB_WORKFLOW;
-  process.env.GITHUB_WORKFLOW = "esteira-piloto";
+  process.env.GITHUB_WORKFLOW = "fsf-whiz";
   try {
-    const s = collect(comPilotoInstalado({ issues: [story(12, ["design:approved"])], prs: [] }, WF("esteira-piloto.yml")));
-    assert.equal(s.rodandoNoPiloto, true);
+    const s = collect(comWhizInstalado({ issues: [story(12, ["design:approved"])], prs: [] }, WF("fsf-whiz.yml")));
+    assert.equal(s.rodandoNoWhiz, true);
     assert.equal(s.next.action, "run");
-    assert.equal(s.next.command, "/esteira:spec 12");
+    assert.equal(s.next.command, "/fsf:spec 12");
   } finally {
     if (antes === undefined) delete process.env.GITHUB_WORKFLOW; else process.env.GITHUB_WORKFLOW = antes;
   }
 });
 
-test("piloto v9: ESTEIRA_PILOTO_SPEC=manual ou um piloto v8 (sem a etapa spec) → /esteira:spec à mão", () => semGithubWorkflow(() => {
-  const manual = { issues: [story(12, ["design:approved"])], prs: [], variables: [{ name: "ESTEIRA_PILOTO_SPEC", value: "manual" }] };
-  let s = collect(comPilotoInstalado(manual, WF("esteira-piloto.yml")));
-  assert.equal(s.pilotoSpec, false);
+test("Mr. Whiz v9: FSF_WHIZ_SPEC=manual ou um Mr. Whiz v8 (sem a etapa spec) → /fsf:spec à mão", () => semGithubWorkflow(() => {
+  const manual = { issues: [story(12, ["design:approved"])], prs: [], variables: [{ name: "FSF_WHIZ_SPEC", value: "manual" }] };
+  let s = collect(comWhizInstalado(manual, WF("fsf-whiz.yml")));
+  assert.equal(s.whizSpec, false);
   assert.equal(s.next.action, "run");
-  assert.equal(s.next.command, "/esteira:spec 12");
+  assert.equal(s.next.command, "/fsf:spec 12");
 
-  s = collect(comPilotoInstalado({ issues: [story(12, ["design:approved"])], prs: [] }, WF("legacy/esteira-piloto-v8.yml")));
-  assert.equal(s.piloto, true);
-  assert.equal(s.pilotoSpec, false);
-  assert.equal(s.next.command, "/esteira:spec 12");
+  s = collect(comWhizInstalado({ issues: [story(12, ["design:approved"])], prs: [] }, WF("legacy/fsf-whiz-v8.yml")));
+  assert.equal(s.whiz, true);
+  assert.equal(s.whizSpec, false);
+  assert.equal(s.next.command, "/fsf:spec 12");
 }));
 
-test("piloto v9: PR da spec aberto → o merge é da pessoa, mesmo com o piloto e o merge automático", () => semGithubWorkflow(() => {
-  const gate = { number: 70, url: "u70", headRefName: "docs/spec-12-x", body: "<!-- esteira:gate stage=spec stories=12 -->", files: [{ path: "docs/specs/12-x.md" }] };
-  const gh = { issues: [story(12, ["design:approved"])], prs: [gate], variables: [{ name: "ESTEIRA_AUTOMERGE", value: "dev" }] };
-  const s = collect(comPilotoInstalado(gh, WF("esteira-piloto.yml")));
+test("Mr. Whiz v9: PR da spec aberto → o merge é da pessoa, mesmo com o Mr. Whiz e o merge automático", () => semGithubWorkflow(() => {
+  const gate = { number: 70, url: "u70", headRefName: "docs/spec-12-x", body: "<!-- fsf:gate stage=spec stories=12 -->", files: [{ path: "docs/specs/12-x.md" }] };
+  const gh = { issues: [story(12, ["design:approved"])], prs: [gate], variables: [{ name: "FSF_AUTOMERGE", value: "dev" }] };
+  const s = collect(comWhizInstalado(gh, WF("fsf-whiz.yml")));
   assert.equal(s.stories[0].stage, "spec-review");
   assert.equal(s.next.action, "merge");
-  assert.equal(s.next.command, "/esteira:spec 12");
+  assert.equal(s.next.command, "/fsf:spec 12");
 }));
+
+test("produto montado com os nomes antigos (esteira): o próximo passo é migrar pelo /fsf:setup", () => {
+  const dir = repo({ files: ["package.json", ".github/workflows/esteira-gates.yml"] });
+  const s = collect(dir);
+  assert.equal(s.legado, true);
+  assert.equal(s.next.command, "/fsf:setup");
+  assert.match(s.next.reason, /migrar/);
+});

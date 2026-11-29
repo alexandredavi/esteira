@@ -1,7 +1,7 @@
-// As verificações da esteira rodam sem ninguém olhando: nenhuma mudança pode criar dependência de uma pessoa para
+// As verificações da fábrica rodam sem ninguém olhando: nenhuma mudança pode criar dependência de uma pessoa para
 // ler a saída de um eval, responder uma pergunta ou rodar o CI de novo. A decisão de cada gate continua sendo o
 // merge da pessoa (docs/revisao-assistida.md). Este teste trava isso no `npm test` de todo PR (inclusive os do
-// /esteira:retro).
+// /fsf:retro).
 //
 // 1. Um juiz LLM sozinho não reprova um caso: cada juiz pesa no máximo (1 − threshold do CI) da nota. Um voto
 //    instável não deixa o CI vermelho num PR que não mexeu na skill (o que pedia alguém para rodar de novo).
@@ -91,9 +91,9 @@ function promptDoCaso(caso) {
 }
 
 for (const caso of casos) {
-  const skill = promptDoCaso(caso).match(/\/esteira:([\w-]+)/)?.[1];
+  const skill = promptDoCaso(caso).match(/\/fsf:([\w-]+)/)?.[1];
   if (!skill || !perguntam.includes(skill)) continue;
-  test(`eval ${caso}: roda /esteira:${skill} sem ninguém para responder`, () => {
+  test(`eval ${caso}: roda /fsf:${skill} sem ninguém para responder`, () => {
     assert.match(promptDoCaso(caso), /não vou conseguir responder perguntas/i);
   });
 }

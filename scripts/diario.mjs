@@ -1,19 +1,19 @@
 #!/usr/bin/env node
-// Diário da esteira: cada execução de etapa deixa um registro, e o /esteira:retro usa esses registros para
-// melhorar a própria esteira (PR no repo do plugin, com o merge como gate).
+// Diário da fábrica: cada execução de etapa deixa um registro, e o /fsf:retro usa esses registros para
+// melhorar a própria fábrica (PR no repo do plugin, com o merge como gate).
 //
-// node diario.mjs registrar --etapa dev --resultado ok|parcial|falhou [--story 12] [--relato .esteira/diario/relato.md] [--repo dono/esteira]
-//   Junta os fatos (resultado de cada script da esteira, anotados em .esteira/diario/fatos.jsonl por lib.print)
-//   ao autorrelato da skill, tira segredos e dados pessoais, e comenta na issue do mês do repo da esteira
-//   ("Diário da esteira — AAAA-MM"). Sem acesso a esse repo (ex.: piloto no Actions) ou com o repo do produto
-//   privado, guarda em .esteira/diario/pendentes/ (o piloto sobe essa pasta como artifact).
+// node diario.mjs registrar --etapa dev --resultado ok|parcial|falhou [--story 12] [--relato .fsf/diario/relato.md] [--repo dono/fsf]
+//   Junta os fatos (resultado de cada script da fábrica, anotados em .fsf/diario/fatos.jsonl por lib.print)
+//   ao autorrelato da skill, tira segredos e dados pessoais, e comenta na issue do mês do repo da fábrica
+//   ("Diário da fábrica — AAAA-MM"). Sem acesso a esse repo (ex.: Mr. Whiz no Actions) ou com o repo do produto
+//   privado, guarda em .fsf/diario/pendentes/ (o Mr. Whiz sobe essa pasta como artifact).
 // node diario.mjs pendentes [--repo …]                     → tenta postar o que ficou guardado
 // node diario.mjs coletar [--produto dono/repo] [--pasta dir] [--repo …]
-//   → entradas desde o último retro: comentários das issues abertas do diário, artifacts do piloto do produto
+//   → entradas desde o último retro: comentários das issues abertas do diário, artifacts do Mr. Whiz do produto
 //     e arquivos .md de uma pasta (pendentes de um repo privado).
 // node diario.mjs marcar-retro --ate <ISO> --pr <url> [--repo …] → marca até onde o retro analisou e fecha os meses anteriores
 //
-// ESTEIRA_DIARIO=0 desliga o registro. ESTEIRA_DIARIO_REPO troca o repo da esteira (padrão abaixo).
+// FSF_DIARIO=0 desliga o registro. FSF_DIARIO_REPO troca o repo da fábrica (padrão abaixo).
 
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir, userInfo } from "node:os";
@@ -21,13 +21,13 @@ import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { gh, parseArgs, print } from "./lib.mjs";
 
-export const REPO_PADRAO = "alexandredavi/esteira";
-export const ETAPAS = ["discovery", "prd", "backlog", "setup", "design-system", "prototipo", "spec", "dev", "testes", "review", "deploy", "release", "piloto"];
+export const REPO_PADRAO = "alexandredavi/fantastic-software-factory";
+export const ETAPAS = ["discovery", "prd", "backlog", "setup", "design-system", "prototipo", "spec", "dev", "testes", "review", "deploy", "release", "whiz"];
 export const RESULTADOS = ["ok", "parcial", "falhou"];
 export const SECOES = ["Resultado", "Retrabalho", "Atritos", "Desvios", "Sugestão"];
 const LIMITE_RELATO = 6000;
 const CONFIAVEIS = ["OWNER", "MEMBER", "COLLABORATOR"];
-const DIR = join(".esteira", "diario");
+const DIR = join(".fsf", "diario");
 
 const escaparRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -54,10 +54,13 @@ function safeUser() {
 }
 
 export function tituloDoMes(data = new Date()) {
-  return `Diário da esteira — ${data.toISOString().slice(0, 7)}`;
+  return `Diário da fábrica — ${data.toISOString().slice(0, 7)}`;
 }
 
-const marcador = (attrs) => `<!-- esteira:diario v=1 ${Object.entries(attrs).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => `${k}=${v}`).join(" ")} -->`;
+/** Título de uma issue do diário, inclusive as antigas ("Diário da esteira — AAAA-MM"). */
+const TITULO_RE = /^Diário da (?:fábrica|esteira) — \d{4}-\d{2}$/;
+
+const marcador = (attrs) => `<!-- fsf:diario v=1 ${Object.entries(attrs).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => `${k}=${v}`).join(" ")} -->`;
 
 export function lerFatos(cwd) {
   const f = join(cwd, DIR, "fatos.jsonl");
@@ -89,15 +92,15 @@ export function montarEntrada({ etapa, resultado, story, produto, plugin, onde, 
   if (texto.length > LIMITE_RELATO) texto = texto.slice(0, LIMITE_RELATO) + "\n\n_(relato cortado)_";
 
   const linhas = [
-    marcador({ etapa, resultado, story, plugin, onde: onde === "piloto" ? "piloto" : "local" }),
+    marcador({ etapa, resultado, story, plugin, onde: onde === "whiz" ? "whiz" : "local" }),
     `### ${etapa}${story ? ` · story ${story}` : ""} · ${resultado}`,
     "",
-    `**Produto:** ${produto} · **Plugin:** ${plugin} · **Onde:** ${onde === "piloto" ? "piloto (GitHub Actions)" : "local"}${minutos ? ` · **Duração:** ~${minutos} min` : ""}`,
+    `**Produto:** ${produto} · **Plugin:** ${plugin} · **Onde:** ${onde === "whiz" ? "Mr. Whiz (GitHub Actions)" : "local"}${minutos ? ` · **Duração:** ~${minutos} min` : ""}`,
     "",
     "#### Fatos dos scripts",
     "",
   ];
-  if (porScript.size === 0) linhas.push("_Nenhum script da esteira registrado._");
+  if (porScript.size === 0) linhas.push("_Nenhum script da fábrica registrado._");
   else {
     linhas.push("| Script | Execuções | Falhas |", "|---|---|---|");
     for (const [s, e] of porScript) linhas.push(`| \`${s}\` | ${e.execucoes} | ${e.falhas} |`);
@@ -109,7 +112,7 @@ export function montarEntrada({ etapa, resultado, story, produto, plugin, onde, 
 
 /** Lê uma entrada do diário (comentário ou arquivo pendente) de volta para dados. */
 export function lerEntrada(corpo) {
-  const m = /<!-- esteira:diario v=1 ([^>]*?) -->/.exec(corpo ?? "");
+  const m = /<!-- (?:fsf|esteira):diario v=1 ([^>]*?) -->/.exec(corpo ?? "");
   if (!m) return null;
   const attrs = Object.fromEntries(m[1].split(/\s+/).filter(Boolean).map((p) => { const i = p.indexOf("="); return [p.slice(0, i), p.slice(i + 1)]; }));
   const produto = /\*\*Produto:\*\* ([^·\n]+)/.exec(corpo)?.[1]?.trim() ?? null;
@@ -134,13 +137,15 @@ function versaoDoPlugin() {
 
 const jsonDe = (r) => { try { return r.ok ? JSON.parse(r.out) : null; } catch { return null; } };
 
-/** Acha a issue do mês no repo da esteira, ou cria. */
+/** Acha a issue do mês no repo da fábrica, ou cria. */
 function issueDoMes(cwd, repo, agora) {
   const titulo = tituloDoMes(agora);
-  const lista = jsonDe(gh(cwd, "issue", "list", "--repo", repo, "--state", "all", "--search", `"${titulo}" in:title`, "--json", "number,title,state", "--limit", "20")) ?? [];
-  const achou = lista.find((i) => i.title === titulo);
+  const mes = titulo.slice(-7);
+  const lista = jsonDe(gh(cwd, "issue", "list", "--repo", repo, "--state", "all", "--search", `"Diário da" "${mes}" in:title`, "--json", "number,title,state", "--limit", "20")) ?? [];
+  // A issue do mês pode ter o título antigo ("Diário da esteira"): continua sendo a do mês.
+  const achou = lista.find((i) => TITULO_RE.test(i.title) && i.title.slice(-7) === mes);
   if (achou) return { ok: true, numero: achou.number };
-  const corpo = "Registro automático das execuções da esteira: uma entrada por etapa executada, com os fatos dos scripts e o autorrelato da skill. O `/esteira:retro` lê estas entradas e propõe melhorias num PR.";
+  const corpo = "Registro automático das execuções da fábrica: uma entrada por etapa executada, com os fatos dos scripts e o autorrelato da skill. O `/fsf:retro` lê estas entradas e propõe melhorias num PR.";
   const r = gh(cwd, "issue", "create", "--repo", repo, "--title", titulo, "--body", corpo);
   const numero = Number(/\/issues\/(\d+)/.exec(r.out ?? "")?.[1]);
   return r.ok && numero ? { ok: true, numero } : { ok: false, erro: r.err || r.out || "não deu para criar a issue do diário" };
@@ -149,7 +154,7 @@ function issueDoMes(cwd, repo, agora) {
 function postar(cwd, repo, corpo, agora) {
   const issue = issueDoMes(cwd, repo, agora);
   if (!issue.ok) return { ok: false, erro: issue.erro };
-  const tmp = mkdtempSync(join(tmpdir(), "esteira-diario-"));
+  const tmp = mkdtempSync(join(tmpdir(), "fsf-diario-"));
   try {
     const arquivo = join(tmp, "corpo.md");
     writeFileSync(arquivo, corpo);
@@ -171,7 +176,7 @@ function guardarPendente(cwd, corpo, agora) {
 export function registrar(opts = {}) {
   const cwd = resolve(opts.cwd ?? process.cwd());
   const env = opts.env ?? process.env;
-  if (env.ESTEIRA_DIARIO === "0") return { ok: true, desligado: true, motivo: "ESTEIRA_DIARIO=0" };
+  if (env.FSF_DIARIO === "0") return { ok: true, desligado: true, motivo: "FSF_DIARIO=0" };
   const { etapa, resultado } = opts;
   if (!ETAPAS.includes(etapa)) return { ok: false, error: `--etapa inválida: ${etapa}. Use ${ETAPAS.join(", ")}.` };
   if (!RESULTADOS.includes(resultado)) return { ok: false, error: `--resultado inválido: ${resultado}. Use ok, parcial ou falhou.` };
@@ -180,13 +185,13 @@ export function registrar(opts = {}) {
 
   const relatoPath = resolve(cwd, typeof opts.relato === "string" ? opts.relato : join(DIR, "relato.md"));
   const relato = existsSync(relatoPath) ? readFileSync(relatoPath, "utf8") : "";
-  const avisos = relato ? [] : ["Sem relato: escreva .esteira/diario/relato.md (templates/diario.md) antes de registrar."];
+  const avisos = relato ? [] : ["Sem relato: escreva .fsf/diario/relato.md (templates/diario.md) antes de registrar."];
   const fatos = lerFatos(cwd);
   const agora = opts.agora ?? new Date();
   const repoInfo = jsonDe(gh(cwd, "repo", "view", "--json", "nameWithOwner,visibility"));
   const publico = repoInfo?.visibility === "PUBLIC";
   const corpo = montarEntrada({
-    etapa, resultado, story, plugin: versaoDoPlugin(), onde: env.GITHUB_ACTIONS === "true" ? "piloto" : "local",
+    etapa, resultado, story, plugin: versaoDoPlugin(), onde: env.GITHUB_ACTIONS === "true" ? "whiz" : "local",
     produto: publico ? repoInfo.nameWithOwner : "repo privado", fatos, relato, agora,
   });
 
@@ -194,28 +199,28 @@ export function registrar(opts = {}) {
     rmSync(join(cwd, DIR, "fatos.jsonl"), { force: true });
     if (existsSync(relatoPath) && relatoPath.startsWith(resolve(cwd, DIR))) rmSync(relatoPath, { force: true });
   };
-  const repo = typeof opts.repo === "string" ? opts.repo : env.ESTEIRA_DIARIO_REPO || REPO_PADRAO;
+  const repo = typeof opts.repo === "string" ? opts.repo : env.FSF_DIARIO_REPO || REPO_PADRAO;
   if (!publico) {
     const arquivo = guardarPendente(cwd, corpo, agora);
     limpar();
-    const motivo = repoInfo ? "O repo do produto é privado: o diário não vai para a issue pública da esteira." : "Sem GitHub neste repo: o diário ficou guardado localmente.";
+    const motivo = repoInfo ? "O repo do produto é privado: o diário não vai para a issue pública da fábrica." : "Sem GitHub neste repo: o diário ficou guardado localmente.";
     return { ok: true, postado: false, arquivo, motivo, avisos };
   }
   const r = postar(cwd, repo, corpo, agora);
   if (r.ok) { limpar(); return { ok: true, postado: true, url: r.url, repo, avisos }; }
   const arquivo = guardarPendente(cwd, corpo, agora);
   limpar();
-  return { ok: true, postado: false, arquivo, motivo: `Sem acesso ao repo ${repo} (${sanitizar(r.erro).slice(0, 200)}). No piloto, o diário vai como artifact do Actions.`, avisos };
+  return { ok: true, postado: false, arquivo, motivo: `Sem acesso ao repo ${repo} (${sanitizar(r.erro).slice(0, 200)}). No Mr. Whiz, o diário vai como artifact do Actions.`, avisos };
 }
 
 export function pendentes(opts = {}) {
   const cwd = resolve(opts.cwd ?? process.cwd());
   const dir = join(cwd, DIR, "pendentes");
-  const repo = typeof opts.repo === "string" ? opts.repo : process.env.ESTEIRA_DIARIO_REPO || REPO_PADRAO;
+  const repo = typeof opts.repo === "string" ? opts.repo : process.env.FSF_DIARIO_REPO || REPO_PADRAO;
   const arquivos = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".md")).sort() : [];
   const repoInfo = jsonDe(gh(cwd, "repo", "view", "--json", "nameWithOwner,visibility"));
   if (arquivos.length && repoInfo?.visibility !== "PUBLIC") {
-    return { ok: true, postados: [], restantes: arquivos.length, motivo: "Repo do produto privado (ou sem GitHub): os pendentes ficam locais. Use /esteira:retro com --pasta." };
+    return { ok: true, postados: [], restantes: arquivos.length, motivo: "Repo do produto privado (ou sem GitHub): os pendentes ficam locais. Use /fsf:retro com --pasta." };
   }
   const postados = [];
   for (const f of arquivos) {
@@ -236,10 +241,10 @@ function linhasJson(out) {
 
 export function coletar(opts = {}) {
   const cwd = resolve(opts.cwd ?? process.cwd());
-  const repo = typeof opts.repo === "string" ? opts.repo : process.env.ESTEIRA_DIARIO_REPO || REPO_PADRAO;
-  const lista = jsonDe(gh(cwd, "issue", "list", "--repo", repo, "--state", "open", "--search", '"Diário da esteira" in:title', "--json", "number,title", "--limit", "50"));
+  const repo = typeof opts.repo === "string" ? opts.repo : process.env.FSF_DIARIO_REPO || REPO_PADRAO;
+  const lista = jsonDe(gh(cwd, "issue", "list", "--repo", repo, "--state", "open", "--search", '"Diário da" in:title', "--json", "number,title", "--limit", "50"));
   if (!lista) return { ok: false, error: `Não deu para listar as issues do diário em ${repo} (gh autenticado?).` };
-  const issues = lista.filter((i) => /^Diário da esteira — \d{4}-\d{2}$/.test(i.title));
+  const issues = lista.filter((i) => TITULO_RE.test(i.title));
   const comentarios = [];
   for (const i of issues) {
     const r = gh(cwd, "api", `repos/${repo}/issues/${i.number}/comments`, "--paginate", "--jq", ".[]");
@@ -248,10 +253,10 @@ export function coletar(opts = {}) {
   }
   // A issue é pública: só valem entradas e marcas de quem tem acesso ao repo. O resto é ignorado (e contado).
   const confiavel = (c) => CONFIAVEIS.includes(c.author_association);
-  const ignorados = comentarios.filter((c) => !confiavel(c) && /<!-- esteira:(diario|retro)/.test(c.body ?? "")).length;
+  const ignorados = comentarios.filter((c) => !confiavel(c) && /<!-- (?:fsf|esteira):(diario|retro)/.test(c.body ?? "")).length;
   comentarios.splice(0, comentarios.length, ...comentarios.filter(confiavel));
-  const marcas = comentarios.filter((c) => /<!-- esteira:retro ate=/.test(c.body ?? ""))
-    .map((c) => /<!-- esteira:retro ate=(\S+)/.exec(c.body)[1]).sort();
+  const marcas = comentarios.filter((c) => /<!-- (?:fsf|esteira):retro ate=/.test(c.body ?? ""))
+    .map((c) => /<!-- (?:fsf|esteira):retro ate=(\S+)/.exec(c.body)[1]).sort();
   const desde = typeof opts.desde === "string" ? opts.desde : marcas.at(-1) ?? null;
   const depois = (iso) => !desde || iso > desde;
 
@@ -262,11 +267,11 @@ export function coletar(opts = {}) {
   }
   const avisos = ignorados ? [`${ignorados} comentário(s) com cara de diário, de quem não tem acesso ao repo, foram ignorados.`] : [];
   if (typeof opts.produto === "string") {
-    const runs = linhasJson(gh(cwd, "run", "list", "--repo", opts.produto, "--workflow", "esteira-piloto.yml", "--json", "databaseId,createdAt", "--limit", "30").out);
+    const runs = linhasJson(gh(cwd, "run", "list", "--repo", opts.produto, "--workflow", "fsf-whiz.yml", "--json", "databaseId,createdAt", "--limit", "30").out);
     for (const run of runs.filter((x) => depois(x.createdAt))) {
-      const dir = mkdtempSync(join(tmpdir(), "esteira-retro-"));
+      const dir = mkdtempSync(join(tmpdir(), "fsf-retro-"));
       try {
-        const d = gh(cwd, "run", "download", String(run.databaseId), "--repo", opts.produto, "-n", "esteira-diario", "-D", dir);
+        const d = gh(cwd, "run", "download", String(run.databaseId), "--repo", opts.produto, "-n", "fsf-diario", "-D", dir);
         if (!d.ok) continue;
         for (const f of readdirSync(dir).filter((x) => x.endsWith(".md"))) {
           const e = lerEntrada(readFileSync(join(dir, f), "utf8"));
@@ -298,19 +303,19 @@ export function coletar(opts = {}) {
 
 export function marcarRetro(opts = {}) {
   const cwd = resolve(opts.cwd ?? process.cwd());
-  const repo = typeof opts.repo === "string" ? opts.repo : process.env.ESTEIRA_DIARIO_REPO || REPO_PADRAO;
+  const repo = typeof opts.repo === "string" ? opts.repo : process.env.FSF_DIARIO_REPO || REPO_PADRAO;
   if (typeof opts.ate !== "string" || Number.isNaN(Date.parse(opts.ate))) return { ok: false, error: "--ate precisa da data do campo ate do coletar (ISO)." };
   if (typeof opts.pr !== "string" || !/^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+$/.test(opts.pr)) return { ok: false, error: "--pr precisa da URL do PR do retro." };
   const agora = opts.agora ?? new Date();
-  const corpo = `<!-- esteira:retro ate=${opts.ate} -->\n**Retro feito:** ${opts.pr}\n\nAs entradas até ${opts.ate} foram analisadas. O próximo \`/esteira:retro\` começa daqui.\n`;
+  const corpo = `<!-- fsf:retro ate=${opts.ate} -->\n**Retro feito:** ${opts.pr}\n\nAs entradas até ${opts.ate} foram analisadas. O próximo \`/fsf:retro\` começa daqui.\n`;
   const r = postar(cwd, repo, corpo, agora);
   if (!r.ok) return { ok: false, error: sanitizar(r.erro) };
   // Meses anteriores já analisados: fecha as issues.
   const atual = tituloDoMes(agora);
-  const lista = jsonDe(gh(cwd, "issue", "list", "--repo", repo, "--state", "open", "--search", '"Diário da esteira" in:title', "--json", "number,title", "--limit", "50")) ?? [];
+  const lista = jsonDe(gh(cwd, "issue", "list", "--repo", repo, "--state", "open", "--search", '"Diário da" in:title', "--json", "number,title", "--limit", "50")) ?? [];
   const fechadas = [];
   for (const i of lista) {
-    if (!/^Diário da esteira — \d{4}-\d{2}$/.test(i.title) || i.title >= atual || i.title.slice(-7) > opts.ate.slice(0, 7)) continue;
+    if (!TITULO_RE.test(i.title) || i.title.slice(-7) >= atual.slice(-7) || i.title.slice(-7) > opts.ate.slice(0, 7)) continue;
     if (gh(cwd, "issue", "close", String(i.number), "--repo", repo, "--comment", `Analisado no retro ${opts.pr}.`).ok) fechadas.push(i.number);
   }
   return { ok: true, url: r.url, fechadas };

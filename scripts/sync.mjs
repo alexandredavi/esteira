@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Deixa o working tree no branch padrão atualizado antes de uma etapa ler artefatos aprovados.
 // Ex.: depois de abrir o gate do discovery você fica em docs/discovery; o merge acontece no GitHub;
-// /esteira:prd precisa ler o discovery.md aprovado, da main atual.
+// /fsf:prd precisa ler o discovery.md aprovado, da main atual.
 //
 // node sync.mjs [diretorio] [--to <branch>]  → JSON { ok, synced, blocking, branch, switched, updated, reason }
 // blocking: true quando parou para não perder trabalho (mudanças não commitadas, divergência).

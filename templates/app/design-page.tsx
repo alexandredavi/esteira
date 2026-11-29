@@ -1,6 +1,6 @@
-// Vitrine do Design System — gerada por /esteira:design-system. Rota: /design
+// Vitrine do Design System — gerada por /fsf:design-system. Rota: /design
 // Mostra a assinatura do produto e os tokens e componentes do DS nos temas claro e escuro, lado a lado.
-// Só usa tokens semânticos: a regra esteira-ds/no-raw-styles vale aqui também.
+// Só usa tokens semânticos: a regra fsf-ds/no-raw-styles vale aqui também.
 import type { Metadata } from "next";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +16,7 @@ const PRODUCT = "{{nome_do_produto}}";
 const ASSINATURA = "{{descricao_da_assinatura}}";
 
 // Assinatura: o elemento visual que é só deste produto (docs/design/README.md, seção Direção de arte).
-// O /esteira:design-system troca este bloco pela assinatura de verdade, com dados realistas do domínio.
+// O /fsf:design-system troca este bloco pela assinatura de verdade, com dados realistas do domínio.
 function Assinatura() {
   return (
     <section aria-label="Assinatura" className="flex flex-col gap-2 rounded-xl border bg-card p-6 text-card-foreground">

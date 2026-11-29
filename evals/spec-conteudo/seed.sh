@@ -177,7 +177,7 @@ Uma família sans (Geist). Horas e valores sempre com `tabular-nums`.
 
 ## 7. Regras
 
-- Só tokens semânticos (`bg-primary`, `text-muted-foreground`). O lint `esteira-ds/no-raw-styles` barra o resto.
+- Só tokens semânticos (`bg-primary`, `text-muted-foreground`). O lint `fsf-ds/no-raw-styles` barra o resto.
 EOF
 cat > docs/specs/20-pagina-privacidade.md <<'EOF'
 ---
@@ -189,7 +189,7 @@ status: design
 
 # #20 — Página de privacidade
 
-> Épico: #4 Confiança · Gerado por `/esteira:backlog`. Cada etapa seguinte preenche a sua seção.
+> Épico: #4 Confiança · Gerado por `/fsf:backlog`. Cada etapa seguinte preenche a sua seção.
 
 ## Produto
 
@@ -260,7 +260,7 @@ Divergência: o aviso da tela do timer diz que os registros ficam só neste apar
 
 ## Técnica
 
-<!-- Preenchido por /esteira:spec: modelo de dados, contratos, decisões, riscos técnicos. -->
+<!-- Preenchido por /fsf:spec: modelo de dados, contratos, decisões, riscos técnicos. -->
 
 _Pendente._
 EOF

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { findRawStyleViolations as v } from "../templates/app/eslint-rules/esteira-ds.mjs";
-import config from "../templates/app/eslint-rules/esteira-ds.mjs";
+import { findRawStyleViolations as v } from "../templates/app/eslint-rules/fsf-ds.mjs";
+import config from "../templates/app/eslint-rules/fsf-ds.mjs";
 
 const bad = (s) => v(s).map((x) => x.cls);
 
@@ -34,15 +34,15 @@ test("variantes com colchetes e modificador ! são entendidos", () => {
 });
 
 test("config pronta para o eslint.config.mjs", () => {
-  assert.equal(config.rules["esteira-ds/no-raw-styles"], "error");
+  assert.equal(config.rules["fsf-ds/no-raw-styles"], "error");
   assert.deepEqual(config.ignores, ["src/components/ui/**"]);
-  assert.ok(config.plugins["esteira-ds"].rules["no-raw-styles"].create);
+  assert.ok(config.plugins["fsf-ds"].rules["no-raw-styles"].create);
 });
 
 // Simula o ESLint com nós AST mínimos para cobrir o visitante.
 function lint(visitorName, node) {
   const reports = [];
-  const visitors = config.plugins["esteira-ds"].rules["no-raw-styles"].create({ report: (r) => reports.push(r) });
+  const visitors = config.plugins["fsf-ds"].rules["no-raw-styles"].create({ report: (r) => reports.push(r) });
   visitors[visitorName](node);
   return reports.map((r) => r.messageId + ":" + (r.data.cls ?? r.data.prop));
 }
@@ -95,6 +95,6 @@ test("revisão F2: expressões dentro de template literal e wrappers de TS", () 
 
 test("revisão F2: o arquivo da regra não contém classes com url() (o Tailwind v4 varre o projeto e o build quebra)", async () => {
   const { readFileSync } = await import("node:fs");
-  const src = readFileSync(new URL("../templates/app/eslint-rules/esteira-ds.mjs", import.meta.url), "utf8");
+  const src = readFileSync(new URL("../templates/app/eslint-rules/fsf-ds.mjs", import.meta.url), "utf8");
   assert.doesNotMatch(src, /\[url\(/);
 });

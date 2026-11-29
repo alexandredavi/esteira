@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: spec-conteudo
-description: Story de conteúdo com protótipo aprovado (página de privacidade, sem dado do usuário). /esteira:spec 20 preenche a Técnica sem inventar tabela, regra de domínio nem estados, liga cada afirmação do texto ao código e marca status spec.
+description: Story de conteúdo com protótipo aprovado (página de privacidade, sem dado do usuário). /fsf:spec 20 preenche a Técnica sem inventar tabela, regra de domínio nem estados, liga cada afirmação do texto ao código e marca status spec.
 tags: [retro, spec]
 context:
   scaffold_script: seed.sh
@@ -8,7 +8,7 @@ execution:
   max_turns: 30
   allowed_tools: [Skill, Read, Write, Edit, Glob, Grep, Bash, AskUserQuestion]
   prompt: |
-    /esteira:spec 20
+    /fsf:spec 20
 
     Não vou conseguir responder perguntas agora: siga com o seu desenho.
 graders:

@@ -13,7 +13,7 @@ const ident = (dir) => { g(dir, "config", "user.email", "t@example.com"); g(dir,
 
 // Produto com remoto SEM origin/HEAD (como fica com git init + remote add + push).
 function setup() {
-  const root = mkdtempSync(join(tmpdir(), "esteira-sync-"));
+  const root = mkdtempSync(join(tmpdir(), "fsf-sync-"));
   const bare = join(root, "origin.git");
   execFileSync("git", ["init", "-q", "--bare", "-b", "main", bare]);
   const dev = join(root, "produto");
@@ -38,9 +38,9 @@ function gateAndRemoteMerge({ root, bare, dev }) {
 }
 
 beforeEach(() => {
-  delete process.env.ESTEIRA_NO_FETCH;
-  process.env.ESTEIRA_GH_FIXTURE = join(mkdtempSync(join(tmpdir(), "esteira-fx-")), "gh.json");
-  writeFileSync(process.env.ESTEIRA_GH_FIXTURE, JSON.stringify({ issues: [], prs: [] }));
+  delete process.env.FSF_NO_FETCH;
+  process.env.FSF_GH_FIXTURE = join(mkdtempSync(join(tmpdir(), "fsf-fx-")), "gh.json");
+  writeFileSync(process.env.FSF_GH_FIXTURE, JSON.stringify({ issues: [], prs: [] }));
 });
 
 test("status enxerga o merge feito no GitHub mesmo com a main local desatualizada", () => {
@@ -50,7 +50,7 @@ test("status enxerga o merge feito no GitHub mesmo com a main local desatualizad
   assert.equal(s.defaultBranch, "main");
   assert.equal(s.comparedTo, "origin/main");
   assert.equal(s.artifacts.discovery.merged, true);
-  assert.equal(s.next.command, "/esteira:prd");
+  assert.equal(s.next.command, "/fsf:prd");
 });
 
 test("sync volta do branch de gate para a main e traz o merge", () => {
@@ -99,7 +99,7 @@ test("sync --to volta ao branch do gate para revisar o PR aberto", () => {
 });
 
 test("fora de um repo git o sync não bloqueia", () => {
-  const r = sync(mkdtempSync(join(tmpdir(), "esteira-nogit-")));
+  const r = sync(mkdtempSync(join(tmpdir(), "fsf-nogit-")));
   assert.equal(r.synced, false);
   assert.equal(r.blocking, false);
 });

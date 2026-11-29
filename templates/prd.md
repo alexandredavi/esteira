@@ -1,6 +1,6 @@
 # PRD — {{nome_do_produto}}
 
-> Gerado por `/esteira:prd` em {{data}} a partir de [discovery.md](discovery.md). Aprovado quando o PR deste arquivo é mergeado.
+> Gerado por `/fsf:prd` em {{data}} a partir de [discovery.md](discovery.md). Aprovado quando o PR deste arquivo é mergeado.
 
 ## 1. Visão
 
@@ -20,7 +20,7 @@
 ## 4. Escopo do MVP — capacidades
 
 <!--
-Capacidades, não telas nem tecnologia. Cada capacidade vira um épico no /esteira:backlog.
+Capacidades, não telas nem tecnologia. Cada capacidade vira um épico no /fsf:backlog.
 ID estável CAP-<n>. Liste em ordem de prioridade.
 -->
 

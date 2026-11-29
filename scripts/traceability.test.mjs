@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseSpec, parseTests, analyze, run, parseRegras, checkRegra } from "../templates/app/esteira/traceability.mjs";
+import { parseSpec, parseTests, analyze, run, parseRegras, checkRegra } from "../templates/app/fsf/traceability.mjs";
 
 const spec = (issue, status, acs) => `---\nissue: ${issue}\nepic: 2\nslug: x\nstatus: ${status}\n---\n\n# #${issue}\n\n${acs.map((a) => `#### ${a} — título\n\n\`\`\`gherkin\nCenário: x\n\`\`\``).join("\n\n")}\n`;
 
@@ -43,7 +43,7 @@ test("teste citando AC inexistente falha; tudo coberto passa", () => {
 });
 
 test("run lê docs/specs e e2e/ recursivo num repo", () => {
-  const dir = mkdtempSync(join(tmpdir(), "esteira-trace-"));
+  const dir = mkdtempSync(join(tmpdir(), "fsf-trace-"));
   mkdirSync(join(dir, "docs/specs"), { recursive: true });
   mkdirSync(join(dir, "e2e/sub"), { recursive: true });
   writeFileSync(join(dir, "docs/specs/10-timer.md"), spec(10, "dev", ["AC-10.1", "AC-10.2"]));
@@ -97,7 +97,7 @@ test("revisão F3: spec em dev sem nenhum AC falha (0/0 não é cobertura)", () 
   assert.deepEqual(r.empty, ["y.md"]);
 });
 
-// Seção "Regras de negócio" da spec 8 do Pauta (esteira-dryrun), resumida: o formato que a /esteira:spec escreve.
+// Seção "Regras de negócio" da spec 8 do Pauta (fsf-dryrun), resumida: o formato que a /fsf:spec escreve.
 const TECNICA_PAUTA = `
 ## Técnica
 
@@ -148,7 +148,7 @@ test("regras: export const, export async e export { } valem; describe com crase 
 });
 
 test("regras: run cobra só specs em dev/done e reprova regra sem teste de unidade", () => {
-  const dir = mkdtempSync(join(tmpdir(), "esteira-trace-regras-"));
+  const dir = mkdtempSync(join(tmpdir(), "fsf-trace-regras-"));
   mkdirSync(join(dir, "docs/specs"), { recursive: true });
   mkdirSync(join(dir, "e2e"), { recursive: true });
   mkdirSync(join(dir, "src/lib/domain"), { recursive: true });

@@ -7,4 +7,4 @@
 - [ ] Os critérios cobrem caminho feliz, erro e estado vazio quando fizer sentido
 - [ ] A ordem das issues reflete a prioridade (a primeira story é a próxima a andar)
 
-**Ao mergear:** as stories ficam em *Backlog* e o próximo passo é `/esteira:design-system`.
+**Ao mergear:** as stories ficam em *Backlog* e o próximo passo é `/fsf:design-system`.

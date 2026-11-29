@@ -36,9 +36,9 @@ test("nenhuma skill libera o shadcn com versão solta nem comandos que mudam o p
   }
 });
 
-test("o passo de dev do piloto libera as consultas do shadcn; testes e review não", () => {
-  const wf = read("templates/app/workflows/esteira-piloto.yml");
-  const args = [...wf.matchAll(/prompt: "\/esteira:(\w+)[^\n]*\n\s*claude_args: ([^\n]*)/g)].map(([, etapa, a]) => [etapa, a]);
+test("o passo de dev do Mr. Whiz libera as consultas do shadcn; testes e review não", () => {
+  const wf = read("templates/app/workflows/fsf-whiz.yml");
+  const args = [...wf.matchAll(/prompt: "\/fsf:(\w+)[^\n]*\n\s*claude_args: ([^\n]*)/g)].map(([, etapa, a]) => [etapa, a]);
   const porEtapa = Object.fromEntries(args);
   for (const cmd of ["search", "view", "info"]) assert.ok(porEtapa.dev?.includes(`Bash(npx shadcn@${VERSIONS.shadcn} ${cmd}:*)`), `dev: falta ${cmd}`);
   for (const etapa of ["testes", "review"]) assert.doesNotMatch(porEtapa[etapa] ?? "", /shadcn/, etapa);

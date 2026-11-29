@@ -1,0 +1,62 @@
+name: fsf-gates
+
+# Quando um PR de gate da fábrica é mergeado, aplica nas stories as labels da etapa aprovada.
+# O PR traz o marcador <!-- fsf:gate stage=<etapa> stories=<n,n> --> (escrito por gate.mjs).
+# Com o Mr. Whiz instalado, também o dispara para cada story
+# (label aplicada pelo GITHUB_TOKEN não dispara workflow; workflow_dispatch é a exceção do GitHub):
+# - spec aprovada → Mr. Whiz em modo dev (dev → testes → review → merge automático, se ligado);
+# - protótipo aprovado → Mr. Whiz em modo spec (escreve a spec e dá o parecer; o merge do PR da spec é da pessoa).
+#   Desligado com a variável FSF_WHIZ_SPEC=manual, ou com um Mr. Whiz anterior à v9 (sem o input etapa).
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  issues: write
+  pull-requests: read
+  actions: write
+
+jobs:
+  labels:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Aplicar labels do gate (e disparar o Mr. Whiz)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BODY: ${{ github.event.pull_request.body }}
+          REPO: ${{ github.repository }}
+          WHIZ_SPEC: ${{ vars.FSF_WHIZ_SPEC }}
+        run: |
+          marker=$(printf '%s' "$BODY" | grep -oE '<!-- (fsf|esteira):gate stage=[a-z-]+( stories=[0-9,]+)? -->' | head -n1 || true)
+          if [ -z "$marker" ]; then echo "PR sem marcador de gate da fábrica."; exit 0; fi
+          stage=$(printf '%s' "$marker" | sed -E 's/.*stage=([a-z-]+).*/\1/')
+          stories=$(printf '%s' "$marker" | grep -oE 'stories=[0-9,]+' | cut -d= -f2 | tr ',' ' ' || true)
+          case "$stage" in
+            prototipo) labels="design:approved" ;;
+            spec) labels="spec:approved,ready-for-dev" ;;
+            *) echo "Etapa '$stage' não aplica labels."; exit 0 ;;
+          esac
+          for n in $stories; do
+            echo "#$n ← $labels"
+            gh issue edit "$n" --repo "$REPO" --add-label "$labels"
+          done
+          if ! gh workflow view fsf-whiz.yml --repo "$REPO" >/dev/null 2>&1; then exit 0; fi
+          if [ "$stage" = "spec" ]; then
+            for n in $stories; do
+              echo "Mr. Whiz (dev): story #$n"
+              gh workflow run fsf-whiz.yml --repo "$REPO" -f story="$n"
+            done
+          elif [ "$stage" = "prototipo" ]; then
+            if [ "$WHIZ_SPEC" = "manual" ]; then echo "FSF_WHIZ_SPEC=manual: a spec continua à mão (/fsf:spec)."; exit 0; fi
+            # Mr. Whiz anterior à v9 não tem o input etapa: a spec continua à mão até o /fsf:whiz atualizar o workflow.
+            if ! gh workflow view fsf-whiz.yml --repo "$REPO" --yaml | grep -q 'etapa:'; then
+              echo "::notice::O fsf-whiz.yml instalado não roda a spec (anterior à v9). Rode /fsf:whiz para atualizar."
+              exit 0
+            fi
+            for n in $stories; do
+              echo "Mr. Whiz (spec): story #$n"
+              gh workflow run fsf-whiz.yml --repo "$REPO" -f story="$n" -f etapa=spec
+            done
+          fi

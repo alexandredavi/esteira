@@ -7,7 +7,7 @@ status: spec
 
 # #10 — Iniciar e parar o timer
 
-> Épico: #2 Registro de tempo com timer · Gerado por `/esteira:backlog`. Cada etapa seguinte preenche a sua seção.
+> Épico: #2 Registro de tempo com timer · Gerado por `/fsf:backlog`. Cada etapa seguinte preenche a sua seção.
 
 ## Produto
 
@@ -90,7 +90,7 @@ Cenário: Sem projetos cadastrados
 Card, Button, Select, Input, Label, Badge, Table, Alert, Skeleton. Novos: nenhum.
 
 ### Mocks
-`src/lib/mocks/tempo.ts` — clientes, projetos (com valor/hora) e registros de hoje. O /esteira:dev troca por dados reais.
+`src/lib/mocks/tempo.ts` — clientes, projetos (com valor/hora) e registros de hoje. O /fsf:dev troca por dados reais.
 
 ## Técnica
 
@@ -133,7 +133,7 @@ Hoje `/timer` roda com mocks. Para existir de verdade, entram o schema Drizzle (
 - **Server action** `iniciarTimer(input: { projetoId, descricao? })` → `{ ok: true }` · erros: "Escolha um projeto para iniciar o timer.", "Já existe um timer rodando. Pare-o antes de iniciar outro."
 - **Server action** `pararTimer()` → `{ ok: true, minutos }` ou `{ ok: true, descartado: true }` · erros: "Não há timer rodando." Aviso de descarte: "Registros com menos de 1 minuto são descartados."
 - Ambas validam a entrada no servidor (zod ou equivalente) e chamam `revalidatePath('/timer')`.
-- A hora vem de `src/lib/clock.ts` (`agora()`): hora real; só em dev/teste, com `ESTEIRA_E2E_RELOGIO=1`, respeita o header `x-esteira-agora`.
+- A hora vem de `src/lib/clock.ts` (`agora()`): hora real; só em dev/teste, com `FSF_E2E_RELOGIO=1`, respeita o header `x-fsf-agora`.
 
 ### Troca dos mocks
 | Mock do protótipo | Vira |
@@ -155,14 +155,14 @@ Hoje `/timer` roda com mocks. Para existir de verdade, entram o schema Drizzle (
 | AC | Teste de aceite (`e2e/10-timer-iniciar-parar.spec.ts`) | Como preparar o "Dado" | Unidade (Vitest) |
 |---|---|---|---|
 | AC-10.1 | `AC-10.1 Inicia o timer num projeto`: inicia, vê 00:00:00, projeto e cliente | Cadastra Padaria Sol e Site Institucional pela UI de cadastro | `iniciarTimer` grava o timer; segundo início é recusado; `obterTimerAtivo` devolve projeto e cliente |
-| AC-10.2 | `AC-10.2 Para o timer e gera o registro`: vê registro de 45 min na lista de hoje | Cadastro pela UI; início com header `x-esteira-agora` = agora − 45 min e parada com agora (`page.setExtraHTTPHeaders`) | `pararTimer` com horário fixo: 45 min, `origem = 'timer'`, valor/hora copiado; `listarRegistrosDeHoje` respeita a virada do dia em São Paulo |
+| AC-10.2 | `AC-10.2 Para o timer e gera o registro`: vê registro de 45 min na lista de hoje | Cadastro pela UI; início com header `x-fsf-agora` = agora − 45 min e parada com agora (`page.setExtraHTTPHeaders`) | `pararTimer` com horário fixo: 45 min, `origem = 'timer'`, valor/hora copiado; `listarRegistrosDeHoje` respeita a virada do dia em São Paulo |
 | AC-10.3 | `AC-10.3 Descarta registro com menos de 1 minuto`: sem registro e com o aviso | Mesmo preparo; início com header agora − 30 s, parada com agora | `pararTimer` com 30 s e 59 s: descartado, timer removido; com 60 s: cria 1 min |
 | AC-10.4 | `AC-10.4 Sem projetos cadastrados`: convite para cadastrar | Banco zerado, sem preparo | `listarProjetosParaTimer` vazio |
 
 ### Decisões e riscos
-- **Pré-requisito:** `clientes` e `projetos` estão definidos no mínimo aqui porque nenhuma outra spec existe no repo. Se a story de cadastro definir o schema antes, o `/esteira:dev` reaproveita o dela e não duplica as tabelas.
+- **Pré-requisito:** `clientes` e `projetos` estão definidos no mínimo aqui porque nenhuma outra spec existe no repo. Se a story de cadastro definir o schema antes, o `/fsf:dev` reaproveita o dela e não duplica as tabelas.
 - **Preparo do "Dado" sem acesso ao banco:** o teste cadastra cliente e projeto pela UI da story de cadastro. Se essa UI ainda não existir quando o dev começar, a story fica bloqueada por ela; não crie atalho no banco.
-- **Relógio do servidor:** `page.clock` não alcança o servidor, e esperar 45 min é inviável. O header `x-esteira-agora` só vale com `ESTEIRA_E2E_RELOGIO=1`, que nunca é definido em preview ou produção. O risco é esse caminho vazar para produção; a unidade do `clock.ts` testa que, sem a variável, o header é ignorado.
+- **Relógio do servidor:** `page.clock` não alcança o servidor, e esperar 45 min é inviável. O header `x-fsf-agora` só vale com `FSF_E2E_RELOGIO=1`, que nunca é definido em preview ou produção. O risco é esse caminho vazar para produção; a unidade do `clock.ts` testa que, sem a variável, o header é ignorado.
 - **Um timer por vez:** `timer_ativo` tem linha única (`id = 1`), o que impõe a regra no banco e supõe uso individual. Com multiusuário, a chave passa a ser o usuário.
 - **Minutos truncados:** `floor(segundos / 60)`, então 59 s descarta e 119 s vira 1 min. O PRD (`docs/product/prd.md`) não existe no repo; confirme a regra de arredondamento na revisão.
 - **Cronômetro:** a tela conta com o relógio do navegador a partir do `inicio` vindo do servidor; o valor oficial é sempre o calculado no servidor ao parar.

@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-// Publica o backlog a partir de um plano JSON escrito pela skill /esteira:backlog.
+// Publica o backlog a partir de um plano JSON escrito pela skill /fsf:backlog.
 //
-// node backlog.mjs --plan .esteira/backlog.plan.json [--dry-run] [--project <número> --owner <login>] [--cwd repo]
+// node backlog.mjs --plan .fsf/backlog.plan.json [--dry-run] [--project <número> --owner <login>] [--cwd repo]
 //
 // Ordem: valida o plano → garante labels → cria épicos → cria stories (na ordem = prioridade)
 // → reescreve o corpo das stories com os IDs AC-<issue>.<n> → checklist no épico
 // → (opcional) adiciona ao GitHub Project → escreve docs/specs/<issue>-<slug>.md.
 // Idempotente por título: rodar de novo reaproveita issues existentes.
 // --dry-run: não toca no GitHub; numera as issues de forma simulada (épicos primeiro) e escreve uma
-// prévia em .esteira/specs-preview/ (nunca em docs/specs, para números falsos não irem para o repo).
+// prévia em .fsf/specs-preview/ (nunca em docs/specs, para números falsos não irem para o repo).
 
 import { mkdirSync, readFileSync, writeFileSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -95,7 +95,7 @@ export function renderSpec(story, epic, template) {
 }
 
 const SPECS_DIR = "docs/specs";
-const PREVIEW_DIR = ".esteira/specs-preview";
+const PREVIEW_DIR = ".fsf/specs-preview";
 export const specPath = (story) => `${SPECS_DIR}/${story.number}-${story.slug}.md`;
 const labelNames = (i) => (i.labels ?? []).map((l) => (typeof l === "string" ? l : l.name));
 
@@ -118,7 +118,7 @@ const epicTitle = (e) => `[${e.cap}] ${e.title}`;
 const numberFromUrl = (url) => Number(/\/issues\/(\d+)\s*$/.exec(url ?? "")?.[1]);
 
 function bodyFile(text) {
-  const f = join(mkdtempSync(join(tmpdir(), "esteira-issue-")), "body.md");
+  const f = join(mkdtempSync(join(tmpdir(), "fsf-issue-")), "body.md");
   writeFileSync(f, text);
   return f;
 }
@@ -149,7 +149,7 @@ export function publish(opts) {
       const r = gh(cwd, "label", "create", l.name, "--color", l.color, "--description", l.description, "--force");
       if (!r.ok) warnings.push(`Label ${l.name}: ${r.err}`);
     }
-    // Idempotência: só reaproveita issues da própria esteira (com a label do tipo), nunca uma issue qualquer com o mesmo título.
+    // Idempotência: só reaproveita issues da própria fábrica (com a label do tipo), nunca uma issue qualquer com o mesmo título.
     const existing = {};
     for (const label of ["type:epic", "type:story"]) {
       const listed = gh(cwd, "issue", "list", "--state", "all", "--limit", "1000", "--label", label, "--json", "number,title,url,labels");
@@ -190,7 +190,7 @@ export function publish(opts) {
     }
   }
 
-  // Em dry-run os números são de mentira: a prévia vai para .esteira/specs-preview e nunca para docs/specs.
+  // Em dry-run os números são de mentira: a prévia vai para .fsf/specs-preview e nunca para docs/specs.
   const template = readFileSync(join(PLUGIN, "templates/spec.md"), "utf8");
   const dir = dryRun ? PREVIEW_DIR : SPECS_DIR;
   mkdirSync(join(cwd, dir), { recursive: true });

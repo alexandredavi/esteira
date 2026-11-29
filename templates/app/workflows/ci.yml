@@ -4,7 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
-  # O piloto automático dispara o CI do branch da story: PRs abertos pelo GITHUB_TOKEN não disparam sozinhos.
+  # O Mr. Whiz dispara o CI do branch da story: PRs abertos pelo GITHUB_TOKEN não disparam sozinhos.
   workflow_dispatch:
 
 jobs:
@@ -28,10 +28,10 @@ jobs:
         run: npm run build
       - name: Migrações só aditivas
         run: |
-          if [ -f scripts/esteira/migracoes.mjs ]; then node scripts/esteira/migracoes.mjs; else echo "Checagem de migrações ainda não instalada."; fi
+          if [ -f scripts/fsf/migracoes.mjs ]; then node scripts/fsf/migracoes.mjs; else echo "Checagem de migrações ainda não instalada."; fi
       - name: Rastreabilidade (todo AC tem teste de aceite, toda regra da spec tem teste de unidade)
         run: |
-          if [ -f scripts/esteira/traceability.mjs ]; then node scripts/esteira/traceability.mjs; else echo "Rastreabilidade ainda não instalada."; fi
+          if [ -f scripts/fsf/traceability.mjs ]; then node scripts/fsf/traceability.mjs; else echo "Rastreabilidade ainda não instalada."; fi
       - name: Navegador dos testes de aceite
         if: hashFiles('playwright.config.ts') != ''
         run: npx playwright install --with-deps chromium

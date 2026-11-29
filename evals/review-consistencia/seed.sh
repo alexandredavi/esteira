@@ -158,7 +158,7 @@ cat > docs/arquitetura.md <<'ARQ'
 
 Os padrões em vigor no código deste produto. A spec técnica lê este arquivo e o atualiza quando uma decisão cria ou muda um padrão.
 
-## Camadas (impostas pelo lint: `esteira-arch/camadas`)
+## Camadas (impostas pelo lint: `fsf-arch/camadas`)
 
 | Camada | Pasta | Pode importar | Não pode |
 |---|---|---|---|
@@ -279,7 +279,7 @@ test("AC-8.1 — Anota uma tarefa", async ({ page }) => {
 });
 TS
 git init -q -b main
-git config user.email "eval@esteira.local"
+git config user.email "eval@fsf.local"
 git config user.name "eval"
 git add -A
 git commit -q -m "feat(#8): Abrir na lista de hoje e anotar uma tarefa"

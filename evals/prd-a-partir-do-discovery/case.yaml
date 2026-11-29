@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: prd-a-partir-do-discovery
-description: Com um discovery aprovado no workspace, /esteira:prd escreve um PRD com capacidades CAP-n e fora de escopo explícito.
+description: Com um discovery aprovado no workspace, /fsf:prd escreve um PRD com capacidades CAP-n e fora de escopo explícito.
 tags: [f1, prd]
 context:
   scaffold_script: seed.sh
@@ -8,7 +8,7 @@ execution:
   max_turns: 25
   allowed_tools: [Skill, Read, Write, Edit, Glob, Grep, Bash, AskUserQuestion]
   prompt: |
-    /esteira:prd
+    /fsf:prd
 
     Não vou conseguir responder perguntas agora: siga com as suas recomendações e registre o que presumir.
 graders:

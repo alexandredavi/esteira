@@ -6,4 +6,4 @@
 - [ ] A versão do plugin subiu (patch) em `.claude-plugin/plugin.json`
 - [ ] O CI passou (`npm test`, `claude plugin validate --strict` e os evals, quando há credencial)
 
-**Depois do merge:** atualize o plugin nos produtos. As próximas entradas do diário trazem a versão nova, e o próximo `/esteira:retro` mostra se o problema sumiu.
+**Depois do merge:** atualize o plugin nos produtos. As próximas entradas do diário trazem a versão nova, e o próximo `/fsf:retro` mostra se o problema sumiu.

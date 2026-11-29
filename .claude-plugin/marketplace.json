@@ -1,12 +1,12 @@
 {
-  "name": "esteira",
-  "description": "Marketplace da esteira de desenvolvimento com IA",
+  "name": "fsf",
+  "description": "Marketplace da Fantastic Software Factory, a fábrica de desenvolvimento com IA",
   "owner": { "name": "Alexandre Zanelatto" },
   "plugins": [
     {
-      "name": "esteira",
+      "name": "fsf",
       "source": "./",
-      "description": "Esteira de produto e desenvolvimento conduzida por IA, do discovery ao deploy."
+      "description": "Fantastic Software Factory: fábrica de produto e desenvolvimento conduzida por IA, do discovery ao deploy."
     }
   ]
 }

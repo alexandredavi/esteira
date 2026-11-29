@@ -1,11 +1,11 @@
 ---
 name: spec
-description: Etapa de spec técnica da esteira. Para uma story com protótipo aprovado, escreve a seção Técnica da spec (modelo de dados, regras de negócio, contratos, troca dos mocks, estados reais, plano de testes por critério de aceite) e abre o PR de gate (o merge aplica spec:approved e ready-for-dev). Use quando a pessoa disser "/esteira:spec", "escrever a spec técnica da story #N", "desenhar a implementação", ou quando o /esteira:status indicar esta etapa.
+description: Etapa de spec técnica da fábrica. Para uma story com protótipo aprovado, escreve a seção Técnica da spec (modelo de dados, regras de negócio, contratos, troca dos mocks, estados reais, plano de testes por critério de aceite) e abre o PR de gate (o merge aplica spec:approved e ready-for-dev). Use quando a pessoa disser "/fsf:spec", "escrever a spec técnica da story #N", "desenhar a implementação", ou quando o /fsf:status indicar esta etapa.
 argument-hint: "[número da story — padrão: a próxima com protótipo aprovado]"
 allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Read Write Edit Glob Grep AskUserQuestion Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) ToolSearch mcp__ccd_pr__get_status mcp__ccd_pr__bind_pr mcp__ccd_pr__unbind_pr mcp__ccd_pr__set_monitor Bash(git rev-parse HEAD) PowerShell(git rev-parse HEAD)
 ---
 
-# /esteira:spec
+# /fsf:spec
 
 Você desenha **como** a story será implementada, a partir do que o protótipo aprovado mostra que ela **faz**. O resultado é a seção `## Técnica` da spec, aprovada por **um PR**. Você não escreve código de produção nesta etapa. Responda sempre em PT-BR.
 
@@ -13,7 +13,7 @@ Story pedida: `$ARGUMENTS`
 
 > **Execução:** rode cada comando sozinho, a partir do diretório atual do repo: sem `cd`, `&&`, `;` ou `mkdir`. Comandos compostos pedem aprovação e travam a etapa. Para mudar arquivo, use a ferramenta Edit ou Write, nunca `sed`, `awk` ou redirecionamento.
 
-> **Nunca edite os arquivos do plugin** (tudo em `${CLAUDE_PLUGIN_ROOT}`: scripts, templates e skills). Se um script da esteira falhar, mostre o erro e pare: quem corrige o plugin é quem o mantém, não a etapa.
+> **Nunca edite os arquivos do plugin** (tudo em `${CLAUDE_PLUGIN_ROOT}`: scripts, templates e skills). Se um script da fábrica falhar, mostre o erro e pare: quem corrige o plugin é quem o mantém, não a etapa.
 
 ## 0. Pré-checagem
 
@@ -24,25 +24,25 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs .
 node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .
 ```
 
-- `sync` com `blocking: true` → mostre o `reason` e pergunte antes de seguir. No piloto (`rodandoNoPiloto: true`), não há a quem perguntar: pare com o `reason` (registre o diário com `--resultado falhou`).
-- Story: o número em `$ARGUMENTS`; ou, se o `next.command` for `/esteira:spec <n>`, esse `<n>`.
-- `next.action` = `wait` para esta story → **o piloto já escreve esta spec** no GitHub Actions. Sem `--local` em `$ARGUMENTS`, diga isso, mostre o `next.reason` e **pare** (sem diário): rodar aqui ao mesmo tempo duplica o trabalho e os dois brigam pelo mesmo branch. Com `--local` (o piloto não rodou ou falhou), siga.
-- `rodandoNoPiloto: true` → esta execução é o piloto, no GitHub Actions: siga a seção **Sem como perguntar** abaixo durante toda a etapa.
+- `sync` com `blocking: true` → mostre o `reason` e pergunte antes de seguir. No Mr. Whiz (`rodandoNoWhiz: true`), não há a quem perguntar: pare com o `reason` (registre o diário com `--resultado falhou`).
+- Story: o número em `$ARGUMENTS`; ou, se o `next.command` for `/fsf:spec <n>`, esse `<n>`.
+- `next.action` = `wait` para esta story → **o Mr. Whiz já escreve esta spec** no GitHub Actions. Sem `--local` em `$ARGUMENTS`, diga isso, mostre o `next.reason` e **pare** (sem diário): rodar aqui ao mesmo tempo duplica o trabalho e os dois brigam pelo mesmo branch. Com `--local` (o Mr. Whiz não rodou ou falhou), siga.
+- `rodandoNoWhiz: true` → esta execução é o Mr. Whiz, no GitHub Actions: siga a seção **Sem como perguntar** abaixo durante toda a etapa.
 - Em `specs[]`, encontre a spec da story. O `status` dela (no branch padrão) diz o que já foi aprovado:
   - `design` → protótipo aprovado: siga.
-  - `backlog` → falta o protótipo. Diga para rodar `/esteira:prototipo <n>` e pare.
+  - `backlog` → falta o protótipo. Diga para rodar `/fsf:prototipo <n>` e pare.
   - `spec`, `dev` ou `done` → esta etapa já passou. Diga isso e pare.
-  - `status` ausente (`null`, spec anterior à esteira F3) → use o estágio da story em `stories[]`: `design-approved` vale como `design`.
+  - `status` ausente (`null`, spec anterior à fábrica F3) → use o estágio da story em `stories[]`: `design-approved` vale como `design`.
 - Se a story estiver em `spec-review` em `stories[]` → já há PR aberto. Para revisar: `node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs . --to docs/spec-<n>-<slug>`, ajuste e rode o passo 4 de novo.
 
-### Sem como perguntar (o piloto)
+### Sem como perguntar (o Mr. Whiz)
 
-No piloto (`rodandoNoPiloto: true`) ninguém responde. Vale o mesmo num modo não interativo, ou quando a ferramenta AskUserQuestion falha. **Não pergunte nada** à pessoa, nem com a ferramenta nem no texto, e não espere resposta: **não pare**. É o mesmo jeito do `/esteira:dev` no piloto, que vai até o fim sozinho, e o gate continua humano, porque o PR da spec só entra com o merge da pessoa.
+No Mr. Whiz (`rodandoNoWhiz: true`) ninguém responde. Vale o mesmo num modo não interativo, ou quando a ferramenta AskUserQuestion falha. **Não pergunte nada** à pessoa, nem com a ferramenta nem no texto, e não espere resposta: **não pare**. É o mesmo jeito do `/fsf:dev` no Mr. Whiz, que vai até o fim sozinho, e o gate continua humano, porque o PR da spec só entra com o merge da pessoa.
 
 - Toda escolha que você perguntaria (modelo de dados, nome ou formato de um contrato, arredondamento, limite, o que fazer com um dado antigo, um estado adiado) segue **a sua recomendação**, a que mais respeita o PRD, o protótipo aprovado e os padrões de `docs/arquitetura.md`.
-- Cada uma vira uma linha em **Decisões e riscos** com a marca `(escolha do piloto)`: `- <decisão> (escolha do piloto) — <motivo>; alternativa: <a outra opção e o que mudaria>`. A marca diz à pessoa e ao parecer do `/esteira:review` o que ninguém confirmou. Escolha que só segue o padrão de `docs/arquitetura.md` não leva a marca.
-- No `--summary` do gate, diga quantas escolhas do piloto a spec tem (ex.: `3 escolhas do piloto em Decisões e riscos`).
-- Se faltar informação que nenhuma recomendação cobre (o PRD e o protótipo se contradizem, por exemplo), escolha o caminho mais conservador, registre como `(escolha do piloto)` e abra o PR do mesmo jeito: a pessoa decide no merge.
+- Cada uma vira uma linha em **Decisões e riscos** com a marca `(escolha do Mr. Whiz)`: `- <decisão> (escolha do Mr. Whiz) — <motivo>; alternativa: <a outra opção e o que mudaria>`. A marca diz à pessoa e ao parecer do `/fsf:review` o que ninguém confirmou. Escolha que só segue o padrão de `docs/arquitetura.md` não leva a marca.
+- No `--summary` do gate, diga quantas escolhas do Mr. Whiz a spec tem (ex.: `3 escolhas do Mr. Whiz em Decisões e riscos`).
+- Se faltar informação que nenhuma recomendação cobre (o PRD e o protótipo se contradizem, por exemplo), escolha o caminho mais conservador, registre como `(escolha do Mr. Whiz)` e abra o PR do mesmo jeito: a pessoa decide no merge.
 
 Leia com a ferramenta **Read**:
 
@@ -50,12 +50,12 @@ Leia com a ferramenta **Read**:
 - `docs/product/prd.md` (regras de negócio da capacidade).
 - O código do protótipo citado na seção Design: rotas, `src/lib/types/*` e `src/lib/mocks/*`.
 - `src/db/schema.ts`, se já existir, e a seção Técnica das outras specs com status `spec`, `dev` ou `done`, para manter o modelo de dados coerente entre stories.
-- `docs/arquitetura.md`: as camadas e os **padrões em vigor** no código (formato de resultado do domínio, como a action avisa a tela, de onde vêm os tipos, como a tela mostra erro). Se não existir (produto anterior a ele), crie-o com a ferramenta Write a partir de `${CLAUDE_PLUGIN_ROOT}/templates/arquitetura.md` e preencha "Padrões desta aplicação" com o que o código e as "Notas de implementação" das specs já mostram. O template diz o que o lint e o CI barram; confira no `checagens` do `status.mjs` do passo 0 e **não afirme o que o produto ainda não faz**: com `camadas: false`, troque "(impostas pelo lint: `esteira-arch/camadas`)" por "(o lint `esteira-arch/camadas` chega no próximo `/esteira:dev`)"; com `migracoes: false` ou `regras: false`, troque o "O CI barra (…)" da linha correspondente por "O CI passa a barrar no próximo `/esteira:dev` (…)". O `ensure` do dev instala essas checagens.
+- `docs/arquitetura.md`: as camadas e os **padrões em vigor** no código (formato de resultado do domínio, como a action avisa a tela, de onde vêm os tipos, como a tela mostra erro). Se não existir (produto anterior a ele), crie-o com a ferramenta Write a partir de `${CLAUDE_PLUGIN_ROOT}/templates/arquitetura.md` e preencha "Padrões desta aplicação" com o que o código e as "Notas de implementação" das specs já mostram. O template diz o que o lint e o CI barram; confira no `checagens` do `status.mjs` do passo 0 e **não afirme o que o produto ainda não faz**: com `camadas: false`, troque "(impostas pelo lint: `fsf-arch/camadas`)" por "(o lint `fsf-arch/camadas` chega no próximo `/fsf:dev`)"; com `migracoes: false` ou `regras: false`, troque o "O CI barra (…)" da linha correspondente por "O CI passa a barrar no próximo `/fsf:dev` (…)". O `ensure` do dev instala essas checagens.
 - `AGENTS.md` (regras da versão do Next instalada).
 
 ## 1. Desenhar
 
-A arquitetura da esteira (não mude sem registrar em "Decisões"):
+A arquitetura da fábrica (não mude sem registrar em "Decisões"):
 
 - **Next.js 16 App Router** com Cache Components: leitura de dados em server components dentro de `<Suspense>`; escrita por **server actions** (`src/app/<rota>/actions.ts`).
 - **Banco:** Drizzle + Postgres. Em dev, testes e CI é o PGlite, em memória; em preview e produção é o Neon. O schema fica em `src/db/schema.ts` e as migrações são geradas por `npm run db:generate`.
@@ -64,7 +64,7 @@ A arquitetura da esteira (não mude sem registrar em "Decisões"):
 - **Valores em dinheiro** em centavos (inteiro). **Datas** em UTC no banco, exibidas em `America/Sao_Paulo`.
 - **Mensagens** de erro e validação em PT-BR, no tom do DS.
 
-As camadas são impostas pelo lint (`esteira-arch/camadas`, e um `eslint-disable` não tem efeito em `src/`): o domínio não importa `next`, `react`, rotas nem telas, e só recebe o `db` por parâmetro; `drizzle-orm` e `@/db/schema` só aparecem no domínio e em `src/db`. Portanto **toda consulta ao banco é uma função de domínio**, inclusive a leitura de uma tela. Desenhe assim, ou o dev não passa no lint.
+As camadas são impostas pelo lint (`fsf-arch/camadas`, e um `eslint-disable` não tem efeito em `src/`): o domínio não importa `next`, `react`, rotas nem telas, e só recebe o `db` por parâmetro; `drizzle-orm` e `@/db/schema` só aparecem no domínio e em `src/db`. Portanto **toda consulta ao banco é uma função de domínio**, inclusive a leitura de uma tela. Desenhe assim, ou o dev não passa no lint.
 
 **Siga os padrões de `docs/arquitetura.md`.** Fazer a mesma coisa de outro jeito cria dois padrões no código. Se o jeito novo for melhor, a decisão vai para "Decisões e riscos" **e** troca a linha em `docs/arquitetura.md`, dizendo o que muda no código antigo.
 
@@ -111,7 +111,7 @@ Troque o conteúdo de `## Técnica` (o comentário e o `_Pendente._`) por:
 Regras:
 
 - **Todo AC** aparece no Plano de testes.
-- A seção Design tem **"Ajuste de teste para a spec técnica"** (o protótipo achou um teste de aceite mais rígido que o AC dele e mostrou a novidade só com `?estado=`) → decida aqui: em Decisões, diga qual asserção do `e2e/` muda, para conferir o que o AC antigo diz no elemento de que ele fala (sem `page.locator("body")` nem `expect(await x.innerText())`, que o lint `esteira-arch/aceite` barra), e que a novidade passa a valer na tela real. O /esteira:dev ajusta o teste e a tela no mesmo PR.
+- A seção Design tem **"Ajuste de teste para a spec técnica"** (o protótipo achou um teste de aceite mais rígido que o AC dele e mostrou a novidade só com `?estado=`) → decida aqui: em Decisões, diga qual asserção do `e2e/` muda, para conferir o que o AC antigo diz no elemento de que ele fala (sem `page.locator("body")` nem `expect(await x.innerText())`, que o lint `fsf-arch/aceite` barra), e que a novidade passa a valer na tela real. O /fsf:dev ajusta o teste e a tela no mesmo PR.
 - **Regras de negócio** sempre no formato `` `nomeDaFuncao(db, …)` em `src/lib/domain/<dominio>.ts` ``: com a story em dev, a rastreabilidade do CI (`npm run trace`) confere que cada função citada assim existe nesse arquivo e tem um `describe("nomeDaFuncao")` no `<dominio>.test.ts` ao lado. Arquivo que não é do domínio (texto fixo de tela, sessão) se cita sem os parênteses da função. Uma função de domínio **sem banco** (ex.: normalizar ou validar um texto que a tela também usa) leva a marca `(pura)` logo depois do arquivo: `` `normalizarTexto(texto)` em `src/lib/domain/<dominio>.ts` (pura) — <regra> (AC-<n>.<k>) ``. O `spec-check` aceita a marca com um aviso para o revisor; sem ela, toda função citada precisa receber o `db` primeiro. Não use a marca em função que consulta o banco.
 - Se a story depende de dados de outra story ainda não implementada (ex.: o timer precisa de projetos), defina aqui o **mínimo** dessas tabelas e diga em Decisões como o teste prepara esses dados.
 - Sem código de produção. Trechos de código só se uma assinatura precisar ficar inequívoca.
@@ -150,21 +150,21 @@ Responda curto:
 - Tabelas novas e alteradas, regras de negócio e server actions
 - Decisões relevantes e os padrões novos ou trocados em `docs/arquitetura.md`
 - A verificação automática: "passou em tudo o que a máquina confere" ou os itens reprovados
-- Link do PR e: "**Revise e mergeie o PR. O merge é o gate**, e a story fica `ready-for-dev`. Para um parecer da IA sobre o que pede julgamento, rode `/esteira:review <PR>` numa sessão nova antes de decidir. Depois do merge, rode `/esteira:dev <n>`." Com o piloto instalado (`piloto: true` no status), troque as duas últimas frases por: "O piloto dá o parecer no PR e, depois do seu merge, roda o dev sozinho."
-- No piloto (`rodandoNoPiloto: true`): liste as escolhas marcadas `(escolha do piloto)` e termine com "O parecer vem a seguir, no mesmo job. **O merge do PR da spec é da pessoa**: o piloto nunca o mergeia."
+- Link do PR e: "**Revise e mergeie o PR. O merge é o gate**, e a story fica `ready-for-dev`. Para um parecer da IA sobre o que pede julgamento, rode `/fsf:review <PR>` numa sessão nova antes de decidir. Depois do merge, rode `/fsf:dev <n>`." Com o Mr. Whiz instalado (`Mr. Whiz: true` no status), troque as duas últimas frases por: "O Mr. Whiz dá o parecer no PR e, depois do seu merge, roda o dev sozinho."
+- No Mr. Whiz (`rodandoNoWhiz: true`): liste as escolhas marcadas `(escolha do Mr. Whiz)` e termine com "O parecer vem a seguir, no mesmo job. **O merge do PR da spec é da pessoa**: o Mr. Whiz nunca o mergeia."
 
 Não rode a próxima etapa.
 
 ## Diário da execução
 
-Faça sempre, **antes da resposta final**, inclusive quando a etapa parou por erro, por falha de um script da esteira ou no meio do caminho. Só pule quando a pré-checagem parou sem fazer nada (ex.: etapa já aprovada, falta uma etapa anterior). O diário é como a esteira aprende: ele vai para uma issue pública do repo da esteira, e o `/esteira:retro` transforma os problemas recorrentes em melhorias.
+Faça sempre, **antes da resposta final**, inclusive quando a etapa parou por erro, por falha de um script da fábrica ou no meio do caminho. Só pule quando a pré-checagem parou sem fazer nada (ex.: etapa já aprovada, falta uma etapa anterior). O diário é como a fábrica aprende: ele vai para uma issue pública do repo da fábrica, e o `/fsf:retro` transforma os problemas recorrentes em melhorias.
 
-1. Escreva `.esteira/diario/relato.md` com a ferramenta **Write**, seguindo `${CLAUDE_PLUGIN_ROOT}/templates/diario.md` (troque os comentários pelo conteúdo). Seja concreto e honesto sobre os tropeços: "deu tudo certo" sem detalhe não ensina nada. **Nunca** escreva segredo, token, senha, URL de banco nem dado pessoal (o script também filtra, mas não conte com isso).
+1. Escreva `.fsf/diario/relato.md` com a ferramenta **Write**, seguindo `${CLAUDE_PLUGIN_ROOT}/templates/diario.md` (troque os comentários pelo conteúdo). Seja concreto e honesto sobre os tropeços: "deu tudo certo" sem detalhe não ensina nada. **Nunca** escreva segredo, token, senha, URL de banco nem dado pessoal (o script também filtra, mas não conte com isso).
 2. Rode:
 
    ```
    node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs registrar --etapa spec --resultado <ok|parcial|falhou> [--story <n>]
    ```
 
-   Os fatos (o resultado de cada script da esteira nesta execução) entram sozinhos.
+   Os fatos (o resultado de cada script da fábrica nesta execução) entram sozinhos.
 3. Na resposta final, uma linha: `Diário: <url>` quando `postado: true`, ou `Diário: guardado em <arquivo> (<motivo>)` quando `postado: false`.

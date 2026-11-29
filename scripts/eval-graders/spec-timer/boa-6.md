@@ -7,7 +7,7 @@ status: spec
 
 # #10 — Iniciar e parar o timer
 
-> Épico: #2 Registro de tempo com timer · Gerado por `/esteira:backlog`. Cada etapa seguinte preenche a sua seção.
+> Épico: #2 Registro de tempo com timer · Gerado por `/fsf:backlog`. Cada etapa seguinte preenche a sua seção.
 
 ## Produto
 
@@ -90,7 +90,7 @@ Cenário: Sem projetos cadastrados
 Card, Button, Select, Input, Label, Badge, Table, Alert, Skeleton. Novos: nenhum.
 
 ### Mocks
-`src/lib/mocks/tempo.ts` — clientes, projetos (com valor/hora) e registros de hoje. O /esteira:dev troca por dados reais.
+`src/lib/mocks/tempo.ts` — clientes, projetos (com valor/hora) e registros de hoje. O /fsf:dev troca por dados reais.
 
 ## Técnica
 

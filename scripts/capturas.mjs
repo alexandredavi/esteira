@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Capturas de tela das rotas do app, para a autocrítica visual do DS e do protótipo.
 //
-// node capturas.mjs --rotas "design,timer?estado=vazio" [--url http://localhost:3000] [--saida .esteira/capturas] [--telas desktop,celular]
+// node capturas.mjs --rotas "design,timer?estado=vazio" [--url http://localhost:3000] [--saida .fsf/capturas] [--telas desktop,celular]
 // (rotas sem a barra inicial, por causa do Git Bash no Windows; "." é a raiz)
 // → JSON { ok, base, pasta, capturas: [{ rota, tela, arquivo, status, erros }], avisos }; exit 1 se não der para capturar.
 //
 // Sem --url, sobe o app já buildado (`next start`, precisa do `npm run build` antes) numa porta livre e derruba no fim.
 // Usa o Chrome ou o Edge da máquina em modo headless, pelo protocolo do DevTools (WebSocket nativo do Node):
-// nenhuma dependência nova no produto. ESTEIRA_BROWSER=<caminho> força um navegador.
+// nenhuma dependência nova no produto. FSF_BROWSER=<caminho> força um navegador.
 // A captura é da página inteira (até 4000 px de altura), depois de o JS rodar.
 
 import { spawn } from "node:child_process";
@@ -162,7 +162,7 @@ export function candidatos(platform, env) {
 
 /** Acha um navegador Chromium. Funções injetáveis para teste. */
 export function acharNavegador({ platform = process.platform, env = process.env, exists = existsSync, which } = {}) {
-  if (env.ESTEIRA_BROWSER) return exists(env.ESTEIRA_BROWSER) ? env.ESTEIRA_BROWSER : null;
+  if (env.FSF_BROWSER) return exists(env.FSF_BROWSER) ? env.FSF_BROWSER : null;
   const achar = which ?? ((nome) => {
     const r = run("which", [nome], process.cwd());
     return r.ok && r.out ? r.out.split("\n")[0] : null;
@@ -273,7 +273,7 @@ async function cdp(wsUrl) {
 
 // itens: [{ rota }] das --rotas e [{ rota, nome, passos }] do --roteiro.
 async function capturar({ base, itens, telas, pasta, navegador }) {
-  const userDataDir = mkdtempSync(join(tmpdir(), "esteira-capturas-"));
+  const userDataDir = mkdtempSync(join(tmpdir(), "fsf-capturas-"));
   const nav = iniciar(navegador, argsDoNavegador({ userDataDir }), {});
   const capturas = [];
   let conexao;
@@ -364,9 +364,9 @@ export async function capturas({ cwd = process.cwd(), rotas: rotasArg, url, said
   const desconhecidas = telas.filter((t) => !TELAS[t]);
   if (desconhecidas.length) return { ok: false, error: `Tela desconhecida: ${desconhecidas.join(", ")}. Use ${Object.keys(TELAS).join(" ou ")}.` };
   const navegador = acharNavegador();
-  if (!navegador) return { ok: false, error: "Nenhum Chrome, Edge ou Chromium encontrado. Instale um deles ou aponte ESTEIRA_BROWSER para o executável." };
+  if (!navegador) return { ok: false, error: "Nenhum Chrome, Edge ou Chromium encontrado. Instale um deles ou aponte FSF_BROWSER para o executável." };
 
-  const pasta = resolve(cwd, saida ?? join(".esteira", "capturas"));
+  const pasta = resolve(cwd, saida ?? join(".fsf", "capturas"));
   mkdirSync(pasta, { recursive: true });
   let app = null;
   try {

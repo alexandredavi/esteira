@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: prototipo-timer
-description: Com DS aprovado e a spec da story 10 no repo, /esteira:prototipo 10 cria telas com mocks e estados, usa só tokens do DS e mapeia todo AC na seção Design da spec.
+description: Com DS aprovado e a spec da story 10 no repo, /fsf:prototipo 10 cria telas com mocks e estados, usa só tokens do DS e mapeia todo AC na seção Design da spec.
 tags: [f2, prototipo]
 context:
   scaffold_script: seed.sh
@@ -8,7 +8,7 @@ execution:
   max_turns: 45
   allowed_tools: [Skill, Read, Write, Edit, Glob, Grep, Bash, AskUserQuestion]
   prompt: |
-    /esteira:prototipo 10
+    /fsf:prototipo 10
 
     Não vou conseguir responder perguntas agora: siga com o seu plano.
 graders:

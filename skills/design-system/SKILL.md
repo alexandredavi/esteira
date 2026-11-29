@@ -1,11 +1,11 @@
 ---
 name: design-system
-description: Etapa de Design System da esteira. A partir do discovery aprovado, define a identidade visual (direção de arte, assinatura, cores em tokens oklch claro/escuro, tipografia, raio), aplica no tema do shadcn em globals.css, verifica o contraste WCAG, gera a vitrine /design e docs/design/README.md, faz a autocrítica visual contra o guia anti-genérico, e abre o PR de gate. Use quando a pessoa disser "/esteira:design-system", "criar o design system", "definir a identidade visual", ou quando o /esteira:status indicar esta etapa.
+description: Etapa de Design System da fábrica. A partir do discovery aprovado, define a identidade visual (direção de arte, assinatura, cores em tokens oklch claro/escuro, tipografia, raio), aplica no tema do shadcn em globals.css, verifica o contraste WCAG, gera a vitrine /design e docs/design/README.md, faz a autocrítica visual contra o guia anti-genérico, e abre o PR de gate. Use quando a pessoa disser "/fsf:design-system", "criar o design system", "definir a identidade visual", ou quando o /fsf:status indicar esta etapa.
 argument-hint: "[orientação de marca, opcional — ex.: 'verde, sóbrio, cantos retos']"
 allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/contrast.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) Bash(npx shadcn@4.23.1 view *) Bash(npx shadcn@4.23.1 search *) Bash(npx shadcn@4.23.1 info *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/contrast.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) PowerShell(npx shadcn@4.23.1 view *) PowerShell(npx shadcn@4.23.1 search *) PowerShell(npx shadcn@4.23.1 info *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs *) Read Write Edit Glob Grep AskUserQuestion Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) ToolSearch mcp__ccd_pr__get_status mcp__ccd_pr__bind_pr mcp__ccd_pr__unbind_pr mcp__ccd_pr__set_monitor Bash(git rev-parse HEAD) PowerShell(git rev-parse HEAD) Bash(npm ci) PowerShell(npm ci) Bash(npx playwright install chromium) PowerShell(npx playwright install chromium) Bash(CI=1 npm run test:e2e)
 ---
 
-# /esteira:design-system
+# /fsf:design-system
 
 Você define o Design System do produto em cima do shadcn/ui: **só os valores dos tokens mudam**, e a estrutura gerada pelo shadcn fica intacta. O resultado é aprovado por **um PR**. Responda sempre em PT-BR.
 
@@ -13,7 +13,7 @@ Orientação de marca: `$ARGUMENTS`
 
 > **Execução:** rode cada comando sozinho, a partir do diretório atual do repo: sem `cd`, `&&`, `;` ou `mkdir` (a ferramenta Write já cria as pastas). Comandos compostos pedem aprovação e travam a etapa. Para mudar arquivo, use a ferramenta Edit ou Write, nunca `sed`, `awk` ou redirecionamento.
 
-> **Nunca edite os arquivos do plugin** (tudo em `${CLAUDE_PLUGIN_ROOT}`: scripts, templates e skills). Se um script da esteira falhar, mostre o erro e pare: quem corrige o plugin é quem o mantém, não a etapa.
+> **Nunca edite os arquivos do plugin** (tudo em `${CLAUDE_PLUGIN_ROOT}`: scripts, templates e skills). Se um script da fábrica falhar, mostre o erro e pare: quem corrige o plugin é quem o mantém, não a etapa.
 
 ## 0. Pré-checagem
 
@@ -25,7 +25,7 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .
 ```
 
 - `sync` com `blocking: true` → mostre o `reason` e pergunte antes de seguir.
-- `artifacts.app.merged` é `false` → falta o app. Mostre o `next` (`/esteira:setup`) e **pare**.
+- `artifacts.app.merged` é `false` → falta o app. Mostre o `next` (`/fsf:setup`) e **pare**.
 - `artifacts.discovery.merged` é `false` → a identidade depende do discovery. Mostre o `next` e pare.
 - `artifacts.designSystem.merged` é `true` → já aprovado. Mostre o `next` e pare.
 - `artifacts.designSystem.pendingPr` → pergunte se é para revisar. Para revisar: `node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs . --to design/system`, ajuste e rode os passos 6 e 7 de novo.
@@ -127,20 +127,20 @@ Responda curto:
 - Autocrítica visual: o que foi achado e mudado
 - Contraste: menor razão no claro e no escuro
 - Como ver: a rota `/design` no preview do PR ou em `npm run dev`
-- Link do PR e: "**Revise e mergeie o PR. O merge é o gate.** Depois, rode `/esteira:prototipo`."
+- Link do PR e: "**Revise e mergeie o PR. O merge é o gate.** Depois, rode `/fsf:prototipo`."
 
 Não rode a próxima etapa.
 
 ## Diário da execução
 
-Faça sempre, **antes da resposta final**, inclusive quando a etapa parou por erro, por falha de um script da esteira ou no meio do caminho. Só pule quando a pré-checagem parou sem fazer nada (ex.: etapa já aprovada, falta uma etapa anterior). O diário é como a esteira aprende: ele vai para uma issue pública do repo da esteira, e o `/esteira:retro` transforma os problemas recorrentes em melhorias.
+Faça sempre, **antes da resposta final**, inclusive quando a etapa parou por erro, por falha de um script da fábrica ou no meio do caminho. Só pule quando a pré-checagem parou sem fazer nada (ex.: etapa já aprovada, falta uma etapa anterior). O diário é como a fábrica aprende: ele vai para uma issue pública do repo da fábrica, e o `/fsf:retro` transforma os problemas recorrentes em melhorias.
 
-1. Escreva `.esteira/diario/relato.md` com a ferramenta **Write**, seguindo `${CLAUDE_PLUGIN_ROOT}/templates/diario.md` (troque os comentários pelo conteúdo). Seja concreto e honesto sobre os tropeços: "deu tudo certo" sem detalhe não ensina nada. **Nunca** escreva segredo, token, senha, URL de banco nem dado pessoal (o script também filtra, mas não conte com isso).
+1. Escreva `.fsf/diario/relato.md` com a ferramenta **Write**, seguindo `${CLAUDE_PLUGIN_ROOT}/templates/diario.md` (troque os comentários pelo conteúdo). Seja concreto e honesto sobre os tropeços: "deu tudo certo" sem detalhe não ensina nada. **Nunca** escreva segredo, token, senha, URL de banco nem dado pessoal (o script também filtra, mas não conte com isso).
 2. Rode:
 
    ```
    node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs registrar --etapa design-system --resultado <ok|parcial|falhou> [--story <n>]
    ```
 
-   Os fatos (o resultado de cada script da esteira nesta execução) entram sozinhos.
+   Os fatos (o resultado de cada script da fábrica nesta execução) entram sozinhos.
 3. Na resposta final, uma linha: `Diário: <url>` quando `postado: true`, ou `Diário: guardado em <arquivo> (<motivo>)` quando `postado: false`.

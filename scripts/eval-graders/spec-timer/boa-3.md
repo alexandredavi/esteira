@@ -7,7 +7,7 @@ status: spec
 
 # #10 — Iniciar e parar o timer
 
-> Épico: #2 Registro de tempo com timer · Gerado por `/esteira:backlog`. Cada etapa seguinte preenche a sua seção.
+> Épico: #2 Registro de tempo com timer · Gerado por `/fsf:backlog`. Cada etapa seguinte preenche a sua seção.
 
 ## Produto
 
@@ -90,7 +90,7 @@ Cenário: Sem projetos cadastrados
 Card, Button, Select, Input, Label, Badge, Table, Alert, Skeleton. Novos: nenhum.
 
 ### Mocks
-`src/lib/mocks/tempo.ts` — clientes, projetos (com valor/hora) e registros de hoje. O /esteira:dev troca por dados reais.
+`src/lib/mocks/tempo.ts` — clientes, projetos (com valor/hora) e registros de hoje. O /fsf:dev troca por dados reais.
 
 ## Técnica
 
@@ -177,5 +177,5 @@ A validação do input usa um schema na action; as regras ficam no domínio. A a
 - `minutos` é truncado (`floor`) — 59 s descarta e 60 s vale 1 min, como diz a regra de "menos de 1 minuto".
 - O `agora` entra por parâmetro nas funções de domínio — a regra de tempo roda no servidor, onde o `page.clock` não alcança. Os 45 min do AC-10.2 e a virada do dia são verificados em teste de unidade; o teste de aceite do AC-10.2 usa 61 s de tempo real (precisa de `test.setTimeout` maior).
 - O cronômetro do cliente usa o `inicio` do servidor e o `agora` devolvido na leitura, para não depender do relógio do aparelho — no AC-10.1 o texto bate com `00:00:0x`, não com `00:00:00` exato.
-- Dependência: os testes de aceite preparam cliente e projeto pela UI das stories de cadastro, e o teste não acessa o banco. Se essas stories ainda não estiverem implementadas ao rodar `/esteira:dev 10`, o dev deve parar e avisar, em vez de criar um atalho de seed. As rotas de cadastro (o link do convite do AC-10.4) vêm dessas stories; este desenho assume `/clientes` e `/projetos`, e o dev confirma os caminhos lá.
+- Dependência: os testes de aceite preparam cliente e projeto pela UI das stories de cadastro, e o teste não acessa o banco. Se essas stories ainda não estiverem implementadas ao rodar `/fsf:dev 10`, o dev deve parar e avisar, em vez de criar um atalho de seed. As rotas de cadastro (o link do convite do AC-10.4) vêm dessas stories; este desenho assume `/clientes` e `/projetos`, e o dev confirma os caminhos lá.
 - O protótipo (`src/lib/mocks/tempo.ts` e a rota `/timer`) e o `docs/product/prd.md` não estavam no repo ao escrever esta spec; o desenho partiu da seção Design, dos critérios de aceite e de `src/lib/types/tempo.ts`. Revise com atenção as regras de negócio do PRD no PR.

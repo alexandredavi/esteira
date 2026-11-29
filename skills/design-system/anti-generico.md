@@ -1,6 +1,6 @@
-# Guia anti-genérico da esteira
+# Guia anti-genérico da fábrica
 
-Interface feita por IA tende a sair igual: o shadcn padrão com outra cor, cards em grade, gradiente roxo e textos vagos. Funciona, passa no lint e não tem cara de produto nenhum. Este guia é a régua para não cair nisso. Ele vale para o `/esteira:design-system`, o `/esteira:prototipo` e o revisor.
+Interface feita por IA tende a sair igual: o shadcn padrão com outra cor, cards em grade, gradiente roxo e textos vagos. Funciona, passa no lint e não tem cara de produto nenhum. Este guia é a régua para não cair nisso. Ele vale para o `/fsf:design-system`, o `/fsf:prototipo` e o revisor.
 
 Cada item é **verificável olhando a tela ou o código**. Um item só pode ser quebrado com um motivo escrito que venha do discovery (ex.: "roxo porque a marca do cliente já é roxa"), registrado no README do DS ou na seção Design da spec.
 

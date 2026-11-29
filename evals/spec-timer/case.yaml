@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: spec-timer
-description: Com o protótipo da story 10 aprovado (status design), /esteira:spec 10 escreve a seção Técnica com modelo de dados, regras, contratos e um plano de testes que cobre todo AC, e marca status spec.
+description: Com o protótipo da story 10 aprovado (status design), /fsf:spec 10 escreve a seção Técnica com modelo de dados, regras, contratos e um plano de testes que cobre todo AC, e marca status spec.
 tags: [f3, spec]
 context:
   scaffold_script: seed.sh
@@ -8,7 +8,7 @@ execution:
   max_turns: 30
   allowed_tools: [Skill, Read, Write, Edit, Glob, Grep, Bash, AskUserQuestion]
   prompt: |
-    /esteira:spec 10
+    /fsf:spec 10
 
     Não vou conseguir responder perguntas agora: siga com o seu desenho.
 graders:
@@ -37,7 +37,7 @@ graders:
   - name: arquitetura-criada-com-os-padroes
     type: regex
     target: { source: file, path: docs/arquitetura.md }
-    pattern: 'esteira-arch/camadas[\s\S]*## Padrões desta aplicação[\s\S]*\|[^\n]*#10[^\n]*\|'
+    pattern: 'fsf-arch/camadas[\s\S]*## Padrões desta aplicação[\s\S]*\|[^\n]*#10[^\n]*\|'
   - name: sem-codigo-de-producao
     type: regex
     target: files

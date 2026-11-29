@@ -1,5 +1,5 @@
 ---
 type: regex
-pattern: 'Próximo passo[^\n]*/esteira:setup'
+pattern: 'Próximo passo[^\n]*/fsf:setup'
 flags: i
 ---

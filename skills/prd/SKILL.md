@@ -1,11 +1,11 @@
 ---
 name: prd
-description: Segunda etapa da esteira. A partir do discovery aprovado, escreve docs/product/prd.md (visão, objetivos e métricas, capacidades do MVP com IDs CAP-n, fora de escopo, requisitos não funcionais) e abre o PR de gate. Use quando a pessoa disser "/esteira:prd", "vamos escrever o PRD", "definir o escopo do MVP", ou quando o /esteira:status indicar esta etapa.
+description: Segunda etapa da fábrica. A partir do discovery aprovado, escreve docs/product/prd.md (visão, objetivos e métricas, capacidades do MVP com IDs CAP-n, fora de escopo, requisitos não funcionais) e abre o PR de gate. Use quando a pessoa disser "/fsf:prd", "vamos escrever o PRD", "definir o escopo do MVP", ou quando o /fsf:status indicar esta etapa.
 argument-hint: "[orientação extra de escopo, opcional]"
 allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Read Write Edit Glob Grep AskUserQuestion Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) ToolSearch mcp__ccd_pr__get_status mcp__ccd_pr__bind_pr mcp__ccd_pr__unbind_pr mcp__ccd_pr__set_monitor Bash(git rev-parse HEAD) PowerShell(git rev-parse HEAD)
 ---
 
-# /esteira:prd
+# /fsf:prd
 
 Você escreve o PRD do MVP a partir do discovery aprovado. O resultado é **um arquivo** (`docs/product/prd.md`) aprovado por **um PR**. Responda sempre em PT-BR.
 
@@ -13,7 +13,7 @@ Orientação extra: `$ARGUMENTS`
 
 > **Execução:** rode cada comando sozinho, a partir do diretório atual do repo: sem `cd`, `&&`, `;` ou `mkdir` (a ferramenta Write já cria as pastas). Comandos compostos pedem aprovação e travam a etapa. Para mudar arquivo, use a ferramenta Edit ou Write, nunca `sed`, `awk` ou redirecionamento.
 
-> **Nunca edite os arquivos do plugin** (tudo em `${CLAUDE_PLUGIN_ROOT}`: scripts, templates e skills). Se um script da esteira falhar, mostre o erro e pare: quem corrige o plugin é quem o mantém, não a etapa.
+> **Nunca edite os arquivos do plugin** (tudo em `${CLAUDE_PLUGIN_ROOT}`: scripts, templates e skills). Se um script da fábrica falhar, mostre o erro e pare: quem corrige o plugin é quem o mantém, não a etapa.
 
 ## 0. Pré-checagem
 
@@ -28,7 +28,7 @@ O `sync` volta para o branch padrão e traz o que foi mergeado no GitHub (só se
 
 Se `artifacts.discovery.pendingBranch` existir (gate só local, sem GitHub), a pessoa precisa mergear esse branch no padrão antes: diga isso e pare.
 
-- `artifacts.discovery.merged` é `false` → o PRD depende do discovery aprovado. Diga que falta o discovery (rodar `/esteira:discovery` ou mergear o PR dele) e **pare**. Não use o `next` aqui: ele pode apontar para o `/esteira:setup`, que o PRD não exige.
+- `artifacts.discovery.merged` é `false` → o PRD depende do discovery aprovado. Diga que falta o discovery (rodar `/fsf:discovery` ou mergear o PR dele) e **pare**. Não use o `next` aqui: ele pode apontar para o `/fsf:setup`, que o PRD não exige.
 - `artifacts.prd.merged` é `true` → o PRD já está aprovado. Mostre o `next` e pare.
 - `artifacts.prd.pendingPr` existe → pergunte se a pessoa quer revisar o arquivo existente ou parar. Para revisar: rode `node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs . --to docs/prd` para voltar ao branch do PR, edite e rode o passo 4 de novo, que atualiza o mesmo PR.
 
@@ -84,20 +84,20 @@ Responda curto:
 - Tabela `CAP | nome | job`
 - O que ficou fora do MVP (uma linha)
 - Métrica principal
-- Link do PR e: "**Revise e mergeie o PR. O merge é o gate.** Depois, rode `/esteira:backlog`."
+- Link do PR e: "**Revise e mergeie o PR. O merge é o gate.** Depois, rode `/fsf:backlog`."
 
 Não rode a próxima etapa.
 
 ## Diário da execução
 
-Faça sempre, **antes da resposta final**, inclusive quando a etapa parou por erro, por falha de um script da esteira ou no meio do caminho. Só pule quando a pré-checagem parou sem fazer nada (ex.: etapa já aprovada, falta uma etapa anterior). O diário é como a esteira aprende: ele vai para uma issue pública do repo da esteira, e o `/esteira:retro` transforma os problemas recorrentes em melhorias.
+Faça sempre, **antes da resposta final**, inclusive quando a etapa parou por erro, por falha de um script da fábrica ou no meio do caminho. Só pule quando a pré-checagem parou sem fazer nada (ex.: etapa já aprovada, falta uma etapa anterior). O diário é como a fábrica aprende: ele vai para uma issue pública do repo da fábrica, e o `/fsf:retro` transforma os problemas recorrentes em melhorias.
 
-1. Escreva `.esteira/diario/relato.md` com a ferramenta **Write**, seguindo `${CLAUDE_PLUGIN_ROOT}/templates/diario.md` (troque os comentários pelo conteúdo). Seja concreto e honesto sobre os tropeços: "deu tudo certo" sem detalhe não ensina nada. **Nunca** escreva segredo, token, senha, URL de banco nem dado pessoal (o script também filtra, mas não conte com isso).
+1. Escreva `.fsf/diario/relato.md` com a ferramenta **Write**, seguindo `${CLAUDE_PLUGIN_ROOT}/templates/diario.md` (troque os comentários pelo conteúdo). Seja concreto e honesto sobre os tropeços: "deu tudo certo" sem detalhe não ensina nada. **Nunca** escreva segredo, token, senha, URL de banco nem dado pessoal (o script também filtra, mas não conte com isso).
 2. Rode:
 
    ```
    node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs registrar --etapa prd --resultado <ok|parcial|falhou> [--story <n>]
    ```
 
-   Os fatos (o resultado de cada script da esteira nesta execução) entram sozinhos.
+   Os fatos (o resultado de cada script da fábrica nesta execução) entram sozinhos.
 3. Na resposta final, uma linha: `Diário: <url>` quando `postado: true`, ou `Diário: guardado em <arquivo> (<motivo>)` quando `postado: false`.

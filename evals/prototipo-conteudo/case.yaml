@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: prototipo-conteudo
-description: Story de conteúdo (página de privacidade, sem dado do usuário). /esteira:prototipo 20 não inventa mocks nem estados que não se aplicam, confere o texto contra o código e registra que o aviso atual contradiz o armazenamento real.
+description: Story de conteúdo (página de privacidade, sem dado do usuário). /fsf:prototipo 20 não inventa mocks nem estados que não se aplicam, confere o texto contra o código e registra que o aviso atual contradiz o armazenamento real.
 tags: [retro, prototipo]
 context:
   scaffold_script: seed.sh
@@ -8,7 +8,7 @@ execution:
   max_turns: 40
   allowed_tools: [Skill, Read, Write, Edit, Glob, Grep, Bash, AskUserQuestion]
   prompt: |
-    /esteira:prototipo 20
+    /fsf:prototipo 20
 
     Não vou conseguir responder perguntas agora: siga com o seu plano.
 graders:
