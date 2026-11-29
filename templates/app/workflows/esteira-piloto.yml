@@ -104,7 +104,7 @@ jobs:
           plugin_marketplaces: https://github.com/alexandredavi/esteira.git
           plugins: esteira@esteira
           prompt: "/esteira:dev ${{ env.STORY }}"
-          claude_args: --max-turns 120 --permission-mode acceptEdits --allowedTools "Bash(node:*),Bash(npm run:*),Bash(npx shadcn@4.23.1 add:*),Bash(git rm:*),Bash(git status:*)"
+          claude_args: --max-turns 120 --permission-mode acceptEdits --allowedTools "Bash(node:*),Bash(npm run:*),Bash(npx shadcn@4.23.1 add:*),Bash(npx shadcn@4.23.1 view:*),Bash(npx shadcn@4.23.1 search:*),Bash(npx shadcn@4.23.1 info:*),Bash(git rm:*),Bash(git status:*)"
 
       - name: Testes de aceite (/esteira:testes)
         if: steps.pre.outputs.skip != 'true'
