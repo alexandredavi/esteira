@@ -474,3 +474,19 @@ Os três foram configurados no dryrun, no escopo local.
 **A conferir:** "PR obrigatório com 0 aprovações" barra o push direto, mas talvez não barre o token do piloto de **mergear** pela API. Se não barrar, o gate humano hoje é garantido por instrução, não por máquina.
 
 **Decisão:** o parecer automático em todo PR de gate (passo 2) fica desligado por padrão, por etapa numa variável do repo, porque custa como um review (US$ 0,97 a 1,07 por PR nas medições).
+
+## 2026-11-29 — Juízes LLM instáveis trocados por regex
+
+**Contexto:** o job "Evals das skills" ficava vermelho em PRs que não mexem nas skills avaliadas (o #16, das consultas ao shadcn). Baixei o `eval-results.json` de 5 rodadas: o juiz recebe o arquivo inteiro, e o `focus` não consegue isolar uma seção.
+
+| Grader | O que as rodadas mostraram | Agora |
+|---|---|---|
+| `spec-timer` / `qualidade-da-tecnica` (spec de ~10 mil caracteres, 6 critérios num juiz) | PPP, FPF, FFP, PPP, PFF para specs equivalentes | 14 regex, uma por critério, cada uma presa à sua subseção; 2 regex de coerência entre subseções (toda função citada na leitura e na troca dos mocks existe nas Regras); um juiz de **uma** pergunta: a Técnica contradiz algum AC? |
+| `status-repo-vazio` / `formato.md` (resposta curta) | FFF e PFF para respostas que atendiam ao critério. Era o que derrubava o job: o caso tinha 3 graders, e um voto perdido dava nota 0,67 | 4 regex: tabela com App, Discovery e PRD pendentes; linha "Próximo passo" com `/esteira:setup`; PT-BR; nenhuma afirmação de ter criado algo (com "não criei" permitido) |
+| `backlog-simulado` / `qualidade-do-plano` | O único FFF **não era ruído**: nessa rodada a primeira story era "Cadastrar cliente e projeto", não o timer. Nas outras 4, PPP | 8 regex (ordem das CAPs, título com verbo, sem termo técnico, no máximo 5 ACs, só passos Gherkin, sem detalhe de implementação, critério de erro ou vazio, primeira story é o timer) + um juiz de **uma** pergunta: as stories são fatias verticais? |
+
+**Como sei que as regex não passam por vácuo:** o `scripts/eval-graders.test.mjs` aplica os padrões às saídas reais do CI (`scripts/eval-graders/<caso>/boa-*`): todas passam. Para cada grader há uma saída ruim (uma mutação da boa ou um arquivo real, como o plano com o cadastro primeiro), e o grader precisa reprová-la. Ele já pegou um padrão meu errado antes de qualquer rodada paga. Na terceira rodada, o `regra-um-timer-ativo` reprovou uma spec que dizia "garante no máximo um timer" (falso negativo: o padrão exigia "ativo" ou "rodando" depois). A spec virou a fixture `boa-6.md` e o padrão aceita a forma.
+
+**O eval julga sozinho:** quem roda o eval não está lá para ler a saída, então a coerência precisa estar nos graders. A regex confere presença, forma e referências cruzadas. O que pede leitura (contradição com os ACs, fatia vertical) fica com juízes de uma pergunta só, diluídos entre 23 e 15 graders: um voto perdido custa menos de 0,1 na nota e não derruba o caso.
+
+**Para não regredir:** o `scripts/autonomia.test.mjs` entra no `npm test` de todo PR, inclusive os do `/esteira:retro`. Ele barra quatro coisas: um juiz que sozinho derruba um caso (o peso dele precisa caber em 1 − threshold), o que pedia alguém para rodar o CI de novo; um juiz novo com lista de critérios (os 5 antigos estão numa lista de dívida que só diminui); um grader que delega a uma pessoa; e uma skill que pergunta sem dizer como seguir sem resposta. A regra também está no passo 4 do `/esteira:retro` e no README. Isso vale para as verificações; a decisão de cada gate continua sendo o merge da pessoa, como ficou na revisão assistida (entrada acima).
