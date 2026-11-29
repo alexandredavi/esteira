@@ -1,0 +1,175 @@
+{
+  "epics": [
+    {
+      "cap": "CAP-1",
+      "title": "Registrar tempo",
+      "description": "A pessoa inicia e para um timer num projeto de um cliente e corrige ou lança horas manualmente.",
+      "stories": [
+        {
+          "title": "Cadastrar cliente e projeto",
+          "slug": "client-project-create",
+          "asA": "dev freelancer",
+          "iWant": "cadastrar um cliente e um projeto dele",
+          "soThat": "que eu tenha onde registrar minhas horas",
+          "context": "Todo registro de tempo pertence a um projeto, e o projeto a um cliente (PRD, CAP-1). É o menor caminho para o timer funcionar.",
+          "outOfScope": ["Valor-hora do projeto", "Arquivar ou excluir cliente e projeto"],
+          "acceptance": [
+            {
+              "title": "Cadastra um cliente com um projeto",
+              "gherkin": "Dado que não tenho nenhum cliente\nQuando cadastro o cliente Acme com o projeto Site Cliente\nEntão vejo o projeto Site Cliente listado sob o cliente Acme"
+            },
+            {
+              "title": "Recusa projeto sem nome",
+              "gherkin": "Dado que estou cadastrando um projeto para o cliente Acme\nQuando tento salvar sem informar o nome\nEntão vejo a mensagem de que o nome é obrigatório\nE o projeto não é criado"
+            },
+            {
+              "title": "Mostra estado vazio sem clientes",
+              "gherkin": "Dado que não tenho nenhum cliente\nQuando abro a lista de projetos\nEntão vejo o convite para cadastrar meu primeiro cliente"
+            }
+          ]
+        },
+        {
+          "title": "Iniciar e parar o timer",
+          "slug": "timer-start-stop",
+          "asA": "dev freelancer",
+          "iWant": "iniciar e parar um timer num projeto",
+          "soThat": "que minhas horas fiquem registradas sem esforço",
+          "context": "Esqueleto que anda do produto: atravessa projeto, registro de tempo e lista. Regra do PRD: só um timer ativo por vez.",
+          "outOfScope": ["Pausar e retomar o mesmo registro", "Editar o registro depois de encerrado"],
+          "acceptance": [
+            {
+              "title": "Inicia o timer num projeto",
+              "gherkin": "Dado que tenho o projeto Site Cliente\nQuando inicio o timer nesse projeto\nEntão vejo o tempo correndo a partir de 00:00:00"
+            },
+            {
+              "title": "Para o timer e guarda o registro",
+              "gherkin": "Dado que tenho um timer ativo no projeto Site Cliente\nQuando paro o timer\nEntão vejo um registro encerrado no projeto Site Cliente com a duração decorrida"
+            },
+            {
+              "title": "Impede dois timers ativos",
+              "gherkin": "Dado que tenho um timer ativo no projeto Site Cliente\nQuando tento iniciar um timer em outro projeto\nEntão vejo o aviso de que já existe um timer ativo\nE o timer original continua correndo"
+            },
+            {
+              "title": "Bloqueia o início sem projeto",
+              "gherkin": "Dado que não tenho nenhum projeto\nQuando abro a tela do timer\nEntão vejo o convite para cadastrar um projeto antes de iniciar"
+            }
+          ]
+        },
+        {
+          "title": "Ver meus registros de tempo",
+          "slug": "time-entries-list",
+          "asA": "dev freelancer",
+          "iWant": "ver a lista dos meus registros de tempo",
+          "soThat": "conferir o que já registrei",
+          "context": "Permite conferir o que o timer gravou e é a base para correção e lançamento manual.",
+          "outOfScope": ["Filtros por período e cliente", "Exportação"],
+          "acceptance": [
+            {
+              "title": "Lista registros do mais recente ao mais antigo",
+              "gherkin": "Dado que tenho dois registros encerrados em dias diferentes\nQuando abro a lista de registros\nEntão vejo o registro mais recente primeiro, com projeto, cliente e duração"
+            },
+            {
+              "title": "Mostra estado vazio",
+              "gherkin": "Dado que não tenho nenhum registro\nQuando abro a lista de registros\nEntão vejo a orientação para iniciar meu primeiro timer"
+            }
+          ]
+        },
+        {
+          "title": "Lançar horas manualmente",
+          "slug": "manual-entry-create",
+          "asA": "dev freelancer",
+          "iWant": "lançar horas que esqueci de registrar",
+          "soThat": "que nenhuma hora trabalhada fique de fora",
+          "context": "Cobre o caso central do problema: esquecer de iniciar o timer. O registro manual também pertence a um projeto.",
+          "outOfScope": ["Lançamento em lote", "Importação de planilhas"],
+          "acceptance": [
+            {
+              "title": "Lança um registro manual",
+              "gherkin": "Dado que tenho o projeto Site Cliente\nQuando lanço 2 horas de ontem nesse projeto\nEntão vejo o registro de 02:00:00 de ontem na lista"
+            },
+            {
+              "title": "Recusa duração inválida",
+              "gherkin": "Dado que estou lançando horas manualmente\nQuando informo uma duração zero ou negativa\nEntão vejo a mensagem de que a duração deve ser maior que zero\nE o registro não é criado"
+            }
+          ]
+        },
+        {
+          "title": "Corrigir um registro de tempo",
+          "slug": "time-entry-edit",
+          "asA": "dev freelancer",
+          "iWant": "corrigir o horário ou o projeto de um registro",
+          "soThat": "que meus totais reflitam o que de fato trabalhei",
+          "context": "Corrige erros de timer esquecido ou projeto errado, mantendo a regra de um registro por projeto.",
+          "outOfScope": ["Histórico de alterações", "Excluir registro"],
+          "acceptance": [
+            {
+              "title": "Corrige a duração de um registro",
+              "gherkin": "Dado que tenho um registro encerrado de 01:00:00\nQuando altero a duração para 01:30:00\nEntão vejo o registro com 01:30:00 na lista"
+            },
+            {
+              "title": "Move o registro para outro projeto",
+              "gherkin": "Dado que tenho um registro no projeto Site Cliente\nQuando mudo o registro para o projeto App Mobile\nEntão vejo o registro listado no projeto App Mobile"
+            },
+            {
+              "title": "Recusa fim anterior ao início",
+              "gherkin": "Dado que estou editando um registro\nQuando informo um fim anterior ao início\nEntão vejo a mensagem de que o fim deve ser depois do início\nE o registro não é alterado"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "cap": "CAP-2",
+      "title": "Relatório por cliente",
+      "description": "A pessoa vê o total de horas por cliente e projeto num período, para cobrar com confiança.",
+      "stories": [
+        {
+          "title": "Ver horas por cliente no mês",
+          "slug": "report-by-client-month",
+          "asA": "dev freelancer",
+          "iWant": "ver o total de horas por cliente no mês corrente",
+          "soThat": "cobrar com confiança no fechamento do mês",
+          "context": "Período padrão é o mês corrente; o total considera só registros encerrados (PRD, CAP-2).",
+          "outOfScope": ["Escolher outro período", "Valor em dinheiro"],
+          "acceptance": [
+            {
+              "title": "Soma horas encerradas por cliente",
+              "gherkin": "Dado que tenho 3 horas encerradas no cliente Acme neste mês\nQuando abro o relatório\nEntão vejo o cliente Acme com total de 03:00:00"
+            },
+            {
+              "title": "Ignora timer ainda ativo",
+              "gherkin": "Dado que tenho um timer ativo no cliente Acme\nQuando abro o relatório\nEntão o tempo do timer ativo não entra no total do cliente Acme"
+            },
+            {
+              "title": "Ignora registros de outros meses",
+              "gherkin": "Dado que tenho um registro encerrado no mês passado\nQuando abro o relatório do mês corrente\nEntão esse registro não entra nos totais"
+            },
+            {
+              "title": "Mostra estado vazio",
+              "gherkin": "Dado que não tenho registros encerrados neste mês\nQuando abro o relatório\nEntão vejo a mensagem de que não há horas no período"
+            }
+          ]
+        },
+        {
+          "title": "Detalhar horas por projeto",
+          "slug": "report-by-project-breakdown",
+          "asA": "dev freelancer",
+          "iWant": "ver as horas de cada projeto dentro de um cliente",
+          "soThat": "saber de onde vem o total que vou cobrar",
+          "context": "Detalha o relatório por cliente em projetos, com a mesma regra de só contar registros encerrados.",
+          "outOfScope": ["Detalhar por dia", "Exportar o relatório"],
+          "acceptance": [
+            {
+              "title": "Mostra horas por projeto do cliente",
+              "gherkin": "Dado que o cliente Acme tem 2 horas no projeto Site Cliente e 1 hora no projeto App Mobile neste mês\nQuando detalho o cliente Acme no relatório\nEntão vejo Site Cliente com 02:00:00 e App Mobile com 01:00:00"
+            },
+            {
+              "title": "Total do cliente bate com a soma dos projetos",
+              "gherkin": "Dado que detalho o cliente Acme no relatório\nQuando comparo o total do cliente com os projetos\nEntão o total do cliente é igual à soma dos projetos"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

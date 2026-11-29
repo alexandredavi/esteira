@@ -407,3 +407,17 @@ Primeiro `/esteira:retro`, sobre a issue [Diário da esteira — 2026-11](https:
 **Para depois:** a spec não tem caminho para propor uma story de correção quando acha conflito com o AC de uma story fechada; o `/esteira:backlog` não gera story nem "fora de escopo" para as dependências do PRD (ex.: a ferramenta de métricas); o `status.mjs` não entra nos fatos do diário; DS anterior ao guia anti-genérico, sem assinatura.
 
 **Fora do escopo:** a divergência de produto no dryrun (o aviso da #9 diz "só neste aparelho", e o código guarda no servidor); comandos compostos nas leituras (autorrelatados, sem efeito); "plano sem confirmação" em sessão aberta por outra sessão (é do ambiente).
+
+## 2026-11-29 — Juízes LLM instáveis trocados por regex
+
+**Contexto:** o job "Evals das skills" ficava vermelho em PRs que não mexem nas skills avaliadas (o #16, das consultas ao shadcn). Baixei o `eval-results.json` de 5 rodadas: o juiz recebe o arquivo inteiro, e o `focus` não consegue isolar uma seção.
+
+| Grader | O que as rodadas mostraram | Agora |
+|---|---|---|
+| `spec-timer` / `qualidade-da-tecnica` (spec de ~10 mil caracteres, 6 critérios num juiz) | PPP, FPF, FFP, PPP, PFF para specs equivalentes | 14 regex, uma por critério, cada uma presa à sua subseção. Sem juiz |
+| `status-repo-vazio` / `formato.md` (resposta curta) | FFF e PFF para respostas que atendiam ao critério. Era o que derrubava o job: o caso tinha 3 graders, e um voto perdido dava nota 0,67 | 4 regex: tabela com App, Discovery e PRD pendentes; linha "Próximo passo" com `/esteira:setup`; PT-BR; nenhuma afirmação de ter criado algo (com "não criei" permitido) |
+| `backlog-simulado` / `qualidade-do-plano` | O único FFF **não era ruído**: nessa rodada a primeira story era "Cadastrar cliente e projeto", não o timer. Nas outras 4, PPP | 8 regex (ordem das CAPs, título com verbo, sem termo técnico, no máximo 5 ACs, só passos Gherkin, sem detalhe de implementação, critério de erro ou vazio, primeira story é o timer) + um juiz de **uma** pergunta: as stories são fatias verticais? |
+
+**Como sei que as regex não passam por vácuo:** o `scripts/eval-graders.test.mjs` aplica os padrões às saídas reais do CI (`scripts/eval-graders/<caso>/boa-*`): todas passam. Para cada grader há uma saída ruim (uma mutação da boa ou um arquivo real, como o plano com o cadastro primeiro), e o grader precisa reprová-la. Ele já pegou um padrão meu errado antes de qualquer rodada paga.
+
+**Limite:** regex confere a presença e a forma, não se a regra está certa. A coerência da Técnica como um todo deixa de ser julgada. Era isso que oscilava, e o revisor do PR continua lendo a spec.

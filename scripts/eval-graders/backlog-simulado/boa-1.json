@@ -1,0 +1,121 @@
+{
+  "epics": [
+    {
+      "cap": "CAP-1",
+      "title": "Registrar tempo",
+      "description": "A pessoa inicia e para um timer num projeto de um cliente e corrige ou lança horas manualmente.",
+      "stories": [
+        {
+          "title": "Iniciar e parar o timer",
+          "slug": "timer-start-stop",
+          "asA": "dev freelancer",
+          "iWant": "iniciar e parar um timer num projeto com um clique",
+          "soThat": "que minhas horas fiquem registradas sem depender da memória",
+          "context": "Esqueleto que anda: atravessa cliente, projeto e registro. Só um timer ativo por vez; um registro pertence a um projeto, e o projeto a um cliente.",
+          "outOfScope": ["Pausar e retomar o mesmo registro", "Lançar horas manualmente"],
+          "acceptance": [
+            {
+              "title": "Inicia o timer num projeto",
+              "gherkin": "Dado que tenho o projeto Site Cliente\nQuando inicio o timer nesse projeto\nEntão vejo o tempo correndo a partir de 00:00:00"
+            },
+            {
+              "title": "Para o timer e salva o registro",
+              "gherkin": "Dado que tenho um timer ativo no projeto Site Cliente\nQuando paro o timer\nEntão o registro aparece na lista com a duração decorrida"
+            },
+            {
+              "title": "Impede dois timers ao mesmo tempo",
+              "gherkin": "Dado que tenho um timer ativo no projeto Site Cliente\nQuando tento iniciar um timer em outro projeto\nEntão vejo um aviso de que já existe um timer ativo\nE o timer original continua correndo"
+            }
+          ]
+        },
+        {
+          "title": "Lançar horas manualmente",
+          "slug": "manual-entry",
+          "asA": "dev freelancer",
+          "iWant": "lançar horas que esqueci de registrar",
+          "soThat": "que nenhuma hora trabalhada fique de fora da cobrança",
+          "context": "Cobre o esquecimento de iniciar o timer. O registro pertence a um projeto, e o projeto a um cliente.",
+          "outOfScope": ["Importar horas de outras ferramentas"],
+          "acceptance": [
+            {
+              "title": "Lança um registro manual",
+              "gherkin": "Dado que tenho o projeto Site Cliente\nQuando lanço 2 horas nesse projeto numa data passada\nEntão o registro aparece na lista nessa data com 02:00:00"
+            },
+            {
+              "title": "Rejeita duração inválida",
+              "gherkin": "Dado que estou lançando horas manualmente\nQuando informo uma duração zerada\nEntão vejo uma mensagem pedindo uma duração maior que zero\nE nenhum registro é criado"
+            }
+          ]
+        },
+        {
+          "title": "Corrigir um registro",
+          "slug": "edit-entry",
+          "asA": "dev freelancer",
+          "iWant": "corrigir ou excluir um registro de tempo",
+          "soThat": "que meus totais reflitam o que de fato trabalhei",
+          "context": "Corrige erros de timer esquecido ligado ou projeto errado.",
+          "outOfScope": ["Histórico de alterações do registro"],
+          "acceptance": [
+            {
+              "title": "Corrige a duração de um registro",
+              "gherkin": "Dado que tenho um registro de 01:00:00\nQuando altero a duração para 01:30:00\nEntão a lista mostra o registro com 01:30:00"
+            },
+            {
+              "title": "Exclui um registro",
+              "gherkin": "Dado que tenho um registro na lista\nQuando excluo o registro e confirmo\nEntão ele some da lista"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "cap": "CAP-2",
+      "title": "Relatório por cliente",
+      "description": "A pessoa vê o total de horas por cliente e projeto num período.",
+      "stories": [
+        {
+          "title": "Ver horas por cliente no mês",
+          "slug": "monthly-report",
+          "asA": "dev freelancer",
+          "iWant": "ver o total de horas por cliente e projeto no mês corrente",
+          "soThat": "cobrar com confiança no fechamento do mês",
+          "context": "O período padrão é o mês corrente; o total considera só registros encerrados.",
+          "outOfScope": ["Valor-hora e faturamento", "Exportar o relatório"],
+          "acceptance": [
+            {
+              "title": "Mostra o total por cliente e projeto",
+              "gherkin": "Dado que tenho registros encerrados no mês corrente em dois clientes\nQuando abro o relatório\nEntão vejo o total de horas de cada cliente e de cada projeto"
+            },
+            {
+              "title": "Ignora timer ainda ativo",
+              "gherkin": "Dado que tenho um timer ativo no projeto Site Cliente\nQuando abro o relatório\nEntão o tempo do timer ativo não entra nos totais"
+            },
+            {
+              "title": "Mostra estado vazio",
+              "gherkin": "Dado que não tenho registros no mês corrente\nQuando abro o relatório\nEntão vejo uma mensagem de que não há horas no período"
+            }
+          ]
+        },
+        {
+          "title": "Filtrar o relatório por período",
+          "slug": "report-period-filter",
+          "asA": "dev freelancer",
+          "iWant": "escolher outro período no relatório",
+          "soThat": "conferir meses anteriores antes de cobrar",
+          "context": "Estende o relatório mensal; o padrão continua sendo o mês corrente.",
+          "outOfScope": ["Comparar períodos lado a lado"],
+          "acceptance": [
+            {
+              "title": "Troca para o mês anterior",
+              "gherkin": "Dado que estou no relatório do mês corrente\nQuando escolho o mês anterior\nEntão vejo os totais apenas dos registros desse mês"
+            },
+            {
+              "title": "Rejeita período invertido",
+              "gherkin": "Dado que estou escolhendo um período personalizado\nQuando informo uma data final anterior à inicial\nEntão vejo uma mensagem de período inválido\nE os totais não mudam"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
