@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ensure, patchNextConfig, upgradeCi, upgradeTraceability } from "./ensure.mjs";
+import { ensure, installWorkflow, patchNextConfig } from "./ensure.mjs";
 
 const NEXT_CONFIG = `import type { NextConfig } from "next";
 
@@ -14,15 +14,14 @@ const nextConfig: NextConfig = {
 
 export default nextConfig;
 `;
-const V1 = readFileSync(new URL("../templates/app/workflows/legacy/ci-v1.yml", import.meta.url), "utf8");
-const V2 = readFileSync(new URL("../templates/app/workflows/ci.yml", import.meta.url), "utf8");
+const CI = readFileSync(new URL("../templates/app/workflows/ci.yml", import.meta.url), "utf8");
 
 function app() {
   const dir = mkdtempSync(join(tmpdir(), "fsf-ensure-"));
   writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "p", scripts: { dev: "next dev" }, dependencies: { next: "16.4.6" } }, null, 2));
   writeFileSync(join(dir, "next.config.ts"), NEXT_CONFIG);
   mkdirSync(join(dir, ".github/workflows"), { recursive: true });
-  writeFileSync(join(dir, ".github/workflows/ci.yml"), V1);
+  writeFileSync(join(dir, ".github/workflows/ci.yml"), CI);
   writeFileSync(join(dir, ".gitignore"), "node_modules\n");
   return dir;
 }
@@ -36,12 +35,11 @@ test("next.config recebe serverExternalPackages, sem duplicar e respeitando list
   assert.throws(() => patchNextConfig("module.exports = require('./x');"), /Não reconheci/);
 });
 
-test("ci.yml: cria, atualiza o v1 da fábrica, mantém o v2 e não toca em customizado", () => {
-  assert.equal(upgradeCi(null).action, "create");
-  assert.equal(upgradeCi(V1).action, "upgrade");
-  assert.equal(upgradeCi(V1.replace(/\n/g, "\r\n")).action, "upgrade", "CRLF do Windows");
-  assert.equal(upgradeCi(V2).action, "keep");
-  assert.equal(upgradeCi(V1 + "\n  extra:\n    runs-on: x\n").action, "warn");
+test("workflow: cria quando falta e nunca sobrescreve o do produto", () => {
+  assert.equal(installWorkflow(null, "ci.yml").action, "create");
+  assert.equal(installWorkflow(CI, "ci.yml").action, "keep");
+  assert.equal(installWorkflow(CI.replace(/\n/g, "\r\n"), "ci.yml").action, "keep", "CRLF do Windows");
+  assert.equal(installWorkflow(CI + "\n  extra:\n    runs-on: x\n", "ci.yml").action, "keep");
 });
 
 test("ensure db: arquivos, script, next.config e .gitignore; sem rota de reset enquanto não há testes", () => {
@@ -56,7 +54,7 @@ test("ensure db: arquivos, script, next.config e .gitignore; sem rota de reset e
   assert.ok(r.paths.includes("next.config.ts"));
 });
 
-test("ensure tests depois de db: rota de reset, scripts, CI v2 e gitignore de relatórios", () => {
+test("ensure tests depois de db: rota de reset, scripts, CI e gitignore de relatórios", () => {
   const dir = app();
   ensure("db", { cwd: dir, "skip-install": true });
   const r = ensure("tests", { cwd: dir, "skip-install": true });
@@ -66,6 +64,8 @@ test("ensure tests depois de db: rota de reset, scripts, CI v2 e gitignore de re
   assert.equal(s.test, "vitest run");
   assert.equal(s["test:e2e"], "playwright test");
   assert.match(read(dir, ".github/workflows/ci.yml"), /test:e2e/);
+  assert.ok(existsSync(join(dir, "scripts/fsf/migracoes.mjs")));
+  assert.equal(s.migracoes, "node scripts/fsf/migracoes.mjs");
   assert.match(read(dir, ".gitignore"), /test-results\//);
 });
 
@@ -135,33 +135,30 @@ test("dry-run F6: release-please sem prefixo de componente na tag (v0.2.0, não 
   assert.equal(cfg.packages["."]["include-component-in-tag"], false);
 });
 
-test("F5: ensure Mr. Whiz — workflow do Mr. Whiz, gates v1 → v2 e CI v2 → v3 (com workflow_dispatch)", () => {
+test("F5: ensure whiz — instala o workflow do Mr. Whiz; CI e gates do setup ficam como estão", () => {
   const dir = app();
-  const legacy = (f) => readFileSync(new URL(`../templates/app/workflows/legacy/${f}`, import.meta.url), "utf8");
-  writeFileSync(join(dir, ".github/workflows/ci.yml"), legacy("ci-v2.yml"));
-  writeFileSync(join(dir, ".github/workflows/fsf-gates.yml"), legacy("fsf-gates-v1.yml"));
+  writeFileSync(join(dir, ".github/workflows/fsf-gates.yml"), readFileSync(new URL("../templates/app/workflows/fsf-gates.yml", import.meta.url), "utf8"));
   const r = ensure("whiz", { cwd: dir, "skip-install": true });
   assert.equal(r.ok, true, r.error);
   assert.match(read(dir, ".github/workflows/fsf-whiz.yml"), /anthropics\/claude-code-action@v1/);
   assert.match(read(dir, ".github/workflows/fsf-gates.yml"), /gh workflow run fsf-whiz\.yml/);
   assert.match(read(dir, ".github/workflows/ci.yml"), /workflow_dispatch:/);
+  assert.ok(!r.changed.includes(".github/workflows/ci.yml") && !r.changed.includes(".github/workflows/fsf-gates.yml"));
   assert.deepEqual(r.notes, []);
 });
 
-test("F5: gates e CI customizados não são sobrescritos (só aviso)", () => {
+test("F5: workflows customizados não são sobrescritos", () => {
   const dir = app();
   writeFileSync(join(dir, ".github/workflows/ci.yml"), "name: ci\n# meu CI\n");
   writeFileSync(join(dir, ".github/workflows/fsf-gates.yml"), "name: fsf-gates\n# meu\n");
   const r = ensure("whiz", { cwd: dir, "skip-install": true });
   assert.equal(read(dir, ".github/workflows/ci.yml"), "name: ci\n# meu CI\n");
   assert.equal(read(dir, ".github/workflows/fsf-gates.yml"), "name: fsf-gates\n# meu\n");
-  assert.equal(r.notes.length, 2);
+  assert.deepEqual(r.notes, []);
 });
 
-test("dry-run F5: Mr. Whiz v1 e v2 são atualizados; o atual libera só o bot github-actions e usa o token do Mr. Whiz", () => {
+test("dry-run F5: o Mr. Whiz libera só o bot github-actions e usa o token do Mr. Whiz", () => {
   const dir = app();
-  const v1 = readFileSync(new URL("../templates/app/workflows/legacy/fsf-whiz-v1.yml", import.meta.url), "utf8");
-  writeFileSync(join(dir, ".github/workflows/fsf-whiz.yml"), v1);
   const r = ensure("whiz", { cwd: dir, "skip-install": true });
   assert.equal(r.ok, true, r.error);
   const wf = read(dir, ".github/workflows/fsf-whiz.yml");
@@ -169,39 +166,28 @@ test("dry-run F5: Mr. Whiz v1 e v2 são atualizados; o atual libera só o bot gi
   assert.doesNotMatch(wf, /allowed_bots: "\*"|allowed_bots: \*/);
   assert.match(wf, /FSF_WHIZ_TOKEN/);
   assert.match(wf, /name: Esperar o CI do PR[\s\S]*name: Review/);
-  for (const v of ["fsf-whiz-v2.yml", "fsf-whiz-v3.yml", "fsf-whiz-v4.yml", "fsf-whiz-v5.yml", "fsf-whiz-v6.yml", "fsf-whiz-v7.yml", "fsf-whiz-v8.yml"]) {
-    writeFileSync(join(dir, ".github/workflows/fsf-whiz.yml"), readFileSync(new URL("../templates/app/workflows/legacy/" + v, import.meta.url), "utf8"));
-    ensure("whiz", { cwd: dir, "skip-install": true });
-    const cur = read(dir, ".github/workflows/fsf-whiz.yml");
-    assert.match(cur, /steps.pre.outputs.skip/, v);
-    assert.match(cur, /name: fsf-diario/, v);
-    assert.match(cur, /Bash\(npx shadcn@4\.23\.1 view:\*\)/, v);
-    assert.match(cur, /Bash\(gh issue create:\*\)/, v);
-    assert.match(cur, /vars\.FSF_AUTOMERGE == 'dev'/, v);
-    assert.match(cur, /prompt: "\/fsf:spec /, v);
-    // o token nunca fica no env do job inteiro (npm ci, dependências)
-    assert.ok(!cur.split("steps:")[0].includes("secrets.FSF_WHIZ_TOKEN"), `${v}: token no env do job`);
-  }
+  assert.match(wf, /steps.pre.outputs.skip/);
+  assert.match(wf, /name: fsf-diario/);
+  assert.match(wf, /Bash\(npx shadcn@4\.23\.1 view:\*\)/);
+  assert.match(wf, /vars\.FSF_AUTOMERGE == 'dev'/);
+  assert.match(wf, /prompt: "\/fsf:spec /);
+  // o token nunca fica no env do job inteiro (npm ci, dependências)
+  assert.ok(!wf.split("steps:")[0].includes("secrets.FSF_WHIZ_TOKEN"), "token no env do job");
 });
 
 // claude_args de cada passo do Mr. Whiz, pela skill que o passo chama (dev, testes, review).
-const argsPorEtapa = (wf) => Object.fromEntries([...wf.matchAll(/prompt: "\/(?:fsf|esteira):(\w+)[^\n]*\n\s*claude_args: ([^\n]*)/g)].map(([, etapa, a]) => [etapa, a]));
+const argsPorEtapa = (wf) => Object.fromEntries([...wf.matchAll(/prompt: "\/fsf:(\w+)[^\n]*\n\s*claude_args: ([^\n]*)/g)].map(([, etapa, a]) => [etapa, a]));
 
-test("Mr. Whiz v7+: só o passo de review libera gh issue create (um achado Importante vira issue)", () => {
+test("Mr. Whiz: só o passo de review libera gh issue create (um achado Importante vira issue)", () => {
   const atual = readFileSync(new URL("../templates/app/workflows/fsf-whiz.yml", import.meta.url), "utf8");
-  const v6 = readFileSync(new URL("../templates/app/workflows/legacy/fsf-whiz-v6.yml", import.meta.url), "utf8");
-  const v7 = readFileSync(new URL("../templates/app/workflows/legacy/fsf-whiz-v7.yml", import.meta.url), "utf8");
   const porEtapa = argsPorEtapa(atual);
   assert.deepEqual(Object.keys(porEtapa).sort(), ["dev", "review", "spec", "testes"]);
   assert.match(porEtapa.review, /--allowedTools "[^"]*Bash\(gh issue create:\*\)[^"]*"/);
   // nada além de criar: o review não edita, fecha nem comenta issues
   assert.doesNotMatch(porEtapa.review, /gh issue (edit|close|delete|comment|reopen|transfer)|Bash\(gh issue:\*\)|Bash\(gh:\*\)/);
   for (const etapa of ["dev", "testes", "spec"]) assert.doesNotMatch(porEtapa[etapa], /gh issue/, etapa);
-  // o review continua sem aceitar edições automaticamente; fora a permissão e os comentários, a v7 é a v6
+  // o review continua sem aceitar edições automaticamente
   assert.doesNotMatch(porEtapa.review, /acceptEdits|bypassPermissions/);
-  const semComentarios = (s) => s.replace(/^\s*#.*\n/gm, "");
-  assert.equal(semComentarios(v7.replace("Bash(gh issue create:*),", "")), semComentarios(v6));
-  assert.doesNotMatch(argsPorEtapa(v6).review, /gh issue create/);
 });
 
 // Passos do workflow: nome → bloco de texto até o próximo "- name:"/"- uses:" no mesmo nível.
@@ -237,40 +223,16 @@ test("Mr. Whiz v8: o merge automático é um passo de shell, travado pela variá
   for (const nome of ["Dev", "Testes de aceite"]) assert.match(passo(wf, nome), /steps\.pre\.outputs\.so_review != 'true'/, nome);
 });
 
-test("ensure Mr. Whiz: v6 e v7 sem customização viram a atual; v6 customizada fica e gera aviso; a atual customizada fica sem aviso", () => {
+test("ensure whiz: o Mr. Whiz customizado fica como está, sem aviso", () => {
   const dir = app();
   const wfPath = join(dir, ".github/workflows/fsf-whiz.yml");
-  const v6 = readFileSync(new URL("../templates/app/workflows/legacy/fsf-whiz-v6.yml", import.meta.url), "utf8");
-  const v7 = readFileSync(new URL("../templates/app/workflows/fsf-whiz.yml", import.meta.url), "utf8");
-  const v7Legado = readFileSync(new URL("../templates/app/workflows/legacy/fsf-whiz-v7.yml", import.meta.url), "utf8");
-  writeFileSync(wfPath, v7Legado);
-  assert.equal(ensure("whiz", { cwd: dir, "skip-install": true }).ok, true);
-  assert.equal(read(dir, ".github/workflows/fsf-whiz.yml"), v7);
-
-  writeFileSync(wfPath, v6);
-  let r = ensure("whiz", { cwd: dir, "skip-install": true });
+  const atual = readFileSync(new URL("../templates/app/workflows/fsf-whiz.yml", import.meta.url), "utf8");
+  const custom = atual.replace("timeout-minutes: 90", "timeout-minutes: 120");
+  assert.notEqual(custom, atual);
+  writeFileSync(wfPath, custom);
+  const r = ensure("whiz", { cwd: dir, "skip-install": true });
   assert.equal(r.ok, true, r.error);
-  assert.equal(read(dir, ".github/workflows/fsf-whiz.yml"), v7);
-  assert.match(argsPorEtapa(read(dir, ".github/workflows/fsf-whiz.yml")).review, /Bash\(gh issue create:\*\)/);
-  assert.ok(r.changed.includes(".github/workflows/fsf-whiz.yml"));
-  assert.ok(!r.notes.some((n) => n.includes("fsf-whiz.yml")));
-
-  // v6 com um ajuste da pessoa (timeout maior): não sobrescreve, avisa o que falta
-  const v6Custom = v6.replace("timeout-minutes: 90", "timeout-minutes: 120");
-  assert.notEqual(v6Custom, v6);
-  writeFileSync(wfPath, v6Custom);
-  r = ensure("whiz", { cwd: dir, "skip-install": true });
-  assert.equal(read(dir, ".github/workflows/fsf-whiz.yml"), v6Custom);
-  const aviso = r.notes.find((n) => n.includes("fsf-whiz.yml"));
-  assert.ok(aviso, "sem aviso para a v6 customizada");
-  assert.match(aviso, /gh issue create/);
-  assert.match(aviso, /review/);
-
-  // v7 com o mesmo ajuste: já tem tudo, fica como está e sem aviso
-  const v7Custom = v7.replace("timeout-minutes: 90", "timeout-minutes: 120");
-  writeFileSync(wfPath, v7Custom);
-  r = ensure("whiz", { cwd: dir, "skip-install": true });
-  assert.equal(read(dir, ".github/workflows/fsf-whiz.yml"), v7Custom);
+  assert.equal(read(dir, ".github/workflows/fsf-whiz.yml"), custom);
   assert.ok(!r.notes.some((n) => n.includes("fsf-whiz.yml")));
 });
 
@@ -301,113 +263,8 @@ test("gates v3: protótipo aprovado dispara o Mr. Whiz na etapa spec, a menos qu
   assert.match(wf, /WHIZ_SPEC: \$\{\{ vars\.FSF_WHIZ_SPEC \}\}/);
   assert.match(wf, /if \[ "\$WHIZ_SPEC" = "manual" \]/);
   assert.match(wf, /gh workflow run fsf-whiz\.yml --repo "\$REPO" -f story="\$n" -f etapa=spec/);
-  // Mr. Whiz anterior à v9 (sem o input etapa) não recebe a etapa spec
-  assert.match(wf, /--yaml \| grep -q 'etapa:'/);
   // a spec aprovada continua disparando a etapa dev (sem -f etapa)
   assert.match(wf, /"\$stage" = "spec" \][\s\S]*gh workflow run fsf-whiz\.yml --repo "\$REPO" -f story="\$n"\n/);
-});
-
-test("ensure Mr. Whiz: v8 e gates v2 sem customização viram os atuais; gates v2 customizado só avisa", () => {
-  const dir = app();
-  const legacy = (f) => readFileSync(new URL(`../templates/app/workflows/legacy/${f}`, import.meta.url), "utf8");
-  const atual = (f) => readFileSync(new URL(`../templates/app/workflows/${f}`, import.meta.url), "utf8");
-  writeFileSync(join(dir, ".github/workflows/fsf-whiz.yml"), legacy("fsf-whiz-v8.yml"));
-  writeFileSync(join(dir, ".github/workflows/fsf-gates.yml"), legacy("fsf-gates-v2.yml"));
-  let r = ensure("whiz", { cwd: dir, "skip-install": true });
-  assert.equal(r.ok, true, r.error);
-  assert.equal(read(dir, ".github/workflows/fsf-whiz.yml"), atual("fsf-whiz.yml"));
-  assert.equal(read(dir, ".github/workflows/fsf-gates.yml"), atual("fsf-gates.yml"));
-  assert.ok(r.changed.includes(".github/workflows/fsf-gates.yml"));
-
-  const custom = legacy("fsf-gates-v2.yml").replace("runs-on: ubuntu-latest", "runs-on: ubuntu-24.04");
-  writeFileSync(join(dir, ".github/workflows/fsf-gates.yml"), custom);
-  r = ensure("whiz", { cwd: dir, "skip-install": true });
-  assert.equal(read(dir, ".github/workflows/fsf-gates.yml"), custom);
-  assert.ok(r.notes.some((n) => n.includes("fsf-gates.yml") && n.includes("etapa=spec")));
-});
-
-// eslint.config.mjs do Pauta (fsf-dryrun) depois do /fsf:setup: já tem a regra do DS.
-const ESLINT_PAUTA = `import { defineConfig, globalIgnores } from "eslint/config";
-import nextVitals from "eslint-config-next/core-web-vitals";
-import nextTs from "eslint-config-next/typescript";
-import fsfDs from "./eslint-rules/fsf-ds.mjs";
-
-const eslintConfig = defineConfig([
-  ...nextVitals,
-  ...nextTs,
-  fsfDs,
-  globalIgnores([".next/**"]),
-]);
-
-export default eslintConfig;
-`;
-
-test("arquitetura: ensure tests num produto antigo instala a regra de camadas, a checagem de migrações e o docs/arquitetura.md", () => {
-  const dir = app();
-  writeFileSync(join(dir, "eslint.config.mjs"), ESLINT_PAUTA);
-  const r = ensure("tests", { cwd: dir, "skip-install": true });
-  assert.equal(r.ok, true, r.error);
-  for (const p of ["eslint-rules/fsf-arch.mjs", "docs/arquitetura.md", "scripts/fsf/migracoes.mjs"]) {
-    assert.ok(existsSync(join(dir, p)), p);
-    assert.ok(r.paths.includes(p), `${p} vai para o commit`);
-  }
-  const eslint = read(dir, "eslint.config.mjs");
-  assert.match(eslint, /import fsfArch from "\.\/eslint-rules\/fsf-arch\.mjs";/);
-  assert.match(eslint, /  fsfDs,\n  \.\.\.fsfArch,\n/);
-  assert.ok(r.paths.includes("eslint.config.mjs"));
-  assert.match(read(dir, ".github/workflows/ci.yml"), /node scripts\/fsf\/migracoes\.mjs/);
-  assert.equal(JSON.parse(read(dir, "package.json")).scripts.migracoes, "node scripts/fsf/migracoes.mjs");
-  assert.deepEqual(ensure("tests", { cwd: dir, "skip-install": true }).changed, [], "idempotente");
-});
-
-test("arquitetura: ensure db também registra a regra; sem eslint.config.mjs só avisa", () => {
-  const comEslint = app();
-  writeFileSync(join(comEslint, "eslint.config.mjs"), ESLINT_PAUTA);
-  assert.equal(ensure("db", { cwd: comEslint, "skip-install": true }).ok, true);
-  assert.match(read(comEslint, "eslint.config.mjs"), /\.\.\.fsfArch,/);
-  const semEslint = app();
-  const r = ensure("db", { cwd: semEslint, "skip-install": true });
-  assert.equal(r.ok, true);
-  assert.ok(r.notes.some((n) => /regra de camadas/.test(n)));
-  assert.ok(existsSync(join(semEslint, "docs/arquitetura.md")));
-});
-
-test("arquitetura: eslint.config.mjs irreconhecível falha ANTES de escrever qualquer arquivo", () => {
-  const dir = app();
-  writeFileSync(join(dir, "eslint.config.mjs"), "export default [];\n");
-  const r = ensure("tests", { cwd: dir, "skip-install": true });
-  assert.equal(r.ok, false);
-  assert.match(r.error, /fsfArch/);
-  assert.equal(existsSync(join(dir, "vitest.config.ts")), false);
-  assert.equal(existsSync(join(dir, "eslint-rules/fsf-arch.mjs")), false);
-});
-
-test("arquitetura: docs/arquitetura.md do produto não é sobrescrito", () => {
-  const dir = app();
-  mkdirSync(join(dir, "docs"), { recursive: true });
-  writeFileSync(join(dir, "docs/arquitetura.md"), "# Arquitetura do Pauta\n");
-  ensure("db", { cwd: dir, "skip-install": true });
-  assert.equal(read(dir, "docs/arquitetura.md"), "# Arquitetura do Pauta\n");
-});
-
-test("arquitetura: CI v3 (sem checagem de migrações) vira o atual; customizado sem migrações só avisa", () => {
-  const v3 = readFileSync(new URL("../templates/app/workflows/legacy/ci-v3.yml", import.meta.url), "utf8");
-  assert.equal(upgradeCi(v3).action, "upgrade");
-  assert.match(upgradeCi(v3).content, /migracoes\.mjs/);
-  assert.equal(upgradeCi(v3 + "\n# meu passo\n").action, "warn");
-});
-
-test("arquitetura: a rastreabilidade v1 (instalada na F3) vira a v2 com regras; customizada só avisa", () => {
-  const v1 = readFileSync(new URL("../templates/app/fsf/legacy/traceability-v1.mjs", import.meta.url), "utf8");
-  const dir = app();
-  mkdirSync(join(dir, "scripts/fsf"), { recursive: true });
-  writeFileSync(join(dir, "scripts/fsf/traceability.mjs"), v1.replace(/\n/g, "\r\n"));
-  const r = ensure("tests", { cwd: dir, "skip-install": true });
-  assert.equal(r.ok, true, r.error);
-  assert.match(read(dir, "scripts/fsf/traceability.mjs"), /export function parseRegras/);
-  assert.ok(r.paths.includes("scripts/fsf/traceability.mjs"));
-  assert.equal(upgradeTraceability(v1 + "\n// meu ajuste\n").action, "warn");
-  assert.equal(upgradeTraceability(read(dir, "scripts/fsf/traceability.mjs")).action, "keep");
 });
 
 test("retro 2026-11-29 (2): workflow do produto mais novo que o do plugin → não mexe e avisa para atualizar o plugin", () => {
@@ -426,8 +283,4 @@ test("retro 2026-11-29 (2): workflow do produto mais novo que o do plugin → n�
   assert.match(aviso, new RegExp(`v${n + 1}.*v${n}`));
   assert.match(aviso, /\/plugin update/);
 
-  // Futura sem as marcas que o keepIf procura: continua sendo o aviso do plugin, não o de customização.
-  writeFileSync(wfPath, futura.replace(/somente_review/g, "so_revisar"));
-  r = ensure("whiz", { cwd: dir, "skip-install": true });
-  assert.match(r.notes.find((x) => x.includes("fsf-whiz.yml")), /\/plugin update/);
 });

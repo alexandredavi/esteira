@@ -40,7 +40,6 @@ test("marcador de gate ida e volta", () => {
   assert.equal(gateMarker("spec", [12, 13]), "<!-- fsf:gate stage=spec stories=12,13 -->");
   assert.deepEqual(parseGateMarker(`texto\n${gateMarker("spec", [12, 13])}`), { stage: "spec", stories: [12, 13] });
   assert.deepEqual(parseGateMarker(gateMarker("discovery", [])), { stage: "discovery", stories: [] });
-  assert.deepEqual(parseGateMarker("<!-- esteira:gate stage=spec stories=7 -->"), { stage: "spec", stories: [7] }, "PR aberto antes do nome novo");
   assert.equal(parseGateMarker("sem marcador"), null);
 });
 

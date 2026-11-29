@@ -105,17 +105,6 @@ export function whizCheck(opts = {}) {
       },
     );
   }
-  // Nomes de antes da Fantastic Software Factory: o workflow novo não lê mais o secret e as variáveis antigos.
-  const antigos = [["ESTEIRA_PILOTO_TOKEN", "FSF_WHIZ_TOKEN", secrets], ["ESTEIRA_AUTOMERGE", "FSF_AUTOMERGE", variables.map((v) => v.name)], ["ESTEIRA_PILOTO_SPEC", "FSF_WHIZ_SPEC", variables.map((v) => v.name)]]
-    .filter(([antigo, novo, nomes]) => nomes.includes(antigo) && !nomes.includes(novo));
-  if (antigos.length) {
-    checks.push({
-      id: "nomes-antigos",
-      ok: false,
-      atual: `com o nome antigo: ${antigos.map(([a]) => a).join(", ")}`,
-      comoCorrigir: `Em Settings → Secrets and variables → Actions, recrie com o nome novo (${antigos.map(([a, n]) => `${a} → ${n}`).join(", ")}) e apague o antigo. O valor de um secret não pode ser lido: use o mesmo token de antes ou gere outro.`,
-    });
-  }
   return { ok: true, repo: repo.nameWithOwner, automerge, specAutomatica: !specManual, allOk: checks.every((c) => c.ok), checks };
 }
 

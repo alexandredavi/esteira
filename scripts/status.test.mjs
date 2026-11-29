@@ -324,20 +324,6 @@ test("automerge: sem o Mr. Whiz, a variável não liga nada e o review continua 
   assert.equal(s.next.command, "/fsf:review 60");
 });
 
-test("retro 2026-11-29: checagens instaladas no produto (a spec não promete no docs/arquitetura.md o que o CI ainda não faz)", () => {
-  const antigo = repo({ files: [...PRODUCT, "scripts/fsf/traceability.mjs", "eslint.config.mjs"] });
-  assert.deepEqual(collect(antigo).checagens, { camadas: false, migracoes: false, regras: false });
-
-  const novo = repo({ files: [...PRODUCT, "eslint-rules/fsf-arch.mjs", "scripts/fsf/migracoes.mjs"] });
-  writeFileSync(join(novo, "eslint.config.mjs"), 'import fsfArch from "./eslint-rules/fsf-arch.mjs";\nexport default [...fsfArch];\n');
-  mkdirSync(join(novo, "scripts/fsf"), { recursive: true });
-  writeFileSync(join(novo, "scripts/fsf/traceability.mjs"), "export function parseRegras(text) {}\n");
-  assert.deepEqual(collect(novo).checagens, { camadas: true, migracoes: true, regras: true });
-
-  const soArquivo = repo({ files: [...PRODUCT, "eslint-rules/fsf-arch.mjs", "eslint.config.mjs"] });
-  assert.equal(collect(soArquivo).checagens.camadas, false, "a regra só vale registrada no eslint.config.mjs");
-});
-
 // Spec pelo Mr. Whiz (v9): com o protótipo aprovado, o Mr. Whiz escreve a spec no Actions; o merge do PR da spec é da pessoa.
 const WF = (f) => readFileSync(new URL(`../templates/app/workflows/${f}`, import.meta.url), "utf8");
 const comWhizInstalado = (gh, conteudo) => {
@@ -377,17 +363,13 @@ test("Mr. Whiz v9: dentro do próprio Mr. Whiz, a spec roda (e o status avisa qu
   }
 });
 
-test("Mr. Whiz v9: FSF_WHIZ_SPEC=manual ou um Mr. Whiz v8 (sem a etapa spec) → /fsf:spec à mão", () => semGithubWorkflow(() => {
+test("Mr. Whiz v9: FSF_WHIZ_SPEC=manual → /fsf:spec à mão", () => semGithubWorkflow(() => {
   const manual = { issues: [story(12, ["design:approved"])], prs: [], variables: [{ name: "FSF_WHIZ_SPEC", value: "manual" }] };
-  let s = collect(comWhizInstalado(manual, WF("fsf-whiz.yml")));
+  const s = collect(comWhizInstalado(manual, WF("fsf-whiz.yml")));
   assert.equal(s.whizSpec, false);
   assert.equal(s.next.action, "run");
   assert.equal(s.next.command, "/fsf:spec 12");
 
-  s = collect(comWhizInstalado({ issues: [story(12, ["design:approved"])], prs: [] }, WF("legacy/fsf-whiz-v8.yml")));
-  assert.equal(s.whiz, true);
-  assert.equal(s.whizSpec, false);
-  assert.equal(s.next.command, "/fsf:spec 12");
 }));
 
 test("Mr. Whiz v9: PR da spec aberto → o merge é da pessoa, mesmo com o Mr. Whiz e o merge automático", () => semGithubWorkflow(() => {
@@ -398,11 +380,3 @@ test("Mr. Whiz v9: PR da spec aberto → o merge é da pessoa, mesmo com o Mr. W
   assert.equal(s.next.action, "merge");
   assert.equal(s.next.command, "/fsf:spec 12");
 }));
-
-test("produto montado com os nomes antigos (esteira): o próximo passo é migrar pelo /fsf:setup", () => {
-  const dir = repo({ files: ["package.json", ".github/workflows/esteira-gates.yml"] });
-  const s = collect(dir);
-  assert.equal(s.legado, true);
-  assert.equal(s.next.command, "/fsf:setup");
-  assert.match(s.next.reason, /migrar/);
-});

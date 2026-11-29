@@ -1,7 +1,7 @@
 ---
 name: setup
 description: Monta o app do produto no repo (Next.js App Router + TypeScript + Tailwind + shadcn/ui), liga a regra de lint do Design System, adiciona os workflows de CI e de labels dos gates e abre o PR de gate. Use quando a pessoa disser "/fsf:setup", "montar o app", "criar o projeto Next", ou quando o /fsf:status indicar esta etapa (episódio 0).
-allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/migrar.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/migrar.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/setup.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/setup.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) Read Glob Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) Write ToolSearch mcp__ccd_pr__get_status mcp__ccd_pr__bind_pr mcp__ccd_pr__unbind_pr mcp__ccd_pr__set_monitor Bash(git rev-parse HEAD) PowerShell(git rev-parse HEAD)
+allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/setup.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/setup.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) Read Glob Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) Write ToolSearch mcp__ccd_pr__get_status mcp__ccd_pr__bind_pr mcp__ccd_pr__unbind_pr mcp__ccd_pr__set_monitor Bash(git rev-parse HEAD) PowerShell(git rev-parse HEAD)
 ---
 
 # /fsf:setup
@@ -20,27 +20,8 @@ Rode com a ferramenta **Bash**:
 node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .
 ```
 
-- `legado: true` → o app foi montado quando o plugin se chamava **esteira**. Faça a **migração** (abaixo) e pare.
 - `artifacts.app.merged` é `true` → o app já está montado. Mostre o `next` e **pare**.
 - `artifacts.app.pendingPr` ou `pendingBranch` → o setup já está aguardando merge. Mostre e pare.
-
-### Migração (só com `legado: true`)
-
-O plugin agora é a **Fantastic Software Factory** (`/fsf:*`), e o piloto automático é o **Mr. Whiz** (`/fsf:whiz`). Rode:
-
-```
-node ${CLAUDE_PLUGIN_ROOT}/scripts/migrar.mjs
-```
-
-O script leva workflows, `scripts/esteira/`, regras de lint e a pasta `.esteira/` para os nomes novos. Arquivo sem customização vira o template atual. No customizado, só os identificadores mudam (comandos, caminhos, variáveis, regras de lint), e o texto do produto fica como está. `ok: false` → mostre o `error` e pare.
-
-Depois rode `npm run lint` e `npm run typecheck`. Com os dois passando, abra o gate com os `paths` da saída (eles incluem os arquivos removidos):
-
-```
-node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs --stage setup --branch chore/fsf --title "chore: migra de esteira para Fantastic Software Factory (fsf)" --paths <paths separados por vírgula> --summary "<arquivos movidos e o que foi customizado, sem aspas duplas, crases nem $>"
-```
-
-Responda com o link do PR e as `notes`. Liste também, como **passos manuais**, cada item de `github` (`antigo` → `novo`, secret ou variável do Actions: recrie com o nome novo e apague o antigo) e a variável `ESTEIRA_MIGRATE` → `FSF_MIGRATE` na Vercel. Se a pessoa usa o Mr. Whiz, diga que `/fsf:whiz` confere tudo de novo depois do merge. Registre o diário (`--etapa setup`) e pare.
 
 ## 1. Montar
 

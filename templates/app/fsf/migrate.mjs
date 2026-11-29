@@ -25,9 +25,7 @@ import { pathToFileURL } from "node:url";
 
 export function shouldMigrate(env, cwd = process.cwd()) {
   if (!env.DATABASE_URL) return { run: false, reason: "sem DATABASE_URL (dev local ou CI): migração pulada" };
-  // ESTEIRA_MIGRATE: o nome antigo, de antes da Fantastic Software Factory. Continua valendo para um produto
-  // migrado não parar de migrar o banco antes de alguém renomear a variável na Vercel.
-  if (env.FSF_MIGRATE !== "1" && env.ESTEIRA_MIGRATE !== "1") {
+  if (env.FSF_MIGRATE !== "1") {
     return { run: false, reason: `FSF_MIGRATE não está ligado neste ambiente${env.VERCEL_ENV ? ` (${env.VERCEL_ENV})` : ""}: migração pulada` };
   }
   if (!existsSync(join(cwd, "drizzle", "meta", "_journal.json"))) return { run: false, reason: "nenhuma migração em ./drizzle" };

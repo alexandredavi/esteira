@@ -45,7 +45,7 @@ npm run typecheck
 npm run test
 ```
 
-Anote o resultado de cada uma. O `trace` confere ACs **e** regras de negócio da spec; o `lint` inclui as camadas (`fsf-arch/camadas`). Produto sem o script `migracoes` (anterior a ele): anote "não instalado". O CI do PR (`gh pr checks`) é a fonte para o build e os testes de aceite. Localmente eles são lentos e já rodam lá.
+Anote o resultado de cada uma. O `trace` confere ACs **e** regras de negócio da spec; o `lint` inclui as camadas (`fsf-arch/camadas`). O CI do PR (`gh pr checks`) é a fonte para o build e os testes de aceite. Localmente eles são lentos e já rodam lá.
 
 ## 2. Revisão
 
@@ -61,7 +61,7 @@ O item 8 (consistência) compara o diff com o que já existe: leia `docs/arquite
 gh issue create --title "Achado do review do PR #<PR>: <problema em poucas palavras>" --body-file .fsf/achado-<PR>-<#>.md
 ```
 
-Guarde o número de cada issue para a linha `Issues dos achados Importantes: #<n>, …` do review. Se o PR for corrigido antes do merge, quem corrigir fecha a issue. No Mr. Whiz (GitHub Actions), o workflow v7 libera `gh issue create` no passo de review: lá as issues também são abertas. **Sem GitHub**, ou com o comando negado (um Mr. Whiz anterior à v7, por exemplo): a linha vira uma seção `### A abrir como issue` com os achados, e a resposta final diz isso e, no Mr. Whiz, sugere atualizar o workflow com `/fsf:whiz`. "Bloqueia" não vira issue: ele segura o merge.
+Guarde o número de cada issue para a linha `Issues dos achados Importantes: #<n>, …` do review. Se o PR for corrigido antes do merge, quem corrigir fecha a issue. No Mr. Whiz (GitHub Actions), o workflow libera `gh issue create` no passo de review: lá as issues também são abertas. **Sem GitHub**, ou com o comando negado: a linha vira uma seção `### A abrir como issue` com os achados, e a resposta final diz isso. "Bloqueia" não vira issue: ele segura o merge.
 
 Escreva `.fsf/review-<PR ou branch>.md` com a ferramenta Write (no nome do branch, troque `/` por `-`):
 
