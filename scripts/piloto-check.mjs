@@ -9,8 +9,9 @@
 // - main exige PR, sem bypass: o piloto trabalha com um token de escrita; a garantia de que ele não
 //   pula o gate (o merge) é a main não aceitar push direto de ninguém.
 // - Merge automático (variável ESTEIRA_AUTOMERGE=dev): mostra se está ligado. Ligado, exige o
-//   ESTEIRA_PILOTO_TOKEN (o merge pelo GITHUB_TOKEN não dispara o esteira-gates nem o release-please) e o CI
-//   como check obrigatório na main (a segunda trava: nem um merge pela API entra com o CI vermelho).
+//   ESTEIRA_PILOTO_TOKEN (o merge pelo GITHUB_TOKEN não dispara o esteira-gates nem o release-please) e informa
+//   se a main exige o CI. Isso é só informativo: o Release PR, aberto pelo GITHUB_TOKEN, não roda CI, e um check
+//   obrigatório travaria o merge dele.
 
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -89,9 +90,10 @@ export function pilotoCheck(opts = {}) {
       },
       {
         id: "ci-obrigatorio",
-        ok: ciRequired,
-        atual: ciRequired ? "a main exige checks de status" : "a main não exige o CI verde",
-        comoCorrigir: `No ruleset da ${main}, ligue "Require status checks to pass" com o job do CI (Lint, tipos, testes, build, rastreabilidade e aceite). O piloto já confere o CI antes de mergear; o ruleset é a segunda trava, que vale até para um merge pela API.`,
+        // Informativo: exigir o CI no ruleset trava o Release PR (aberto pelo GITHUB_TOKEN, não roda CI).
+        ok: true,
+        atual: ciRequired ? "a main exige checks de status (confira se o Release PR roda CI)" : "a main não exige o CI: a trava é o passo de merge do piloto, que confere o CI do commit",
+        comoCorrigir: `Opcional. "Require status checks to pass" no ruleset da ${main} é uma segunda trava, mas o Release PR do release-please, aberto pelo GITHUB_TOKEN, não roda CI e ficaria sem poder ser mergeado. Só ligue se o release-please abrir o PR com um token que dispare o CI.`,
       },
     );
   }

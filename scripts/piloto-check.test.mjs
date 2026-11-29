@@ -65,7 +65,7 @@ test("merge automático desligado: só informa, sem checks extras", () => {
   assert.ok(!r.checks.some((c) => c.id === "ci-obrigatorio"));
 });
 
-test("merge automático ligado: exige o token do piloto e o CI obrigatório na main", () => {
+test("merge automático ligado: exige o token do piloto; o CI obrigatório na main só informa (o Release PR não roda CI)", () => {
   secrets("ANTHROPIC_API_KEY");
   process.env.ESTEIRA_FAKE_GH_VARIABLES = JSON.stringify([{ name: "ESTEIRA_AUTOMERGE", value: "dev" }]);
   process.env.ESTEIRA_FAKE_GH_API = JSON.stringify({
@@ -74,7 +74,8 @@ test("merge automático ligado: exige o token do piloto e o CI obrigatório na m
   });
   let r = pilotoCheck({ cwd: "." });
   assert.equal(r.automerge, true);
-  assert.deepEqual(failing(r), ["token-piloto", "merge-automatico-token", "ci-obrigatorio"]);
+  assert.deepEqual(failing(r), ["token-piloto", "merge-automatico-token"]);
+  assert.match(r.checks.find((c) => c.id === "ci-obrigatorio").comoCorrigir, /Release PR/);
 
   secrets("ANTHROPIC_API_KEY", "ESTEIRA_PILOTO_TOKEN");
   process.env.ESTEIRA_FAKE_GH_API = JSON.stringify({
