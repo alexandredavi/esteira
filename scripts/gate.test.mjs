@@ -240,3 +240,71 @@ test("retro 2026-11-29: branch remoto que já está no local (rodar o gate de no
   assert.equal(r2.committed, true);
   assert.equal(r2.opened, true);
 });
+
+// Revisão assistida: o gate de spec traz a verificação determinística no PR (a decisão continua da pessoa).
+const SPEC_REAL = readFileSync(new URL("./spec-check-fixtures/timer-1.md", import.meta.url), "utf8");
+const chamadas = (log) => readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+const corpoDoPr = (log) => {
+  const create = chamadas(log).find((c) => c[0] === "pr" && c[1] === "create");
+  return readFileSync(create[create.indexOf("--body-file") + 1], "utf8");
+};
+function specNoRepo(dir, conteudo = SPEC_REAL) {
+  const path = "docs/specs/10-timer-iniciar-parar.md";
+  mkdirSync(join(dir, "docs/specs"), { recursive: true });
+  writeFileSync(join(dir, path), conteudo);
+  return path;
+}
+
+test("revisão assistida: gate de spec põe a verificação no corpo, antes do checklist do revisor", () => {
+  const { dir, log } = productRepo();
+  const path = specNoRepo(dir);
+  const r = openGate({ cwd: dir, stage: "spec", branch: "docs/spec-10-timer", stories: "10", title: "docs(spec): #10 Timer", paths: path });
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(r.verificacao, { aprovadas: true, reprovados: [] });
+  const body = corpoDoPr(log);
+  assert.match(body, /O merge deste PR é a aprovação humana/);
+  assert.match(body, /### Verificação automática \(spec-check\)[\s\S]*✅ tudo o que a máquina confere passou/);
+  assert.match(body, /Para o seu julgamento/);
+  assert.ok(body.indexOf("Verificação automática") < body.indexOf("### Checklist do revisor"));
+});
+
+test("revisão assistida: spec com item reprovado abre o PR do mesmo jeito e diz o que reprovou", () => {
+  const { dir, log } = productRepo();
+  const path = specNoRepo(dir, SPEC_REAL.replace("lista vazia aciona o convite (AC-10.4)", "lista vazia aciona o convite"));
+  const r = openGate({ cwd: dir, stage: "spec", branch: "docs/spec-10-timer", stories: "10", title: "t", paths: path });
+  assert.equal(r.opened, true);
+  assert.equal(r.verificacao.aprovadas, false);
+  assert.match(r.verificacao.reprovados[0], /regra de negócio aponta um AC.*listarProjetosParaTimer/);
+  assert.match(corpoDoPr(log), /❌ `listarProjetosParaTimer` não aponta um AC da story/);
+});
+
+test("revisão assistida: outras etapas não mudam (sem verificação no corpo nem no JSON)", () => {
+  const { dir, log } = productRepo();
+  const path = writeArtifact(dir);
+  const r = openGate({ cwd: dir, stage: "discovery", branch: "docs/discovery", title: "t", paths: path });
+  assert.equal(r.verificacao, undefined);
+  assert.doesNotMatch(corpoDoPr(log), /Verificação automática/);
+});
+
+test("revisão assistida: revisar um gate de spec aberto comenta a verificação da versão nova", () => {
+  const { dir, log } = productRepo();
+  const path = specNoRepo(dir);
+  const args = { cwd: dir, stage: "spec", branch: "docs/spec-10-timer", stories: "10", title: "t", paths: path };
+  openGate(args);
+  process.env.ESTEIRA_FAKE_GH_PRS = JSON.stringify([{ number: 1, url: "https://github.com/fake/produto/pull/1" }]);
+  try {
+    writeFileSync(join(dir, path), SPEC_REAL.replace("status: spec", "status: design"));
+    const r = openGate(args);
+    assert.equal(r.existed, true);
+    const comment = chamadas(log).find((c) => c[0] === "pr" && c[1] === "comment");
+    assert.ok(comment, "gh pr comment não foi chamado");
+    assert.equal(comment[2], "https://github.com/fake/produto/pull/1");
+    assert.match(readFileSync(comment[comment.indexOf("--body-file") + 1], "utf8"), /### Nova versão — Verificação automática[\s\S]*❌ status é "design"/);
+    // Sem commit novo, nada a comentar.
+    const antes = chamadas(log).filter((c) => c[1] === "comment").length;
+    openGate(args);
+    assert.equal(chamadas(log).filter((c) => c[1] === "comment").length, antes);
+  } finally {
+    delete process.env.ESTEIRA_FAKE_GH_PRS;
+  }
+});

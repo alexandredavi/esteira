@@ -1,5 +1,7 @@
-// A esteira precisa andar sozinha: nenhuma mudança pode criar dependência de uma pessoa para ler, conferir,
-// responder ou rodar o CI de novo. Este teste trava isso no `npm test` de todo PR (inclusive os do /esteira:retro).
+// As verificações da esteira rodam sem ninguém olhando: nenhuma mudança pode criar dependência de uma pessoa para
+// ler a saída de um eval, responder uma pergunta ou rodar o CI de novo. A decisão de cada gate continua sendo o
+// merge da pessoa (docs/revisao-assistida.md). Este teste trava isso no `npm test` de todo PR (inclusive os do
+// /esteira:retro).
 //
 // 1. Um juiz LLM sozinho não reprova um caso: cada juiz pesa no máximo (1 − threshold do CI) da nota. Um voto
 //    instável não deixa o CI vermelho num PR que não mexeu na skill (o que pedia alguém para rodar de novo).
