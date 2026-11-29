@@ -21,6 +21,7 @@ const SESSAO = readFileSync(join(HERE, "sessao.ts"), "utf8");
 const ACTIONS = readFileSync(join(HERE, "actions-registros.ts"), "utf8");
 const SPEC_20_DESIGN = readFileSync(join(HERE, "spec-20-design.md"), "utf8");
 const PRIVACIDADE = readFileSync(join(HERE, "privacidade-page.tsx"), "utf8");
+const REVIEW_CONSISTENCIA = readFileSync(join(HERE, "review-consistencia.sh"), "utf8");
 
 export const SEEDS = {
   "evals/design-system-ponteiro/seed.sh": app,
@@ -65,6 +66,9 @@ EOF
 cat > src/app/privacidade/page.tsx <<'EOF'
 ${PRIVACIDADE.trimEnd()}
 EOF
+`,
+  "evals/review-consistencia/seed.sh": `${app}
+${REVIEW_CONSISTENCIA.trimEnd()}
 `,
   "evals/spec-timer/seed.sh": `${app}
 mkdir -p docs/specs docs/design src/lib/types

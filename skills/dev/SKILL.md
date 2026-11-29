@@ -34,7 +34,7 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .
   - `status` ausente (`null`, spec anterior à esteira F3) → use o estágio da story em `stories[]`: `ready-for-dev` vale como `spec`.
 - Story em `in-review` em `stories[]` → o PR de dev já existe. Para continuar nele: `node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs . --to feat/<n>-<slug>`.
 
-Leia com a ferramenta **Read**: a spec inteira (Produto, Design e **Técnica**), `AGENTS.md`, o código do protótipo citado na seção Design, `src/db/schema.ts` e `src/lib/domain/` (o que já existe), e `docs/design/README.md`.
+Leia com a ferramenta **Read**: a spec inteira (Produto, Design e **Técnica**), `AGENTS.md`, `docs/arquitetura.md` (as camadas e os padrões em vigor), o código do protótipo citado na seção Design, `src/db/schema.ts` e `src/lib/domain/` (o que já existe), e `docs/design/README.md`. Antes de criar uma action, um `error.tsx` ou uma função de domínio, abra um que já exista no produto e siga o mesmo jeito.
 
 ## 1. Preparar as camadas
 
@@ -45,26 +45,28 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs db
 node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs tests
 ```
 
-O `db` só é necessário se a Técnica tiver modelo de dados. O `tests` vale sempre, porque instala Vitest, Playwright e a rastreabilidade. Os dois são idempotentes. Guarde os `paths` que eles devolvem: vão para o PR. `notes` não vazias → mostre no final.
+O `db` só é necessário se a Técnica tiver modelo de dados. O `tests` vale sempre, porque instala Vitest, Playwright, a rastreabilidade, a checagem de migrações e a regra de lint das camadas (`eslint-rules/esteira-arch.mjs`). Os dois são idempotentes. Guarde os `paths` que eles devolvem: vão para o PR. `notes` não vazias → mostre no final.
 
 ## 2. Implementar, nesta ordem
 
 1. **Schema**: as tabelas da Técnica em `src/db/schema.ts`. Depois rode `npm run db:generate` (timeout de 120000 ms), que cria a migração em `drizzle/`. **Só acrescente** tabelas e colunas, e toda coluna nova em tabela existente é **nullable ou tem DEFAULT** (senão o código anterior, num rollback, quebra ao inserir, e a migração falha numa tabela com dados): renomear ou apagar coluna faz o `drizzle-kit` abrir uma pergunta interativa, que trava aqui. Se a Técnica exigir renomear, crie a coluna nova, migre os dados e deixe a remoção para outra story. Se o comando travar ou perguntar algo, pare e explique.
-2. **Regras de negócio** em `src/lib/domain/<dominio>.ts`: funções que recebem `db: Db` (de `@/db`) por parâmetro. **Testes de unidade** ao lado (`<dominio>.test.ts`, Vitest), com `criarDbDeTeste()` de `@/db/testing`: um banco novo por teste, cobrindo as regras e os erros.
-3. **Server actions** em `src/app/<rota>/actions.ts` (`"use server"`): chamam `getDb()` e a função de domínio, e devolvem erros em PT-BR para a UI mostrar. Use `revalidatePath` depois de escrever.
+2. **Regras de negócio** em `src/lib/domain/<dominio>.ts`: funções exportadas que recebem `db: Db` (`import type { Db } from "@/db"`) por parâmetro. **Testes de unidade** ao lado (`<dominio>.test.ts`, Vitest), com `criarDbDeTeste()` de `@/db/testing`: um banco novo por teste, cobrindo as regras e os erros, com **um `describe("<nomeDaFuncao>")` por função** listada em "Regras de negócio" (a rastreabilidade do CI confere).
+3. **Server actions** em `src/app/<rota>/actions.ts` (`"use server"`): chamam `getDb()` e a função de domínio, e devolvem erros em PT-BR para a UI mostrar. A action não consulta o banco nem repete uma regra do domínio. Depois de escrever, avise a tela como `docs/arquitetura.md` manda (`refresh()` ou `revalidatePath`).
 4. **Troca dos mocks**: as telas do protótipo passam a ler e escrever dados reais, conforme a tabela "Troca dos mocks". Leitura em server component dentro de `<Suspense>` (chame `await connection()` de `next/server` antes de ler o banco). Os **estados reais** substituem o `?estado=`: lista vazia, o fallback do Suspense e `error.tsx`. Apague os mocks que ficaram sem uso.
 5. Mantenha a UI do protótipo, que já foi aprovada no gate. Mudanças de UI só se a Técnica pedir.
 
 Regras do código:
 
-- Só tokens do DS (a regra `esteira-ds/no-raw-styles` vale). Sem `eslint-disable`.
+- Só tokens do DS (a regra `esteira-ds/no-raw-styles` vale). `eslint-disable` não tem efeito em `src/`: se o lint barra, o código muda.
+- **Camadas** (a regra `esteira-arch/camadas` vale): o domínio não importa `next`, `react`, `src/app`, `src/components` nem mocks, e não chama `getDb()`; `drizzle-orm` e `@/db/schema` só no domínio e em `src/db` (`import type` para derivar um tipo pode); telas não importam `@/db` e, de `src/app`, só as `actions.ts`.
 - Componente do shadcn cuja API você não conhece de cor:
   - já instalado: leia `src/components/ui/<nome>.tsx` com **Read**;
   - ainda não instalado: use `npx shadcn@4.23.1 view <nome>` antes do `add`;
   - para achar um no catálogo: `npx shadcn@4.23.1 search @shadcn -q <termo> --json`.
 
   Rode na Bash, com timeout de 120000 ms.
-- Sem `any`. Os tipos vêm do schema: `typeof tabela.$inferSelect`.
+- Sem `any`. Os tipos de dados vêm do schema (`typeof tabela.$inferSelect`) ou do tipo que `docs/arquitetura.md` define para a tela.
+- **Padrões**: siga `docs/arquitetura.md` e o código que já existe. Fazer a mesma coisa de outro jeito é divergência da Técnica (veja o passo 4).
 - **Sem `db.transaction()`**: o Neon via HTTP não tem, e o banco local também a bloqueia. Operação atômica é um único comando SQL (CTE).
 - Não escreva os testes de aceite (`e2e/`): isso é do `/esteira:testes`.
 
@@ -77,17 +79,19 @@ npm run lint
 npm run typecheck
 npm run test
 npm run build
+npm run migracoes
+npm run trace
 ```
 
-Os quatro precisam passar. Corrija e rode de novo.
+Os cinco primeiros precisam passar. Corrija e rode de novo. O `trace` ainda falha nos ACs desta story (os testes de aceite são do `/esteira:testes`), mas **não pode mostrar nenhuma linha `✖ regra …`**: cada regra da spec precisa existir no arquivo citado, com `describe("<funcao>")` no teste ao lado.
 
 ## 4. Marcar a spec e abrir o PR
 
-1. No frontmatter da spec, troque `status: spec` por `status: dev`. Se a implementação precisou divergir da Técnica, acrescente ao fim da seção uma subseção `### Notas de implementação` com o que mudou e por quê.
+1. No frontmatter da spec, troque `status: spec` por `status: dev`. Se a implementação precisou divergir da Técnica, acrescente ao fim da seção uma subseção `### Notas de implementação` com o que mudou e por quê. Se uma regra mudou de nome ou de arquivo, corrija também a linha dela em "Regras de negócio" (é o que a rastreabilidade lê). Se a divergência cria ou muda um padrão de código, atualize a linha em `docs/arquitetura.md`.
 2. Rode:
 
 ```
-node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs --stage dev --branch feat/<n>-<slug> --closes <n> --allow-missing --title "feat(#<n>): <título da story>" --paths src,drizzle,e2e,scripts,<caminho da spec>,package.json,package-lock.json,next.config.ts,drizzle.config.ts,vitest.config.ts,playwright.config.ts,.github,.gitignore --summary "<resumo sem aspas duplas, crases nem $: tabelas, regras, actions, mocks trocados, testes de unidade>"
+node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs --stage dev --branch feat/<n>-<slug> --closes <n> --allow-missing --title "feat(#<n>): <título da story>" --paths src,drizzle,e2e,scripts,<caminho da spec>,docs/arquitetura.md,eslint-rules,eslint.config.mjs,package.json,package-lock.json,next.config.ts,drizzle.config.ts,vitest.config.ts,playwright.config.ts,.github,.gitignore --summary "<resumo sem aspas duplas, crases nem $: tabelas, regras, actions, mocks trocados, testes de unidade>"
 ```
 
 Leia o JSON: `opened: true` → link. `opened: false` → `reason`. `ok: false` → `error`.

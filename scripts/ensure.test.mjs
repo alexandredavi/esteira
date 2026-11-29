@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ensure, patchNextConfig, upgradeCi } from "./ensure.mjs";
+import { ensure, patchNextConfig, upgradeCi, upgradeTraceability } from "./ensure.mjs";
 
 const NEXT_CONFIG = `import type { NextConfig } from "next";
 
@@ -179,4 +179,88 @@ test("dry-run F5: piloto v1 e v2 são atualizados; o atual libera só o bot gith
     // o token nunca fica no env do job inteiro (npm ci, dependências)
     assert.ok(!cur.split("steps:")[0].includes("secrets.ESTEIRA_PILOTO_TOKEN"), `${v}: token no env do job`);
   }
+});
+
+// eslint.config.mjs do Pauta (esteira-dryrun) depois do /esteira:setup: já tem a regra do DS.
+const ESLINT_PAUTA = `import { defineConfig, globalIgnores } from "eslint/config";
+import nextVitals from "eslint-config-next/core-web-vitals";
+import nextTs from "eslint-config-next/typescript";
+import esteiraDs from "./eslint-rules/esteira-ds.mjs";
+
+const eslintConfig = defineConfig([
+  ...nextVitals,
+  ...nextTs,
+  esteiraDs,
+  globalIgnores([".next/**"]),
+]);
+
+export default eslintConfig;
+`;
+
+test("arquitetura: ensure tests num produto antigo instala a regra de camadas, a checagem de migrações e o docs/arquitetura.md", () => {
+  const dir = app();
+  writeFileSync(join(dir, "eslint.config.mjs"), ESLINT_PAUTA);
+  const r = ensure("tests", { cwd: dir, "skip-install": true });
+  assert.equal(r.ok, true, r.error);
+  for (const p of ["eslint-rules/esteira-arch.mjs", "docs/arquitetura.md", "scripts/esteira/migracoes.mjs"]) {
+    assert.ok(existsSync(join(dir, p)), p);
+    assert.ok(r.paths.includes(p), `${p} vai para o commit`);
+  }
+  const eslint = read(dir, "eslint.config.mjs");
+  assert.match(eslint, /import esteiraArch from "\.\/eslint-rules\/esteira-arch\.mjs";/);
+  assert.match(eslint, /  esteiraDs,\n  \.\.\.esteiraArch,\n/);
+  assert.ok(r.paths.includes("eslint.config.mjs"));
+  assert.match(read(dir, ".github/workflows/ci.yml"), /node scripts\/esteira\/migracoes\.mjs/);
+  assert.equal(JSON.parse(read(dir, "package.json")).scripts.migracoes, "node scripts/esteira/migracoes.mjs");
+  assert.deepEqual(ensure("tests", { cwd: dir, "skip-install": true }).changed, [], "idempotente");
+});
+
+test("arquitetura: ensure db também registra a regra; sem eslint.config.mjs só avisa", () => {
+  const comEslint = app();
+  writeFileSync(join(comEslint, "eslint.config.mjs"), ESLINT_PAUTA);
+  assert.equal(ensure("db", { cwd: comEslint, "skip-install": true }).ok, true);
+  assert.match(read(comEslint, "eslint.config.mjs"), /\.\.\.esteiraArch,/);
+  const semEslint = app();
+  const r = ensure("db", { cwd: semEslint, "skip-install": true });
+  assert.equal(r.ok, true);
+  assert.ok(r.notes.some((n) => /regra de camadas/.test(n)));
+  assert.ok(existsSync(join(semEslint, "docs/arquitetura.md")));
+});
+
+test("arquitetura: eslint.config.mjs irreconhecível falha ANTES de escrever qualquer arquivo", () => {
+  const dir = app();
+  writeFileSync(join(dir, "eslint.config.mjs"), "export default [];\n");
+  const r = ensure("tests", { cwd: dir, "skip-install": true });
+  assert.equal(r.ok, false);
+  assert.match(r.error, /esteiraArch/);
+  assert.equal(existsSync(join(dir, "vitest.config.ts")), false);
+  assert.equal(existsSync(join(dir, "eslint-rules/esteira-arch.mjs")), false);
+});
+
+test("arquitetura: docs/arquitetura.md do produto não é sobrescrito", () => {
+  const dir = app();
+  mkdirSync(join(dir, "docs"), { recursive: true });
+  writeFileSync(join(dir, "docs/arquitetura.md"), "# Arquitetura do Pauta\n");
+  ensure("db", { cwd: dir, "skip-install": true });
+  assert.equal(read(dir, "docs/arquitetura.md"), "# Arquitetura do Pauta\n");
+});
+
+test("arquitetura: CI v3 (sem checagem de migrações) vira o atual; customizado sem migrações só avisa", () => {
+  const v3 = readFileSync(new URL("../templates/app/workflows/legacy/ci-v3.yml", import.meta.url), "utf8");
+  assert.equal(upgradeCi(v3).action, "upgrade");
+  assert.match(upgradeCi(v3).content, /migracoes\.mjs/);
+  assert.equal(upgradeCi(v3 + "\n# meu passo\n").action, "warn");
+});
+
+test("arquitetura: a rastreabilidade v1 (instalada na F3) vira a v2 com regras; customizada só avisa", () => {
+  const v1 = readFileSync(new URL("../templates/app/esteira/legacy/traceability-v1.mjs", import.meta.url), "utf8");
+  const dir = app();
+  mkdirSync(join(dir, "scripts/esteira"), { recursive: true });
+  writeFileSync(join(dir, "scripts/esteira/traceability.mjs"), v1.replace(/\n/g, "\r\n"));
+  const r = ensure("tests", { cwd: dir, "skip-install": true });
+  assert.equal(r.ok, true, r.error);
+  assert.match(read(dir, "scripts/esteira/traceability.mjs"), /export function parseRegras/);
+  assert.ok(r.paths.includes("scripts/esteira/traceability.mjs"));
+  assert.equal(upgradeTraceability(v1 + "\n// meu ajuste\n").action, "warn");
+  assert.equal(upgradeTraceability(read(dir, "scripts/esteira/traceability.mjs")).action, "keep");
 });

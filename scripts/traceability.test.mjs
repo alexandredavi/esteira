@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseSpec, parseTests, analyze, run } from "../templates/app/esteira/traceability.mjs";
+import { parseSpec, parseTests, analyze, run, parseRegras, checkRegra } from "../templates/app/esteira/traceability.mjs";
 
 const spec = (issue, status, acs) => `---\nissue: ${issue}\nepic: 2\nslug: x\nstatus: ${status}\n---\n\n# #${issue}\n\n${acs.map((a) => `#### ${a} — título\n\n\`\`\`gherkin\nCenário: x\n\`\`\``).join("\n\n")}\n`;
 
@@ -33,7 +33,7 @@ test("só specs em dev/done são exigidas", () => {
   );
   assert.equal(r.ok, false);
   assert.deepEqual(r.missing, [{ ac: "AC-2.2", spec: "b.md", skipped: true }]);
-  assert.deepEqual(r.required, [{ spec: "b.md", status: "dev", acs: 2, covered: 1 }]);
+  assert.deepEqual(r.required, [{ spec: "b.md", status: "dev", acs: 2, covered: 1, regras: 0, regrasOk: 0 }]);
 });
 
 test("teste citando AC inexistente falha; tudo coberto passa", () => {
@@ -51,7 +51,7 @@ test("run lê docs/specs e e2e/ recursivo num repo", () => {
   writeFileSync(join(dir, "e2e/sub/10-timer.spec.ts"), 'test("AC-10.1 — x", () => {});\ntest("AC-10.2 — y", () => {});\n');
   const r = run(dir);
   assert.equal(r.ok, true, JSON.stringify(r));
-  assert.deepEqual(r.required, [{ spec: "docs/specs/10-timer.md", status: "dev", acs: 2, covered: 2 }]);
+  assert.deepEqual(r.required, [{ spec: "docs/specs/10-timer.md", status: "dev", acs: 2, covered: 2, regras: 0, regrasOk: 0 }]);
 });
 
 test("revisão F3: teste comentado não conta (// e /* */), string com // não vira comentário", () => {
@@ -95,4 +95,75 @@ test("revisão F3: spec em dev sem nenhum AC falha (0/0 não é cobertura)", () 
   const r = analyze([{ file: "y.md", status: "dev", acs: [] }], []);
   assert.equal(r.ok, false);
   assert.deepEqual(r.empty, ["y.md"]);
+});
+
+// Seção "Regras de negócio" da spec 8 do Pauta (esteira-dryrun), resumida: o formato que a /esteira:spec escreve.
+const TECNICA_PAUTA = `
+## Técnica
+
+### Regras de negócio
+- \`diaDeHoje(agora: Date)\` em \`src/lib/domain/dia.ts\` — função pura. (AC-8.1)
+- \`normalizarTexto(texto: string)\` em \`src/lib/domain/tarefas.ts\` — tira os espaços. (AC-8.3)
+- \`anotarTarefa(db, aparelhoId: string, texto: string, agora: Date)\` em \`src/lib/domain/tarefas.ts\` — CTE. (AC-8.3)
+- O texto do aviso é conteúdo fixo (\`src/components/hoje/aviso-do-aparelho.tsx\`), não uma regra.
+
+### Contratos
+- **Server action** \`anotar(texto: string)\` em \`src/app/(app)/actions.ts\` → resultado.
+- Leitura: \`listarTarefasDeHoje(db, aparelhoId, agora)\` em \`src/lib/domain/tarefas.ts\` (fora das Regras: não exigida aqui).
+`;
+
+test("regras: lê só a seção Regras de negócio, sem repetir, e ignora arquivos fora do domínio", () => {
+  assert.deepEqual(parseRegras(TECNICA_PAUTA), [
+    { funcao: "diaDeHoje", arquivo: "src/lib/domain/dia.ts" },
+    { funcao: "normalizarTexto", arquivo: "src/lib/domain/tarefas.ts" },
+    { funcao: "anotarTarefa", arquivo: "src/lib/domain/tarefas.ts" },
+  ]);
+  assert.deepEqual(parseRegras("## Técnica\n\n### Regras de negócio\nNão se aplica: conteúdo fixo.\n"), []);
+  assert.deepEqual(parseRegras("sem seção"), []);
+  assert.equal(parseRegras(`${TECNICA_PAUTA}\n### Regras de negócio\n- \`diaDeHoje()\` em \`src/lib/domain/dia.ts\`\n`).length, 3, "a segunda seção não é lida");
+});
+
+const fontes = (mapa) => (p) => mapa[p] ?? null;
+const DIA = `export function diaDeHoje(agora: Date) { return ""; }\nexport const formatar = () => "";\nfunction interna() {}\nexport { interna as outra };\n`;
+const DIA_TESTE = `import { describe, it } from "vitest";\ndescribe("diaDeHoje", () => { it("x", () => {}); });\n`;
+
+test("regras: exportada e com describe passa; cada falta tem a sua mensagem", () => {
+  const r = { funcao: "diaDeHoje", arquivo: "src/lib/domain/dia.ts" };
+  assert.equal(checkRegra(r, fontes({ "src/lib/domain/dia.ts": DIA, "src/lib/domain/dia.test.ts": DIA_TESTE })), null);
+  assert.match(checkRegra(r, fontes({})), /dia\.ts não existe/);
+  assert.match(checkRegra(r, fontes({ "src/lib/domain/dia.ts": "function diaDeHoje() {}\n" })), /não exporta diaDeHoje/);
+  assert.match(checkRegra(r, fontes({ "src/lib/domain/dia.ts": "// export function diaDeHoje() {}\n" })), /não exporta/, "comentado não conta");
+  assert.match(checkRegra(r, fontes({ "src/lib/domain/dia.ts": "export function diaDeHojeEmSP() {}\n" })), /não exporta/, "prefixo não conta");
+  assert.match(checkRegra(r, fontes({ "src/lib/domain/dia.ts": DIA })), /dia\.test\.ts não existe/);
+  assert.match(checkRegra(r, fontes({ "src/lib/domain/dia.ts": DIA, "src/lib/domain/dia.test.ts": `it("diaDeHoje", () => {});\n` })), /não tem describe\("diaDeHoje"\)/);
+  assert.match(checkRegra(r, fontes({ "src/lib/domain/dia.ts": DIA, "src/lib/domain/dia.test.ts": `// describe("diaDeHoje", () => {});\n` })), /não tem describe/, "describe comentado não conta");
+});
+
+test("regras: export const, export async e export { } valem; describe com crase e título composto também", () => {
+  const ok = (codigo, teste, funcao = "f") => checkRegra({ funcao, arquivo: "src/lib/domain/x.ts" }, fontes({ "src/lib/domain/x.ts": codigo, "src/lib/domain/x.test.ts": teste }));
+  assert.equal(ok("export const f = async (db) => db;\n", 'describe("f", () => {});'), null);
+  assert.equal(ok("export async function f(db) {}\n", "describe(`f — regras`, () => {});"), null);
+  assert.equal(ok("async function g() {}\nexport { g as f };\n", "describe('f', () => {});"), null);
+  assert.match(ok("export async function f(db) {}\n", 'describe("fx", () => {});'), /não tem describe/);
+});
+
+test("regras: run cobra só specs em dev/done e reprova regra sem teste de unidade", () => {
+  const dir = mkdtempSync(join(tmpdir(), "esteira-trace-regras-"));
+  mkdirSync(join(dir, "docs/specs"), { recursive: true });
+  mkdirSync(join(dir, "e2e"), { recursive: true });
+  mkdirSync(join(dir, "src/lib/domain"), { recursive: true });
+  const comRegras = (n, status) => spec(n, status, [`AC-${n}.1`]) + TECNICA_PAUTA;
+  writeFileSync(join(dir, "docs/specs/8-abrir.md"), comRegras(8, "dev"));
+  writeFileSync(join(dir, "docs/specs/12-editar.md"), comRegras(12, "spec").replace(/dia\.ts/g, "nao-existe.ts"));
+  writeFileSync(join(dir, "e2e/8.spec.ts"), 'test("AC-8.1 — x", () => {});\n');
+  writeFileSync(join(dir, "src/lib/domain/dia.ts"), DIA);
+  writeFileSync(join(dir, "src/lib/domain/dia.test.ts"), DIA_TESTE);
+  writeFileSync(join(dir, "src/lib/domain/tarefas.ts"), "export function normalizarTexto() {}\nexport async function anotarTarefa() {}\n");
+  writeFileSync(join(dir, "src/lib/domain/tarefas.test.ts"), 'describe("normalizarTexto", () => {});\n');
+  const r = run(dir);
+  assert.equal(r.ok, false);
+  assert.deepEqual(r.rules, [{ funcao: "anotarTarefa", arquivo: "src/lib/domain/tarefas.ts", spec: "docs/specs/8-abrir.md", problema: 'src/lib/domain/tarefas.test.ts não tem describe("anotarTarefa")' }]);
+  assert.deepEqual(r.required.map((s) => [s.spec, s.regrasOk, s.regras]), [["docs/specs/8-abrir.md", 2, 3]]);
+  writeFileSync(join(dir, "src/lib/domain/tarefas.test.ts"), 'describe("normalizarTexto", () => {});\ndescribe("anotarTarefa", () => {});\n');
+  assert.equal(run(dir).ok, true);
 });

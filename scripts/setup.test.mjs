@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mergeGitignore, patchEslintConfig, addScripts, setup, missingParts } from "./setup.mjs";
+import { mergeGitignore, patchEslintConfig, patchEslintArch, addScripts, setup, missingParts, SETUP_PATHS } from "./setup.mjs";
 import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -23,6 +23,16 @@ test("eslint.config.mjs do Next 16 recebe import e bloco da regra", () => {
   assert.match(out, /import nextTs from "eslint-config-next\/typescript";\nimport esteiraDs from "\.\/eslint-rules\/esteira-ds\.mjs";/);
   assert.match(out, /\.\.\.nextTs,\n  esteiraDs,/);
   assert.equal(patchEslintConfig(out), out, "idempotente");
+});
+
+test("regra de camadas entra logo depois da regra do DS, como lista (...esteiraArch)", () => {
+  const out = patchEslintArch(patchEslintConfig(NEXT_ESLINT));
+  assert.match(out, /import esteiraDs from "\.\/eslint-rules\/esteira-ds\.mjs";\nimport esteiraArch from "\.\/eslint-rules\/esteira-arch\.mjs";/);
+  assert.match(out, /\.\.\.nextTs,\n  esteiraDs,\n  \.\.\.esteiraArch,\n/);
+  assert.equal(patchEslintArch(out), out, "idempotente");
+  assert.match(patchEslintArch(NEXT_ESLINT), /\.\.\.nextTs,\n  \.\.\.esteiraArch,/, "sem a regra do DS, depois do nextTs");
+  assert.throws(() => patchEslintArch("export default [];"), /regra de camadas/);
+  assert.ok(SETUP_PATHS.includes("docs/arquitetura.md"));
 });
 
 test("formato sem nextTs cai no início do defineConfig; formato desconhecido é erro", () => {
@@ -70,7 +80,7 @@ test("revisão F2: setup incompleto é retomado (não vira already) e devolve os
   assert.match(r.steps[0], /retomando/);
   assert.ok(existsSync(join(dir, "eslint-rules/esteira-ds.mjs")));
   assert.match(readFileSync(join(dir, "eslint.config.mjs"), "utf8"), /esteiraDs,/);
-  assert.deepEqual(r.paths, [".github/workflows/ci.yml", ".github/workflows/esteira-gates.yml", "eslint-rules", "eslint.config.mjs", "package.json", "src"]);
+  assert.deepEqual(r.paths, [".github/workflows/ci.yml", ".github/workflows/esteira-gates.yml", "docs/arquitetura.md", "eslint-rules", "eslint.config.mjs", "package.json", "src"]);
 });
 
 test("revisão F2: app completo é already, com os paths", () => {

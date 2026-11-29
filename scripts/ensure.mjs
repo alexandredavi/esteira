@@ -2,7 +2,9 @@
 // Instala no app do produto as camadas que as etapas de engenharia precisam. Idempotente.
 //
 // node ensure.mjs db     → Drizzle + PGlite (local/testes) + Neon (produção), src/db/, drizzle.config.ts
-// node ensure.mjs tests  → Vitest + Playwright, e2e/support.ts, rastreabilidade, CI v2
+// node ensure.mjs tests  → Vitest + Playwright, e2e/support.ts, rastreabilidade, checagem de migrações, CI v4
+//   db e tests também instalam a regra de camadas (eslint-rules/esteira-arch.mjs, registrada no
+//   eslint.config.mjs) e o docs/arquitetura.md, se faltarem: produtos criados antes delas as ganham no próximo dev.
 // node ensure.mjs deploy → migração no build da Vercel (scripts/esteira/migrate.mjs) + docs/deploy.md
 // node ensure.mjs release → release-please (workflow, config e manifest com a versão do package.json)
 // node ensure.mjs piloto → piloto automático (workflow esteira-piloto + gates e CI que o disparam)
@@ -15,7 +17,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs, print } from "./lib.mjs";
-import { mergeGitignore, sh } from "./setup.mjs";
+import { mergeGitignore, patchEslintArch, sh } from "./setup.mjs";
 
 const T = fileURLToPath(new URL("../templates/app/", import.meta.url));
 
@@ -44,6 +46,7 @@ const FILES = {
     ["playwright.config.ts", "playwright.config.ts"],
     ["e2e/support.ts", "e2e/support.ts"],
     ["esteira/traceability.mjs", "scripts/esteira/traceability.mjs"],
+    ["esteira/migracoes.mjs", "scripts/esteira/migracoes.mjs"],
   ],
   deploy: [
     ["esteira/migrate.mjs", "scripts/esteira/migrate.mjs"],
@@ -57,10 +60,13 @@ const FILES = {
 };
 const NEXT_CONFIGS = ["next.config.ts", "next.config.mjs", "next.config.js"];
 const RESET_ROUTE = ["api-e2e-reset/route.ts", "src/app/api/e2e/reset/route.ts"];
+// Arquitetura: as camadas impostas pelo lint e os padrões em vigor. Valem para todo produto com código (db e tests).
+const ARCH = [["eslint-rules/esteira-arch.mjs", "eslint-rules/esteira-arch.mjs"], ["../arquitetura.md", "docs/arquitetura.md"]];
+const COM_ARCH = new Set(["db", "tests"]);
 
 const SCRIPTS = {
   db: { "db:generate": "drizzle-kit generate" },
-  tests: { test: "vitest run", "test:e2e": "playwright test", trace: "node scripts/esteira/traceability.mjs" },
+  tests: { test: "vitest run", "test:e2e": "playwright test", trace: "node scripts/esteira/traceability.mjs", migracoes: "node scripts/esteira/migracoes.mjs" },
   deploy: {},
   release: {},
   piloto: {},
@@ -103,13 +109,31 @@ export function upgradeWorkflow(current, { latest, legacy, keepIf, note }) {
   return { action: "warn", note };
 }
 
+/** Mesma regra para um script da esteira no produto (scripts/esteira/*): troca só a versão antiga sem customização. */
+export function upgradeScript(current, { latest, legacy, note }) {
+  const content = readFileSync(join(T, latest), "utf8");
+  if (current == null) return { action: "create", content };
+  if (normalize(current) === normalize(content)) return { action: "keep" };
+  if (legacy.some((l) => normalize(current) === normalize(readFileSync(join(T, l), "utf8")))) return { action: "upgrade", content };
+  return { action: "warn", note };
+}
+
+/** A rastreabilidade v2 também cobra as regras de negócio da spec (código + teste de unidade). */
+export function upgradeTraceability(current) {
+  return upgradeScript(current, {
+    latest: "esteira/traceability.mjs",
+    legacy: ["esteira/legacy/traceability-v1.mjs"],
+    note: "scripts/esteira/traceability.mjs foi customizado: compare com o template da esteira (templates/app/esteira/traceability.mjs), que agora também confere as regras de negócio da spec.",
+  });
+}
+
 /** Decide o que fazer com o ci.yml do produto. */
 export function upgradeCi(current) {
   return upgradeWorkflow(current, {
     latest: "ci.yml",
-    legacy: ["ci-v1.yml", "ci-v2.yml"],
-    keepIf: (c) => c.includes("test:e2e") && c.includes("traceability") && c.includes("workflow_dispatch"),
-    note: "O ci.yml foi customizado: acrescente à mão os passos de teste, rastreabilidade e Playwright e o gatilho workflow_dispatch (veja o template da esteira em templates/app/workflows/ci.yml).",
+    legacy: ["ci-v1.yml", "ci-v2.yml", "ci-v3.yml"],
+    keepIf: (c) => c.includes("test:e2e") && c.includes("traceability") && c.includes("workflow_dispatch") && c.includes("migracoes"),
+    note: "O ci.yml foi customizado: acrescente à mão os passos de teste, migrações (scripts/esteira/migracoes.mjs), rastreabilidade e Playwright e o gatilho workflow_dispatch (veja o template da esteira em templates/app/workflows/ci.yml).",
   });
 }
 
@@ -142,6 +166,15 @@ export function ensure(feature, opts = {}) {
       catch (err) { return { ok: false, error: `${err.message} Adicione serverExternalPackages: ["@electric-sql/pglite"] em ${ncName} e rode de novo.` }; }
     } else notes.push('next.config não encontrado: adicione serverExternalPackages: ["@electric-sql/pglite"] à mão.');
   }
+  let eslintPatch = null;
+  if (COM_ARCH.has(feature)) {
+    const eslintPath = join(cwd, "eslint.config.mjs");
+    if (existsSync(eslintPath)) {
+      const before = readFileSync(eslintPath, "utf8");
+      try { eslintPatch = { before, after: patchEslintArch(before) }; }
+      catch (err) { return { ok: false, error: `${err.message} Registre ...esteiraArch (de ./eslint-rules/esteira-arch.mjs) no eslint.config.mjs e rode de novo.` }; }
+    } else notes.push("eslint.config.mjs não encontrado: a regra de camadas (eslint-rules/esteira-arch.mjs) não foi registrada.");
+  }
   const write = (rel, content) => {
     const abs = join(cwd, rel);
     mkdirSync(dirname(abs), { recursive: true });
@@ -151,6 +184,8 @@ export function ensure(feature, opts = {}) {
   const copy = ([from, to]) => { if (!existsSync(join(cwd, to))) write(to, readFileSync(join(T, from), "utf8")); };
 
   for (const f of FILES[feature]) copy(f);
+  if (COM_ARCH.has(feature)) for (const f of ARCH) copy(f);
+  if (eslintPatch && eslintPatch.after !== eslintPatch.before) write("eslint.config.mjs", eslintPatch.after);
   // A rota de reset precisa das duas camadas: banco (para zerar) e testes (quem usa).
   if (existsSync(join(cwd, "src/db/index.ts")) && existsSync(join(cwd, "e2e/support.ts"))) copy(RESET_ROUTE);
 
@@ -174,6 +209,7 @@ export function ensure(feature, opts = {}) {
     if (r.action === "warn") notes.push(r.note);
   };
   if (feature === "tests" || feature === "piloto") applyUpgrade(".github/workflows/ci.yml", upgradeCi);
+  if (feature === "tests") applyUpgrade("scripts/esteira/traceability.mjs", upgradeTraceability);
   if (feature === "piloto") {
     applyUpgrade(".github/workflows/esteira-gates.yml", upgradeGates);
     applyUpgrade(".github/workflows/esteira-piloto.yml", (cur) => upgradeWorkflow(cur, {

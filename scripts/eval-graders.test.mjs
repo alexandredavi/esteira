@@ -58,6 +58,8 @@ const MUTACOES = {
     "regra-descarta-menos-de-1-minuto": (t) =>
       t.replace(/menos de (?:1|um) min|<\s*1\s*min|>=\s*(?:1\b|60\b)|59\s*s/gi, "pouco tempo"),
     "regras-sao-funcoes-de-dominio-com-db": trocaNaSecao("### Regras de negócio", /\(db\b/g, "(input"),
+    // O traceability.mjs só acha a regra com o caminho entre crases: sem elas, a regra não é rastreada.
+    "regras-no-formato-da-rastreabilidade": trocaNaSecao("### Regras de negócio", /em `(src\/lib\/domain\/[^`]+)`/g, "em $1"),
     "toda-regra-aponta-um-ac": trocaNaSecao("### Regras de negócio", /\n- /, "\n- `limparTudo(db)` — apaga registros antigos\n- "),
     "actions-iniciar-e-parar": semLinhasNaSecao("### Contratos", /server action[^\n]*parar/i),
     "toda-action-lista-erros": trocaNaSecao("### Contratos", /erros?:\s*["“]/gi, "retorna: \""),

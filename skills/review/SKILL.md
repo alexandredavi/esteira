@@ -1,8 +1,8 @@
 ---
 name: review
-description: Etapa de review da esteira. Revisa o PR de uma story (e dá parecer no PR de gate de spec) numa sessão sem contexto de quem escreveu, com o checklist do revisor da esteira (spec × código, dados, segurança, testes de aceite, DS, Next 16), confere o CI e a rastreabilidade, publica o resultado como comentário de review no PR e devolve a decisão de merge para a pessoa (o gate humano). Use quando a pessoa disser "/esteira:review", "revisar o PR #N", ou quando o /esteira:status indicar esta etapa.
+description: Etapa de review da esteira. Revisa o PR de uma story (e dá parecer no PR de gate de spec) numa sessão sem contexto de quem escreveu, com o checklist do revisor da esteira (spec × código, dados, segurança, testes de aceite, DS, Next 16 e consistência com o código que já existe), confere o CI e a rastreabilidade, publica o resultado como comentário de review no PR, abre issue para cada achado Importante e devolve a decisão de merge para a pessoa (o gate humano). Use quando a pessoa disser "/esteira:review", "revisar o PR #N", ou quando o /esteira:status indicar esta etapa.
 argument-hint: "[número do PR — padrão: o PR da story em review; aceita também um PR de gate de spec]"
-allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.mjs *) Bash(gh pr view *) Bash(gh pr checks *) Bash(gh pr review *) Bash(git diff *) Bash(git log *) Bash(git show *) Bash(npm run *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(gh pr view *) PowerShell(gh pr checks *) PowerShell(gh pr review *) PowerShell(git diff *) PowerShell(git log *) PowerShell(git show *) PowerShell(npm run *) Read Write Glob Grep Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *)
+allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.mjs *) Bash(gh pr view *) Bash(gh pr checks *) Bash(gh pr review *) Bash(gh issue create *) Bash(git diff *) Bash(git log *) Bash(git show *) Bash(npm run *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(gh pr view *) PowerShell(gh pr checks *) PowerShell(gh pr review *) PowerShell(gh issue create *) PowerShell(git diff *) PowerShell(git log *) PowerShell(git show *) PowerShell(npm run *) Read Write Glob Grep Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *)
 ---
 
 # /esteira:review
@@ -39,18 +39,29 @@ Rode com a ferramenta **Bash**:
 
 ```
 npm run trace
+npm run migracoes
 npm run lint
 npm run typecheck
 npm run test
 ```
 
-Anote o resultado de cada uma. O CI do PR (`gh pr checks`) é a fonte para o build e os testes de aceite. Localmente eles são lentos e já rodam lá.
+Anote o resultado de cada uma. O `trace` confere ACs **e** regras de negócio da spec; o `lint` inclui as camadas (`esteira-arch/camadas`). Produto sem o script `migracoes` (anterior a ele): anote "não instalado". O CI do PR (`gh pr checks`) é a fonte para o build e os testes de aceite. Localmente eles são lentos e já rodam lá.
 
 ## 2. Revisão
 
 Leia com a ferramenta **Read** o checklist do revisor em `${CLAUDE_PLUGIN_ROOT}/agents/reviewer.md` e siga-o à risca: o que verificar, a gravidade e o formato da saída (tabela de achados, "Conferido e ok", veredito). O código a revisar é o diff `git diff origin/<padrão>...HEAD` (sem remoto: `git diff <padrão>...HEAD`) e os arquivos que ele toca. Revise **o que está commitado**: mudanças não commitadas no working tree não fazem parte do PR.
 
+O item 8 (consistência) compara o diff com o que já existe: leia `docs/arquitetura.md` e os arquivos da mesma camada no branch padrão (`git show origin/<padrão>:<caminho>`), não só o diff.
+
 ## 3. Publicar
+
+**Achado Importante vira issue, antes do review.** Um "Importante" não segura o merge, e por isso se perde: depois do merge ninguém volta ao comentário. Com GitHub, para cada achado **Importante** da tabela, escreva `.esteira/achado-<PR>-<#>.md` com a ferramenta Write (o problema, o cenário, a correção sugerida e o link do PR) e rode:
+
+```
+gh issue create --title "Achado do review do PR #<PR>: <problema em poucas palavras>" --body-file .esteira/achado-<PR>-<#>.md
+```
+
+Guarde o número de cada issue para a linha `Issues dos achados Importantes: #<n>, …` do review. Se o PR for corrigido antes do merge, quem corrigir fecha a issue. **Sem GitHub**, ou com o comando negado: a linha vira uma seção `### A abrir como issue` com os achados, e a resposta final diz isso. "Bloqueia" não vira issue: ele segura o merge.
 
 Escreva `.esteira/review-<PR ou branch>.md` com a ferramenta Write (no nome do branch, troque `/` por `-`):
 
@@ -60,10 +71,13 @@ Escreva `.esteira/review-<PR ou branch>.md` com a ferramenta Write (no nome do b
 | Checagem | Resultado |
 |---|---|
 | CI do PR | ✅ / ❌ <checks que falharam> / ⏳ |
-| Rastreabilidade | ✅ <x/x ACs> / ❌ |
-| Lint · tipos · unidade | ✅ / ❌ |
+| Rastreabilidade | ✅ <x/x ACs · y/y regras> / ❌ |
+| Migrações | ✅ só aditivas / ❌ / não instalado |
+| Lint (DS e camadas) · tipos · unidade | ✅ / ❌ |
 
 <a tabela de achados, o "Conferido e ok" e o veredito>
+
+Issues dos achados Importantes: <#n, … — ou a seção "A abrir como issue"; omita a linha se não houver Importante>
 
 ---
 Revisão por IA, numa sessão sem contexto de quem escreveu. **A decisão de merge é humana.**
@@ -82,7 +96,7 @@ Antes de responder, registre o **Diário da execução** (última seção deste 
 Responda curto:
 
 - Checagens (CI, rastreabilidade, lint, tipos, unidade)
-- Achados por gravidade (Bloqueia / Importante / Menor), com o veredito
+- Achados por gravidade (Bloqueia / Importante / Menor), com o veredito, e o link da issue de cada Importante
 - Link do review no PR (ou o caminho do arquivo, sem GitHub)
 - Próximo passo:
   - **Algum "Bloqueia" ou CI vermelho** → "Corrija no mesmo PR com `/esteira:dev <n>` (ele continua no branch do PR) e rode `/esteira:review` de novo."

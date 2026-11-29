@@ -490,3 +490,28 @@ Os três foram configurados no dryrun, no escopo local.
 **O eval julga sozinho:** quem roda o eval não está lá para ler a saída, então a coerência precisa estar nos graders. A regex confere presença, forma e referências cruzadas. O que pede leitura (contradição com os ACs, fatia vertical) fica com juízes de uma pergunta só, diluídos entre 23 e 15 graders: um voto perdido custa menos de 0,1 na nota e não derruba o caso.
 
 **Para não regredir:** o `scripts/autonomia.test.mjs` entra no `npm test` de todo PR, inclusive os do `/esteira:retro`. Ele barra quatro coisas: um juiz que sozinho derruba um caso (o peso dele precisa caber em 1 − threshold), o que pedia alguém para rodar o CI de novo; um juiz novo com lista de critérios (os 5 antigos estão numa lista de dívida que só diminui); um grader que delega a uma pessoa; e uma skill que pergunta sem dizer como seguir sem resposta. A regra também está no passo 4 do `/esteira:retro` e no README. Isso vale para as verificações; a decisão de cada gate continua sendo o merge da pessoa, como ficou na revisão assistida (entrada acima).
+
+## 2026-11-29 — Arquitetura imposta por máquina
+
+**Pergunta do Alexandre:** nas etapas de dev e de review, a esteira garante padrões de arquitetura e de design de código para o produto evoluir com consistência, story após story? **Resposta: parcialmente.** O DS, a rastreabilidade de AC e os tipos eram impostos por máquina. As camadas (regra no domínio, action fina, `db` por parâmetro) e os padrões entre stories eram só texto. O dev não lia as specs anteriores, o revisor olhava só o diff contra a spec ("Estilo não conta"), e não havia documento de padrões.
+
+**O que o dryrun (Pauta, stories 8, 9 e 10) mostrou:**
+- Um achado **Importante** do review do PR #23 (a action rejeitada derruba a lista e perde o texto, em `lista-de-hoje.tsx`) nunca foi corrigido nem virou issue. Ele continua no main.
+- A dev SKILL pedia `revalidatePath` e tipos `$inferSelect`, e a spec #8 decidiu `refresh()` e um tipo `Tarefa` escrito à mão. O texto da esteira contradizia a prática.
+- Os padrões da #8 (`Resultado<T>`, o formato da action, a validação do cookie no domínio) só existiam nas "Notas de implementação" da spec #8.
+- O mesmo estado de erro foi feito de dois jeitos (`error.tsx` da #9 e da #10), e um tamanho de botão ad hoc apareceu em 3 lugares.
+
+**O que mudou (versão 0.2.0):**
+
+| Mudança | Prova |
+|---|---|
+| Regra de lint `esteira-arch/camadas` (sem dependência nova, resolve `@/` e caminhos relativos) e `noInlineConfig` em `src/`. Instalada pelo setup e, nos produtos antigos, pelo `ensure db/tests` | `scripts/esteira-arch.test.mjs`: todos os imports do Pauta passam, e cada violação tem caso. Também rodou no ESLint real do dryrun (41 arquivos, 0 mensagens; os 3 arquivos ruins deram erro; o `eslint-disable` virou aviso sem efeito) |
+| A rastreabilidade v2 também confere as regras de negócio da spec: a função existe no arquivo citado e tem `describe` no teste ao lado. O `ensure tests` troca a v1 sem customização | `scripts/traceability.test.mjs` + `ensure.test.mjs`. Rodou no main do Pauta: 8/8 regras |
+| `scripts/esteira/migracoes.mjs` no CI (v4): migração destrutiva falha, salvo marcada `-- esteira: destrutiva — <motivo>` | `scripts/migracoes.test.mjs`, com a migração real do Pauta |
+| `docs/arquitetura.md` no produto: o setup cria; a spec lê, cria se faltar e registra padrão novo; o dev segue; o review cobra | Graders `arquitetura-criada-com-os-padroes` e `regras-no-formato-da-rastreabilidade` no eval `spec-timer` |
+| Item 8 do revisor (consistência com o que já existe na mesma camada), e achado Importante vira issue | Eval novo `review-consistencia`: o branch repete a validação na action e muda o formato do resultado, coisas que o lint não pega |
+| A dev SKILL deixou de contradizer a prática (`refresh()` ou `revalidatePath` e tipos, conforme `docs/arquitetura.md`) | Só texto |
+
+**Fora deste PR:** o piloto ainda não libera `gh issue create` no passo de review. Este PR foi escrito com o #16 aberto, que levou o `esteira-piloto.yml` de v5 a v6, e mexer nele aqui criaria duas versões "v6". Agora que o #16 entrou, isso vira um PR próprio (v7). Enquanto isso, no piloto, o review lista os Importantes numa seção "A abrir como issue". O bug do try/catch no Pauta continua aberto.
+
+**Ao mesclar a main (#16, #18, #19, #20):** o `autonomia.test.mjs` do #19 barrou o juiz do `review-consistencia`, que tinha uma lista de três critérios. O citar o arquivo e o apontar o formato `{ sucesso, mensagem }` viraram regex (`achado-cita-a-action`, `formato-de-resultado-apontado`), e o juiz ficou com uma pergunta: a regra repetida fora do domínio é Importante ou Bloqueia? O `eval-graders.test.mjs` pediu uma saída ruim para o `regras-no-formato-da-rastreabilidade`: a mutação tira as crases do caminho, que é o que o `traceability.mjs` precisa para achar a regra. As seis specs reais do #19 passam no grader.
