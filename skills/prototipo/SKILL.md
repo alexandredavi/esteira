@@ -25,7 +25,6 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .
 ```
 
 - `sync` com `blocking: true` → mostre o `reason` e pergunte antes de seguir.
-- **`node_modules` deste diretório**: tente ler `node_modules/next/package.json` com **Read**. Se não existir (comum num git worktree), rode `npm ci` com a ferramenta Bash e timeout de 600000 ms antes de qualquer `npm run`. Lint e typecheck até passam usando o `node_modules` de um diretório pai, mas o `next build` (Turbopack) falha com "Could not find the Next.js package".
 - `artifacts.designSystem.merged` é `false` → o protótipo depende do DS aprovado. Mostre o `next` e **pare**.
 - Escolha das stories: os números de `$ARGUMENTS`, ou a primeira story com `stage: "backlog"` em `stories[]`.
   - Story com `stage: "design-review"` → já há um PR de protótipo aberto. Pergunte se é para revisar. Para revisar: `node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs . --to design/<n>-<slug>`, ajuste, refaça a autocrítica visual (passo 4) e rode o passo 7 de novo.
@@ -97,6 +96,8 @@ Regras do código:
 - **Mocks com cara de verdade** (G15, G16): nomes brasileiros variados, clientes plausíveis do nicho da persona, valores e durações quebrados (R$ 1.287,40, 00:47:12), datas espalhadas na semana. Nada de "Fulano", "Acme", "Item 1" ou números redondos.
 
 ## 3. Verificar
+
+**`node_modules` deste diretório**: antes do primeiro `npm run`, tente ler `node_modules/next/package.json` com **Read**. Se não existir (comum num git worktree), rode `npm ci` com a ferramenta Bash e timeout de 600000 ms. Lint e typecheck até passam usando o `node_modules` de um diretório pai, mas o `next build` (Turbopack) falha com "Could not find the Next.js package". Se o `npm ci` falhar ou não puder rodar (sem `package-lock.json`, sem rede, comando negado), siga a regra de "comando negado pelo ambiente", abaixo.
 
 Rode com a ferramenta **Bash**:
 

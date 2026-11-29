@@ -48,7 +48,7 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .
 
 `artifacts.app.merged` é `false` → falta o `/esteira:setup`. Diga isso e pare. `sync` com `blocking: true` → pergunte.
 
-**`node_modules` deste diretório**: tente ler `node_modules/next/package.json` com **Read**. Se não existir (comum num git worktree), rode `npm ci` com a ferramenta Bash e timeout de 600000 ms antes do `npm run build`: o `next build` (Turbopack) falha com "Could not find the Next.js package" quando só existe o `node_modules` de um diretório pai.
+**`node_modules` deste diretório**: tente ler `node_modules/next/package.json` com **Read**. Se não existir (comum num git worktree), rode `npm ci` com a ferramenta Bash e timeout de 600000 ms antes do `npm run build`: o `next build` (Turbopack) falha com "Could not find the Next.js package" quando só existe o `node_modules` de um diretório pai. Se o `npm ci` falhar ou não puder rodar (sem `package-lock.json`, sem rede, comando negado), **não pare**: siga a etapa e trate como "comando negado pelo ambiente" na verificação.
 
 ### 2. Instalar no repo
 

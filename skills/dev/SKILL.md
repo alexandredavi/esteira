@@ -25,7 +25,7 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .
 ```
 
 - `sync` com `blocking: true` → mostre o `reason` e pergunte antes de seguir.
-- **`node_modules` deste diretório**: tente ler `node_modules/next/package.json` com **Read**. Se não existir (comum num git worktree), rode `npm ci` com a ferramenta Bash e timeout de 600000 ms antes do passo 1. Lint e typecheck até passam usando o `node_modules` de um diretório pai, mas o `next build` (Turbopack) falha com "Could not find the Next.js package".
+- **`node_modules` deste diretório**: tente ler `node_modules/next/package.json` com **Read**. Se não existir (comum num git worktree), rode `npm ci` com a ferramenta Bash e timeout de 600000 ms antes do passo 1. Lint e typecheck até passam usando o `node_modules` de um diretório pai, mas o `next build` (Turbopack) falha com "Could not find the Next.js package". Se o `npm ci` falhar ou não puder rodar (sem `package-lock.json`, sem rede, comando negado), **não pare**: siga a etapa e trate como "comando negado pelo ambiente" na verificação.
 - Story: o número em `$ARGUMENTS`; ou, se o `next.command` for `/esteira:dev <n>`, esse `<n>`.
 - `next.action` = `wait` para esta story → **o piloto já cuida dela** no GitHub Actions. Sem `--local` em `$ARGUMENTS`, diga isso, mostre o `next.reason` e **pare** (sem diário): rodar aqui ao mesmo tempo duplica o trabalho e os dois brigam pelo mesmo branch. Com `--local` (o piloto não rodou ou falhou), siga.
 - O `status` da spec dela em `specs[]` (no branch padrão):

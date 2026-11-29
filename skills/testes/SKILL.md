@@ -22,7 +22,7 @@ Story pedida: `$ARGUMENTS`
    - `ok: false` (o branch não existe) → a story ainda não foi implementada. Diga para rodar `/esteira:dev <n>` e pare.
    - `blocking: true` → mostre o `reason` e pergunte.
 3. No branch, a spec precisa ter `status: dev`. Se não tiver, o dev não terminou: pare e explique.
-4. **`node_modules` deste diretório**: tente ler `node_modules/next/package.json` com **Read**. Se não existir (comum num git worktree), rode `npm ci` com a ferramenta Bash e timeout de 600000 ms. Lint e typecheck até passam usando o `node_modules` de um diretório pai, mas o `next build` (Turbopack) falha com "Could not find the Next.js package".
+4. **`node_modules` deste diretório**: tente ler `node_modules/next/package.json` com **Read**. Se não existir (comum num git worktree), rode `npm ci` com a ferramenta Bash e timeout de 600000 ms. Lint e typecheck até passam usando o `node_modules` de um diretório pai, mas o `next build` (Turbopack) falha com "Could not find the Next.js package". Se o `npm ci` falhar ou não puder rodar (sem `package-lock.json`, sem rede, comando negado), **não pare**: siga a etapa e trate como "comando negado pelo ambiente" na verificação.
 5. `node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs tests`, que é idempotente e garante Playwright e rastreabilidade.
 6. A story tem `acceptanceTests: true` em `stories[]` → **os testes de aceite já existem** (escritos por outra execução, como o piloto). Não reescreva: confira o arquivo `e2e/<n>-*.spec.ts` contra a spec (um `test` por AC, ID e título exatos, as regras do passo 1), rode o passo 2 e **pule o passo 3** (nada a atualizar no PR). Se a conferência achar AC faltando ou teste errado, corrija só isso e aí rode o passo 3.
 

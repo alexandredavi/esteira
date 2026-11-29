@@ -25,7 +25,6 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .
 ```
 
 - `sync` com `blocking: true` → mostre o `reason` e pergunte antes de seguir.
-- **`node_modules` deste diretório**: tente ler `node_modules/next/package.json` com **Read**. Se não existir (comum num git worktree), rode `npm ci` com a ferramenta Bash e timeout de 600000 ms antes de qualquer `npm run`. Lint e typecheck até passam usando o `node_modules` de um diretório pai, mas o `next build` (Turbopack) falha com "Could not find the Next.js package".
 - `artifacts.app.merged` é `false` → falta o app. Mostre o `next` (`/esteira:setup`) e **pare**.
 - `artifacts.discovery.merged` é `false` → a identidade depende do discovery. Mostre o `next` e pare.
 - `artifacts.designSystem.merged` é `true` → já aprovado. Mostre o `next` e pare.
@@ -81,6 +80,8 @@ Em `src/app/layout.tsx`:
 
 1. Leia `${CLAUDE_PLUGIN_ROOT}/templates/app/design-page.tsx` com **Read** e escreva em `src/app/design/page.tsx`, trocando `{{nome_do_produto}}` e `{{descricao_da_assinatura}}` (uma frase: o que é a assinatura e por quê). Troque também o conteúdo do componente `Assinatura` pelo elemento de assinatura de verdade, com dados realistas do domínio. Não acrescente estilos crus. Para montar a assinatura com componentes do shadcn, confira a API antes no código instalado (`src/components/ui/<nome>.tsx`, com **Read**). Duas consultas ajudam (Bash, timeout de 120000 ms): `npx shadcn@4.23.1 info --json` lista os componentes instalados, e `npx shadcn@4.23.1 view <nome>-example` mostra exemplos de uso (saída longa).
 2. Leia `${CLAUDE_PLUGIN_ROOT}/templates/design-system.md` com **Read** e escreva `docs/design/README.md`: preencha todas as seções, troque os `{{…}}`, **remova os comentários `<!-- -->`** e copie a tabela de contraste do passo 3.
+
+**`node_modules` deste diretório**: antes do primeiro `npm run`, tente ler `node_modules/next/package.json` com **Read**. Se não existir (comum num git worktree), rode `npm ci` com a ferramenta Bash e timeout de 600000 ms. Lint e typecheck até passam usando o `node_modules` de um diretório pai, mas o `next build` (Turbopack) falha com "Could not find the Next.js package". Se o `npm ci` falhar ou não puder rodar (sem `package-lock.json`, sem rede, comando negado), siga a regra de "comando negado pelo ambiente", abaixo.
 
 Verifique com a ferramenta **Bash**:
 
