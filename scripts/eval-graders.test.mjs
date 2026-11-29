@@ -5,11 +5,10 @@
 //     para nenhum padrão passar por vácuo.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { RAIZ, gradersDoCaso } from "./eval-casos.mjs";
 
-const RAIZ = fileURLToPath(new URL("..", import.meta.url));
 const FIXTURES = join(RAIZ, "scripts", "eval-graders");
 
 // Qual artefato cada caso avalia (o mesmo `target` dos graders).
@@ -18,50 +17,6 @@ const ARTEFATO = {
   "backlog-simulado": { source: "file", path: ".esteira/backlog.plan.json" },
   "status-repo-vazio": "last_message",
 };
-
-// YAML mínimo: só o que os graders usam (escalar, string entre aspas simples, mapa { a: b }, bloco `|` ignorado).
-function valorYaml(bruto) {
-  const v = bruto.trim();
-  if (v.startsWith("'")) return v.slice(1, -1).replace(/''/g, "'");
-  if (v.startsWith('"')) throw new Error(`use aspas simples nos padrões (YAML com aspas duplas interpreta \\): ${v}`);
-  if (v.startsWith("{")) {
-    return Object.fromEntries(v.slice(1, -1).split(",").map((par) => par.split(":").map((x) => x.trim())));
-  }
-  return v;
-}
-
-function gradersDoCaso(caso) {
-  const dir = join(RAIZ, "evals", caso);
-  const graders = [];
-  const yaml = join(dir, "case.yaml");
-  if (existsSync(yaml)) {
-    const linhas = readFileSync(yaml, "utf8").split(/\r?\n/);
-    let dentro = false;
-    let atual = null;
-    for (const linha of linhas) {
-      if (/^graders:/.test(linha)) { dentro = true; continue; }
-      if (dentro && /^\S/.test(linha)) dentro = false;
-      if (!dentro) continue;
-      const item = linha.match(/^  - name:\s*(.+)$/);
-      if (item) { atual = { name: item[1].trim() }; graders.push(atual); continue; }
-      const chave = linha.match(/^    ([a-z_]+):\s*(.*)$/);
-      if (chave && atual && chave[2] !== "|") atual[chave[1]] = valorYaml(chave[2]);
-    }
-  }
-  const pasta = join(dir, "graders");
-  if (existsSync(pasta)) {
-    for (const arq of readdirSync(pasta).filter((a) => a.endsWith(".md"))) {
-      const fm = readFileSync(join(pasta, arq), "utf8").match(/^---\r?\n([\s\S]*?)\r?\n---/);
-      const g = { name: arq.replace(/\.md$/, "") };
-      for (const l of fm[1].split(/\r?\n/)) {
-        const m = l.match(/^([a-z_]+):\s*(.*)$/);
-        if (m) g[m[1]] = valorYaml(m[2]);
-      }
-      graders.push(g);
-    }
-  }
-  return graders;
-}
 
 const mesmoAlvo = (alvo, artefato) =>
   artefato === "last_message" ? alvo === undefined || alvo === "last_message" : alvo?.path === artefato.path;

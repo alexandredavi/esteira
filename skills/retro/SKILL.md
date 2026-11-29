@@ -67,6 +67,8 @@ Para cada problema escolhido:
 2. Faça a correção nos arquivos do diretório atual.
 3. Rode `node --test scripts/<arquivo>.test.mjs` de novo: agora passa.
 
+**A correção mantém a esteira autônoma.** Nenhuma correção pode depender de uma pessoa ler, conferir, responder ou rodar o CI de novo. Se a única saída parecer "a pessoa revisa", transforme isso em teste de script, grader regex ou juiz LLM de **uma** pergunta, diluído entre os outros graders do caso. O `scripts/autonomia.test.mjs` barra juiz com lista de critérios, juiz que sozinho reprova um caso, critério que delega a uma pessoa e pergunta sem plano para quando ninguém responde.
+
 Depois de todas:
 
 ```
