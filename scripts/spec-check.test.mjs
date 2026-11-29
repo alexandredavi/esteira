@@ -122,3 +122,21 @@ test("skills: spec e review usam o spec-check, e nenhuma skill aprova ou mergeia
     assert.doesNotMatch(ferramentas(s), /gh pr merge|--approve|gh api/, `${s} não pode mergear nem aprovar`);
   }
 });
+
+test("regras-recebem-db: função marcada (pura) passa com aviso; sem a marca continua reprovando", async () => {
+  const pura = trocar(real(1), "`obterTimerAtivo(db)` em `src/lib/domain/timer.ts` —", "`normalizarDescricao(texto)` em `src/lib/domain/timer.ts` (pura) —");
+  const c = checkSpec(pura).checks.find((x) => x.id === "regras-recebem-db");
+  assert.equal(c.ok, true, JSON.stringify(c));
+  assert.match(c.aviso, /puras.*normalizarDescricao\(texto\)/, "o revisor vê quais funções foram declaradas puras");
+  assert.deepEqual(falhas(pura), []);
+  const semMarca = trocar(real(1), "`obterTimerAtivo(db)` em `src/lib/domain/timer.ts` —", "`normalizarDescricao(texto)` em `src/lib/domain/timer.ts` — função pura de texto,");
+  assert.deepEqual(falhas(semMarca), ["regras-recebem-db"], "só a marca (pura) libera: texto solto na descrição não");
+  const { parseRegras } = await import("../templates/app/esteira/traceability.mjs");
+  assert.ok(parseRegras(pura).some((r) => r.funcao === "normalizarDescricao" && r.arquivo === "src/lib/domain/timer.ts"), "a marca não tira a regra da rastreabilidade");
+});
+
+test("o aviso das funções (pura) aparece como ⚠️ na seção do PR de spec", () => {
+  const pura = trocar(real(1), "`obterTimerAtivo(db)` em `src/lib/domain/timer.ts` —", "`normalizarDescricao(texto)` em `src/lib/domain/timer.ts` (pura) —");
+  const secao = secaoVerificacao({ specs: [{ path: "docs/specs/10-timer.md", ...checkSpec(pura) }], pedeJulgamento: [] });
+  assert.match(secao, /\| ⚠️ declaradas puras[^|]*normalizarDescricao/);
+});

@@ -99,7 +99,7 @@ export function checkSpec(texto) {
   const sub = blocos(tecnica ?? "", 3);
   const acs = [...new Set([...produto.matchAll(/^#### (AC-\d+\.\d+)\b/gm)].map((m) => m[1]))];
   const checks = [];
-  const add = (id, titulo, falhas) => checks.push({ id, titulo, ok: falhas.length === 0, ...(falhas.length ? { detalhe: falhas.join("; ") } : {}) });
+  const add = (id, titulo, falhas, aviso) => checks.push({ id, titulo, ok: falhas.length === 0, ...(falhas.length ? { detalhe: falhas.join("; ") } : {}), ...(aviso ? { aviso } : {}) });
 
   const status = (fm.status ?? "").toLowerCase();
   add("status", "Frontmatter com `status: spec`", status === "spec" ? [] : [`status é "${fm.status ?? "ausente"}"`]);
@@ -138,6 +138,7 @@ export function checkSpec(texto) {
   const regrasCorpo = achar(sub, "Regras de negócio");
   const regrasFalhas = [];
   const dbFalhas = [];
+  const puras = [];
   if (regrasCorpo != null && !naoSeAplica(regrasCorpo)) {
     const lista = itens(regrasCorpo);
     if (!lista.length) regrasFalhas.push("nenhuma regra em lista");
@@ -146,11 +147,17 @@ export function checkSpec(texto) {
       const rotulo = nome ? `\`${nome}\`` : `"${item.slice(0, 50)}…"`;
       if (!acsEm(item).some((a) => acs.includes(a))) regrasFalhas.push(`${rotulo} não aponta um AC da story`);
       const args = /^`[\w$]+\(([^)]*)\)/.exec(item)?.[1];
-      if (nome && args !== undefined && !/^\s*db\b/.test(args)) dbFalhas.push(`\`${nome}(${args})\` não recebe o db primeiro`);
+      // Marca (pura) na linha: função de domínio sem banco (ex.: validação de texto que a tela também usa).
+      // Passa com aviso, para o revisor confirmar que ela não consulta o banco.
+      if (nome && args !== undefined && !/^\s*db\b/.test(args)) {
+        if (/\(pura\)/i.test(item)) puras.push(`\`${nome}(${args})\``);
+        else dbFalhas.push(`\`${nome}(${args})\` não recebe o db primeiro`);
+      }
     }
   }
   add("regras-apontam-ac", "Toda regra de negócio aponta um AC da story", regrasFalhas);
-  add("regras-recebem-db", "Toda função de domínio citada recebe o `db` como primeiro parâmetro", dbFalhas);
+  add("regras-recebem-db", "Toda função de domínio citada recebe o `db` como primeiro parâmetro (ou está marcada `(pura)`)", dbFalhas,
+    puras.length ? `declaradas puras, confira que não consultam o banco: ${puras.join(", ")}` : undefined);
 
   // Contratos: toda server action lista as mensagens de erro.
   const actions = itens(achar(sub, "Contratos")).filter((l) => /server action/i.test(l));
@@ -179,7 +186,8 @@ export function secaoVerificacao(resultado) {
   for (const s of resultado.specs) {
     linhas.push(`\`${s.path}\` — ${s.ok ? "✅ tudo o que a máquina confere passou" : "❌ há itens reprovados"}`, "");
     linhas.push("| Item | Resultado |", "|---|---|");
-    for (const c of s.checks) linhas.push(`| ${c.titulo} | ${c.ok ? "✅" : `❌ ${c.detalhe.replace(/\|/g, "\\|")}`} |`);
+    const cel = (t) => t.replace(/\|/g, "\\|");
+    for (const c of s.checks) linhas.push(`| ${c.titulo} | ${!c.ok ? `❌ ${cel(c.detalhe)}` : c.aviso ? `⚠️ ${cel(c.aviso)}` : "✅"} |`);
     linhas.push("");
   }
   linhas.push("**Para o seu julgamento** (a máquina não confere; o `/esteira:review` dá um parecer sobre cada um):", "");

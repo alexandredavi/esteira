@@ -229,7 +229,19 @@ export function collect(cwd) {
   return {
     cwd, defaultBranch: def.name, comparedTo: def.ref, fetched: def.fetched,
     github: gh.available ? "ok" : gh.reason, artifacts, summary, stories, specs: listSpecs(cwd, def.ref), piloto, automerge,
+    checagens: checagensInstaladas(cwd),
     next: nextStep(artifacts, stories, gh.available, def.name, { piloto: piloto && process.env.GITHUB_WORKFLOW !== "esteira-piloto", automerge }),
+  };
+}
+
+// Checagens da esteira que o CI do produto já faz (produtos antigos as ganham no próximo /esteira:dev, pelo ensure).
+// A spec usa isso para não escrever "O CI barra" no docs/arquitetura.md sobre algo que ainda não está instalado.
+export function checagensInstaladas(cwd) {
+  const ler = (rel) => (existsSync(join(cwd, rel)) ? readFileSync(join(cwd, rel), "utf8") : null);
+  return {
+    camadas: ler("eslint-rules/esteira-arch.mjs") !== null && /esteira-arch/.test(ler("eslint.config.mjs") ?? ""),
+    migracoes: ler("scripts/esteira/migracoes.mjs") !== null,
+    regras: /\bparseRegras\b/.test(ler("scripts/esteira/traceability.mjs") ?? ""),
   };
 }
 

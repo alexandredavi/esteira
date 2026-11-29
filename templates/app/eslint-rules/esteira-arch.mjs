@@ -141,4 +141,6 @@ export const semEslintDisable = {
   linterOptions: { noInlineConfig: true },
 };
 
-export default [esteiraArchConfig, semEslintDisable];
+// Nomeado antes do export default: array literal anônimo gera aviso (import/no-anonymous-default-export) no lint do produto.
+const esteiraArch = [esteiraArchConfig, semEslintDisable];
+export default esteiraArch;
