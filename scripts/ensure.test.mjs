@@ -169,7 +169,7 @@ test("dry-run F5: piloto v1 e v2 são atualizados; o atual libera só o bot gith
   assert.doesNotMatch(wf, /allowed_bots: "\*"|allowed_bots: \*/);
   assert.match(wf, /ESTEIRA_PILOTO_TOKEN/);
   assert.match(wf, /name: Esperar o CI do PR[\s\S]*name: Review/);
-  for (const v of ["esteira-piloto-v2.yml", "esteira-piloto-v3.yml", "esteira-piloto-v4.yml", "esteira-piloto-v5.yml", "esteira-piloto-v6.yml"]) {
+  for (const v of ["esteira-piloto-v2.yml", "esteira-piloto-v3.yml", "esteira-piloto-v4.yml", "esteira-piloto-v5.yml", "esteira-piloto-v6.yml", "esteira-piloto-v7.yml"]) {
     writeFileSync(join(dir, ".github/workflows/esteira-piloto.yml"), readFileSync(new URL("../templates/app/workflows/legacy/" + v, import.meta.url), "utf8"));
     ensure("piloto", { cwd: dir, "skip-install": true });
     const cur = read(dir, ".github/workflows/esteira-piloto.yml");
@@ -177,6 +177,7 @@ test("dry-run F5: piloto v1 e v2 são atualizados; o atual libera só o bot gith
     assert.match(cur, /name: esteira-diario/, v);
     assert.match(cur, /Bash\(npx shadcn@4\.23\.1 view:\*\)/, v);
     assert.match(cur, /Bash\(gh issue create:\*\)/, v);
+    assert.match(cur, /vars\.ESTEIRA_AUTOMERGE == 'dev'/, v);
     // o token nunca fica no env do job inteiro (npm ci, dependências)
     assert.ok(!cur.split("steps:")[0].includes("secrets.ESTEIRA_PILOTO_TOKEN"), `${v}: token no env do job`);
   }
@@ -185,27 +186,65 @@ test("dry-run F5: piloto v1 e v2 são atualizados; o atual libera só o bot gith
 // claude_args de cada passo do piloto, pela skill que o passo chama (dev, testes, review).
 const argsPorEtapa = (wf) => Object.fromEntries([...wf.matchAll(/prompt: "\/esteira:(\w+)[^\n]*\n\s*claude_args: ([^\n]*)/g)].map(([, etapa, a]) => [etapa, a]));
 
-test("piloto v7: só o passo de review libera gh issue create (um achado Importante vira issue)", () => {
+test("piloto v7+: só o passo de review libera gh issue create (um achado Importante vira issue)", () => {
   const atual = readFileSync(new URL("../templates/app/workflows/esteira-piloto.yml", import.meta.url), "utf8");
   const v6 = readFileSync(new URL("../templates/app/workflows/legacy/esteira-piloto-v6.yml", import.meta.url), "utf8");
+  const v7 = readFileSync(new URL("../templates/app/workflows/legacy/esteira-piloto-v7.yml", import.meta.url), "utf8");
   const porEtapa = argsPorEtapa(atual);
   assert.deepEqual(Object.keys(porEtapa).sort(), ["dev", "review", "testes"]);
   assert.match(porEtapa.review, /--allowedTools "[^"]*Bash\(gh issue create:\*\)[^"]*"/);
   // nada além de criar: o review não edita, fecha nem comenta issues
   assert.doesNotMatch(porEtapa.review, /gh issue (edit|close|delete|comment|reopen|transfer)|Bash\(gh issue:\*\)|Bash\(gh:\*\)/);
   for (const etapa of ["dev", "testes"]) assert.doesNotMatch(porEtapa[etapa], /gh issue/, etapa);
-  // o review continua sem aceitar edições automaticamente, e fora a permissão e os comentários o workflow é a v6
+  // o review continua sem aceitar edições automaticamente; fora a permissão e os comentários, a v7 é a v6
   assert.doesNotMatch(porEtapa.review, /acceptEdits|bypassPermissions/);
   const semComentarios = (s) => s.replace(/^\s*#.*\n/gm, "");
-  assert.equal(semComentarios(atual.replace("Bash(gh issue create:*),", "")), semComentarios(v6));
+  assert.equal(semComentarios(v7.replace("Bash(gh issue create:*),", "")), semComentarios(v6));
   assert.doesNotMatch(argsPorEtapa(v6).review, /gh issue create/);
 });
 
-test("ensure piloto: v6 sem customização vira v7; v6 customizada fica e gera aviso; v7 customizada fica sem aviso", () => {
+// Passos do workflow: nome → bloco de texto até o próximo "- name:"/"- uses:" no mesmo nível.
+const passo = (wf, nome) => {
+  const i = wf.indexOf(`- name: ${nome}`);
+  assert.ok(i >= 0, `sem o passo ${nome}`);
+  const resto = wf.slice(i + 1);
+  const fim = resto.search(/\n      - (name|uses|if):/);
+  return wf.slice(i, fim < 0 ? undefined : i + 1 + fim);
+};
+
+test("piloto v8: o merge automático é um passo de shell, travado pela variável, pelo veredito do review e pelo CI", () => {
+  const wf = readFileSync(new URL("../templates/app/workflows/esteira-piloto.yml", import.meta.url), "utf8");
+  // o modelo nunca recebe merge nem aprovação
+  for (const [etapa, a] of Object.entries(argsPorEtapa(wf))) assert.doesNotMatch(a, /gh pr merge|--approve|gh api|Bash\(gh:\*\)|gh pr:\*/, etapa);
+  const merge = passo(wf, "Merge automático");
+  assert.doesNotMatch(merge, /claude-code-action/);
+  assert.match(merge, /if: steps\.pre\.outputs\.skip != 'true' && steps\.pr\.outputs\.number != '' && vars\.ESTEIRA_AUTOMERGE == 'dev'/);
+  assert.match(merge, /<!-- esteira:review sha=\$sha bloqueia=nao -->/);
+  assert.match(merge, /select\(\.submittedAt >= \$t\)/, "só vale o review publicado neste job");
+  assert.match(merge, /completed\/success/, "só com o CI do commit verde");
+  assert.match(merge, /esteira:segurar/);
+  assert.match(merge, /gh pr merge "\$PR" --squash --match-head-commit "\$sha"/);
+  // o token da pessoa só aparece no merge; a leitura usa o github.token
+  assert.match(merge, /MERGE_TOKEN: \$\{\{ secrets\.ESTEIRA_PILOTO_TOKEN \}\}/);
+  assert.match(merge, /GH_TOKEN: \$\{\{ github\.token \}\}/);
+  const codigo = wf.replace(/^\s*#.*\n/gm, "");
+  assert.equal((codigo.match(/gh pr merge/g) || []).length, 1, "gh pr merge só no passo de merge");
+  // o merge vem depois do review, e o review recebe o número do PR
+  assert.ok(wf.indexOf("- name: Review") < wf.indexOf("- name: Merge automático"));
+  assert.match(passo(wf, "Review"), /prompt: "\/esteira:review \$\{\{ steps\.pr\.outputs\.number \}\}"/);
+  // somente_review pula o dev e os testes
+  for (const nome of ["Dev", "Testes de aceite"]) assert.match(passo(wf, nome), /steps\.pre\.outputs\.so_review != 'true'/, nome);
+});
+
+test("ensure piloto: v6 e v7 sem customização viram a atual; v6 customizada fica e gera aviso; a atual customizada fica sem aviso", () => {
   const dir = app();
   const wfPath = join(dir, ".github/workflows/esteira-piloto.yml");
   const v6 = readFileSync(new URL("../templates/app/workflows/legacy/esteira-piloto-v6.yml", import.meta.url), "utf8");
   const v7 = readFileSync(new URL("../templates/app/workflows/esteira-piloto.yml", import.meta.url), "utf8");
+  const v7Legado = readFileSync(new URL("../templates/app/workflows/legacy/esteira-piloto-v7.yml", import.meta.url), "utf8");
+  writeFileSync(wfPath, v7Legado);
+  assert.equal(ensure("piloto", { cwd: dir, "skip-install": true }).ok, true);
+  assert.equal(read(dir, ".github/workflows/esteira-piloto.yml"), v7);
 
   writeFileSync(wfPath, v6);
   let r = ensure("piloto", { cwd: dir, "skip-install": true });

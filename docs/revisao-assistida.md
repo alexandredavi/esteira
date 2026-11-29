@@ -8,6 +8,8 @@
 
 A primeira versão deste desenho previa **gates que se aprovam sozinhos**: auto-merge com CI verde e revisão automática aprovada. O Alexandre corrigiu o rumo: quer revisar as etapas na mão e contar com o julgamento da IA para decidir mais rápido. O auto-merge saiu da proposta. O que sobrou dele está em [Fora desta proposta](#fora-desta-proposta).
 
+**Atualização (2026-11-29, piloto v8):** o Alexandre decidiu tirar o review manual do PR de código e deixar a IA seguir nessa etapa. O merge automático voltou **só para o gate de código**, opcional: com a variável `ESTEIRA_AUTOMERGE=dev`, o piloto mergeia o PR da story quando o review não aponta bloqueio e o CI está verde. A spec e as outras etapas continuam com o merge humano. Detalhes em [Merge automático do PR de código](#merge-automático-do-pr-de-código).
+
 ## O formato do parecer
 
 Vale para todas as etapas. O checklist da etapa é a fonte única: o que o revisor humano já lia é o que o parecer percorre.
@@ -67,7 +69,21 @@ Vale para todas as etapas. O checklist da etapa é a fonte única: o que o revis
 - **Falso ❌ do script.** Um item reprovado não bloqueia nada: aparece no PR e a pessoa decide. A skill de spec explica no resumo quando a reprovação é uma escolha.
 - **A conferir:** a regra "PR obrigatório com 0 aprovações" impede o push direto, mas talvez não impeça quem tem o token de **mergear** um PR pela API. Se impedir, o gate humano hoje é garantido por instrução, não por máquina. Vale confirmar antes de ligar o passo 2.
 
+## Merge automático do PR de código
+
+| Trava | Onde |
+|---|---|
+| Desligado por padrão; liga com a variável do repo `ESTEIRA_AUTOMERGE=dev` | `esteira-piloto.yml` v8 (`if` do passo de merge) |
+| O modelo nunca recebe `gh pr merge`: o merge é um passo de shell que só lê o veredito e o CI | `ensure.test.mjs` ("piloto v8"), `spec-check.test.mjs` (skills) |
+| Veredito de máquina: o review termina com `<!-- esteira:review sha=<commit> bloqueia=<sim|nao> -->`. Só vale o review publicado **naquele job** (depois do início do passo de review) e para o commit atual | Passo de merge (`submittedAt >= início`, marcador com o `headRefOid`) |
+| CI do commit verde, conferido de novo pelo passo; `--match-head-commit` impede mergear um commit que chegou depois do review | Passo de merge |
+| Label `esteira:segurar` segura o PR; PR em rascunho não é mergeado | Passo de merge |
+| Merge com o `ESTEIRA_PILOTO_TOKEN`: pelo `GITHUB_TOKEN`, o merge não dispararia o `esteira-gates`, o CI da `main` nem o release-please | `piloto-check` (`merge-automatico-token`) |
+| A `main` exige o CI como check obrigatório: a segunda trava, que vale até para um merge pela API | `piloto-check` (`ci-obrigatorio`) |
+
+**Riscos aceitos:** o merge do PR da story publica em produção sem uma pessoa olhar o preview. O review é do mesmo modelo que escreveu o código (o contexto é independente, a família do modelo não), e o código revisado pode tentar influenciar o review (injeção de prompt no diff). O CI, a rastreabilidade, as camadas e as migrações só aditivas são as travas que não dependem do julgamento do modelo. O rollback é o Instant Rollback da Vercel (`/esteira:deploy`).
+
 ## Fora desta proposta
 
-- **Auto-merge** (o desenho inicial), descartado pelo pedido do Alexandre. Se um dia voltar: o check precisa rodar o verificador do branch padrão (não o do PR), ser exigido pelo ruleset com a origem fixada no GitHub Actions, e o auto-merge precisa ser ligado com o token da pessoa, porque um merge feito pelo `GITHUB_TOKEN` não dispara o `esteira-gates`.
+- **Auto-merge dos gates de documento** (o desenho inicial: discovery, PRD, backlog, spec…), descartado pelo pedido do Alexandre. O do PR de código voltou no piloto v8 (acima). Se o dos documentos um dia voltar: o check precisa rodar o verificador do branch padrão (não o do PR), ser exigido pelo ruleset com a origem fixada no GitHub Actions, e o auto-merge precisa ser ligado com o token da pessoa, porque um merge feito pelo `GITHUB_TOKEN` não dispara o `esteira-gates`.
 - **Evals:** o PR #19 traz `scripts/autonomia.test.mjs`, que impede critério de eval que dependa de uma pessoa. É complementar: lá é a nota do eval, aqui é a decisão de merge.

@@ -9,6 +9,7 @@ beforeEach(() => {
   process.env.ESTEIRA_FAKE_GH = join(mkdtempSync(join(tmpdir(), "esteira-ghlog-")), "gh.log");
   delete process.env.ESTEIRA_FAKE_GH_API;
   delete process.env.ESTEIRA_FAKE_GH_SECRETS;
+  delete process.env.ESTEIRA_FAKE_GH_VARIABLES;
 });
 const secrets = (...n) => { process.env.ESTEIRA_FAKE_GH_SECRETS = JSON.stringify(n.map((name) => ({ name }))); };
 const failing = (r) => r.checks.filter((c) => !c.ok).map((c) => c.id);
@@ -48,4 +49,39 @@ test("proteção clássica: vale com enforce_admins; sem ele, administradores pu
     "repos/{owner}/{repo}/branches/main/protection": { required_pull_request_reviews: {}, enforce_admins: { enabled: false } },
   });
   assert.deepEqual(failing(pilotoCheck({ cwd: "." })), ["sem-bypass"]);
+});
+
+test("merge automático desligado: só informa, sem checks extras", () => {
+  secrets("ANTHROPIC_API_KEY", "ESTEIRA_PILOTO_TOKEN");
+  process.env.ESTEIRA_FAKE_GH_API = JSON.stringify({
+    "repos/{owner}/{repo}/rules/branches/main": [{ type: "pull_request", ruleset_id: 7 }],
+    "repos/{owner}/{repo}/rulesets/7": { bypass_actors: [] },
+  });
+  delete process.env.ESTEIRA_FAKE_GH_VARIABLES;
+  const r = pilotoCheck({ cwd: "." });
+  assert.equal(r.automerge, false);
+  assert.equal(r.allOk, true);
+  assert.match(r.checks.find((c) => c.id === "merge-automatico").atual, /desligado/);
+  assert.ok(!r.checks.some((c) => c.id === "ci-obrigatorio"));
+});
+
+test("merge automático ligado: exige o token do piloto e o CI obrigatório na main", () => {
+  secrets("ANTHROPIC_API_KEY");
+  process.env.ESTEIRA_FAKE_GH_VARIABLES = JSON.stringify([{ name: "ESTEIRA_AUTOMERGE", value: "dev" }]);
+  process.env.ESTEIRA_FAKE_GH_API = JSON.stringify({
+    "repos/{owner}/{repo}/rules/branches/main": [{ type: "pull_request", ruleset_id: 7 }],
+    "repos/{owner}/{repo}/rulesets/7": { bypass_actors: [] },
+  });
+  let r = pilotoCheck({ cwd: "." });
+  assert.equal(r.automerge, true);
+  assert.deepEqual(failing(r), ["token-piloto", "merge-automatico-token", "ci-obrigatorio"]);
+
+  secrets("ANTHROPIC_API_KEY", "ESTEIRA_PILOTO_TOKEN");
+  process.env.ESTEIRA_FAKE_GH_API = JSON.stringify({
+    "repos/{owner}/{repo}/rules/branches/main": [{ type: "pull_request", ruleset_id: 7 }, { type: "required_status_checks", ruleset_id: 7 }],
+    "repos/{owner}/{repo}/rulesets/7": { bypass_actors: [] },
+  });
+  r = pilotoCheck({ cwd: "." });
+  assert.equal(r.allOk, true, JSON.stringify(r.checks));
+  delete process.env.ESTEIRA_FAKE_GH_VARIABLES;
 });

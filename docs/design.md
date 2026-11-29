@@ -101,12 +101,13 @@ stateDiagram-v2
   Backlog --> DesignApproved: /prototipo (merge) → design:approved
   DesignApproved --> ReadyForDev: /spec (merge) → spec:approved + ready-for-dev
   ReadyForDev --> InReview: /dev abre PR
-  InReview --> Done: /review + aprovação humana + merge (Closes #)
+  InReview --> Done: /review + merge humano, ou merge do piloto com ESTEIRA_AUTOMERGE=dev (Closes #)
   Done --> [*]
 ```
 
 - **T1:** tudo roda local; os comandos **leem** o estado das labels para saber o que fazer a seguir.
 - **Ep12 ("piloto automático"):** dev, testes e review migram para GitHub Actions com a Claude Code Action, disparados pela label `ready-for-dev`.
+- **Piloto v8 (merge automático, opcional):** com a variável `ESTEIRA_AUTOMERGE=dev`, o gate de código passa para a IA. O piloto mergeia o PR da story num passo de shell (o modelo nunca recebe `gh pr merge`) quando o review **daquele job**, para o commit atual, termina com `bloqueia=nao` e o CI desse commit está verde. A label `esteira:segurar` segura um PR. Os outros gates, inclusive o da spec, continuam humanos.
 
 ---
 
@@ -366,6 +367,7 @@ Formato de cada episódio: **uso da etapa + 2–4 min de anatomia** da skill (pr
 | Q37 | Diário de cada execução como comentário numa issue mensal do repo `esteira` (repo de produto privado não publica; piloto vai como artifact) |
 | Q38 | Diário = fatos dos scripts + autorrelato da skill |
 | Q39 | `/esteira:retro` manual no repo da esteira; correção com prova; o merge é o gate |
+| Q41 | O gate do PR de código pode ser da IA: merge automático opcional no piloto (`ESTEIRA_AUTOMERGE=dev`), por veredito do review + CI verde, com o token da pessoa; spec e demais gates seguem humanos (§5) |
 | Q40 | Arquitetura imposta por máquina (lint de camadas próprio, regras da spec rastreadas até o teste de unidade, migração só aditiva no CI) e padrões em `docs/arquitetura.md`, cobrados pelo review (§10.2) |
 
 ---

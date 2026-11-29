@@ -1,6 +1,6 @@
 ---
 name: review
-description: Etapa de review da esteira. Revisa o PR de uma story (e dá parecer no PR de gate de spec) numa sessão sem contexto de quem escreveu, com o checklist do revisor da esteira (spec × código, dados, segurança, testes de aceite, DS, Next 16 e consistência com o código que já existe), confere o CI e a rastreabilidade, publica o resultado como comentário de review no PR, abre issue para cada achado Importante e devolve a decisão de merge para a pessoa (o gate humano). Use quando a pessoa disser "/esteira:review", "revisar o PR #N", ou quando o /esteira:status indicar esta etapa.
+description: Etapa de review da esteira. Revisa o PR de uma story (e dá parecer no PR de gate de spec) numa sessão sem contexto de quem escreveu, com o checklist do revisor da esteira (spec × código, dados, segurança, testes de aceite, DS, Next 16 e consistência com o código que já existe), confere o CI e a rastreabilidade, publica o resultado como comentário de review no PR, abre issue para cada achado Importante e fecha com um veredito que a máquina lê (bloqueia sim ou não) e devolve a decisão de merge para a pessoa ou, com o merge automático do piloto ligado, para o piloto. Use quando a pessoa disser "/esteira:review", "revisar o PR #N", ou quando o /esteira:status indicar esta etapa.
 argument-hint: "[número do PR — padrão: o PR da story em review; aceita também um PR de gate de spec]"
 allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.mjs *) Bash(gh pr view *) Bash(gh pr checks *) Bash(gh pr review *) Bash(gh issue create *) Bash(git diff *) Bash(git log *) Bash(git show *) Bash(npm run *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(gh pr view *) PowerShell(gh pr checks *) PowerShell(gh pr review *) PowerShell(gh issue create *) PowerShell(git diff *) PowerShell(git log *) PowerShell(git show *) PowerShell(npm run *) Read Write Glob Grep Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *)
 ---
@@ -23,7 +23,7 @@ PR pedido: `$ARGUMENTS`
 
 1. `node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .` (Bash). O PR é o de `$ARGUMENTS`, ou o `pr` da story em `in-review` em `stories[]`.
    - `next.command` é `/esteira:testes <n>` para essa story → os testes de aceite ainda não existem. Diga para rodar `/esteira:testes <n>` antes e **pare**: não se revisa código sem teste de aceite.
-2. Com GitHub: `gh pr view <PR> --json number,title,url,headRefName,body,author` e `gh pr checks <PR>`. Guarde o `headRefName` e a situação do CI.
+2. Com GitHub: `gh pr view <PR> --json number,title,url,headRefName,headRefOid,body,author` e `gh pr checks <PR>`. Guarde o `headRefName`, o `headRefOid` (o commit que você revisa) e a situação do CI.
    **Sem GitHub** (`github` diferente de `"ok"`): a revisão é local. O "PR" é o branch `feat/<n>-<slug>` contra o branch padrão, e o resultado fica só em arquivo.
 3. `node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs . --to <headRefName>`. Com `blocking: true`, mostre o `reason` e pergunte.
 4. Procure no corpo do PR o marcador `<!-- esteira:gate stage=<etapa> … -->`:
@@ -80,8 +80,18 @@ Escreva `.esteira/review-<PR ou branch>.md` com a ferramenta Write (no nome do b
 Issues dos achados Importantes: <#n, … — ou a seção "A abrir como issue"; omita a linha se não houver Importante>
 
 ---
-Revisão por IA, numa sessão sem contexto de quem escreveu. **A decisão de merge é humana.**
+Revisão por IA, numa sessão sem contexto de quem escreveu. Sem bloqueio e com o CI verde, o merge é da pessoa ou, com o merge automático ligado (`ESTEIRA_AUTOMERGE=dev`), do piloto.
+
+<!-- esteira:review sha=<headRefOid> bloqueia=<sim|nao> -->
 ```
+
+**A última linha é o veredito que a máquina lê.** Com GitHub e o merge automático ligado, o piloto mergeia o PR só quando ela diz `bloqueia=nao` para o commit atual do PR. Preencha assim:
+
+- `sha=` o `headRefOid` completo do passo 0 (40 caracteres), sem abreviar.
+- `bloqueia=sim` quando houver qualquer achado **Bloqueia**, o CI do PR não estiver ✅ (vermelho ou ainda rodando), a rastreabilidade ou as migrações estiverem ❌, ou lint, tipos ou unidade falharem. Também quando você não conseguiu revisar o diff inteiro.
+- `bloqueia=nao` só sem nada disso. Achado Importante ou Menor não bloqueia: o Importante vira issue.
+- Escreva `nao` sem acento e a linha exatamente nesse formato: outra grafia não libera o merge.
+- Sem GitHub, a linha fica no arquivo do mesmo jeito.
 
 Com GitHub, publique como **comentário de review** (o autor do PR não pode aprovar nem pedir mudanças no próprio PR, então é sempre `--comment`):
 
@@ -100,9 +110,10 @@ Responda curto:
 - Link do review no PR (ou o caminho do arquivo, sem GitHub)
 - Próximo passo:
   - **Algum "Bloqueia" ou CI vermelho** → "Corrija no mesmo PR com `/esteira:dev <n>` (ele continua no branch do PR) e rode `/esteira:review` de novo."
-  - **Sem bloqueio e CI verde** → "**A decisão é sua: revise o preview e mergeie o PR. O merge é o gate**, e a issue fecha sozinha. Depois, `/esteira:status` mostra a próxima story."
+  - **Sem bloqueio e CI verde** → "**A decisão é sua: revise o preview e mergeie o PR. O merge é o gate**, e a issue fecha sozinha. Depois, `/esteira:status` mostra a próxima story." No piloto com `ESTEIRA_AUTOMERGE=dev`, o próprio piloto mergeia logo depois deste review.
+  - Com o piloto instalado, o review de novo depois de uma correção roda no Actions: `/esteira:piloto <n> review`.
 
-Não mergeie, não aprove e não corrija código nesta etapa.
+Não mergeie, não aprove e não corrija código nesta etapa. O merge automático, quando ligado, é um passo do workflow do piloto que só lê o marcador: você nunca roda `gh pr merge`.
 
 ## Parecer no gate de spec
 
