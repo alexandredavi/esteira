@@ -43,7 +43,7 @@ Antes de escrever código, monte e mostre:
 
 - **Rotas**: rotas reais do app (ex.: `src/app/(app)/timer/page.tsx`). Reaproveite as que já existem.
 - **Mapa de critérios**: para cada `AC-<n>.<k>`, onde e como ver no protótipo (rota + estado + ação). **Todo AC precisa aparecer.**
-- **Estados**: `padrao`, `vazio`, `carregando` e `erro`, escolhidos pela URL com `?estado=<nome>`, para a pessoa revisora ver cada um no preview.
+- **Estados**: `padrao`, `vazio`, `carregando` e `erro`, escolhidos pela URL com `?estado=<nome>`, para a pessoa revisora ver cada um no preview. Estado que **não se aplica** à tela (ex.: vazio numa página de texto fixo; carregando e erro numa página estática) fica fora, com o motivo na tabela de Estados da spec. Não invente um estado só para cumprir a lista.
 - **Ação principal**: a única coisa que cada tela pede primeiro (G8). O resto é secundário.
 - **Assinatura**: onde o elemento de assinatura do DS aparece nestas telas, se fizer sentido.
 - **Componentes**: os do DS que vai usar e os que faltam. Para os que faltam do catálogo do shadcn, use `npx shadcn@4.23.1 add <nome> -y`. Componente próprio só se nenhuma combinação servir, e isso precisa ser justificado.
@@ -56,6 +56,7 @@ Regras do código:
 
 - **Shell do app**: se ainda não existir, crie `src/components/app-shell.tsx` (cabeçalho com o nome do produto e navegação para as rotas prototipadas) e um layout de grupo `src/app/(app)/layout.tsx` que o usa.
 - **Tipos** do domínio em `src/lib/types/<dominio>.ts`. **Mocks** tipados em `src/lib/mocks/<dominio>.ts`, com dados realistas em PT-BR (nomes, valores em R$, datas dd/mm). Nenhuma chamada a API ou banco.
+- **Story de conteúdo** (privacidade, termos, ajuda, sobre): sem dado para simular, então sem tipos nem mocks, e sem `?estado=` se nenhum estado se aplica. Toda afirmação do texto sobre o produto (o que fica guardado, onde, por quanto tempo, quem vê) é **conferida no código** (`src/`) antes de escrita, e a spec cita o arquivo que a sustenta. Se o pedido da story ou um texto já publicado contradiz o código, escreva conforme o código e registre a divergência na spec: um texto legal que repete uma promessa falsa está errado.
 - **Estados**: o estado vem de `?estado=` em `searchParams`. Carregando = `Skeleton`. Erro = `Alert variant="destructive"` com uma ação de tentar de novo. Vazio = mensagem e um próximo passo claro.
 - **Next 16 com Cache Components** (`cacheComponents: true` no `next.config.ts`): dado de runtime (`searchParams`, `cookies()`, `headers()`) **só dentro de um componente envolvido em `<Suspense>`**. Senão o `build` quebra ("uncached or runtime data during prerendering"), mesmo com lint e typecheck passando. Padrão:
 
@@ -102,14 +103,16 @@ Os três precisam passar. O `build` pega o que lint e tipos não pegam, como dad
 Lint e build não veem se a tela ficou genérica. Tire as capturas de **cada rota em cada estado** (desktop e celular), com as rotas **sem a barra inicial** e entre aspas (a raiz é `.`):
 
 ```
-node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs --rotas "timer,timer?estado=vazio,timer?estado=carregando,timer?estado=erro"
+node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs --rotas "timer,timer?estado=vazio,timer?estado=carregando,timer?estado=erro" --saida .esteira/capturas/rodada-1
 ```
+
+Cada rodada grava na sua pasta (`rodada-1`, `rodada-2`), para o antes e o depois ficarem lado a lado.
 
 O script sobe o app já buildado e devolve os caminhos dos PNGs. Então:
 
 1. `avisos` com HTTP 4xx/5xx ou erro no console → corrija antes de seguir.
 2. **Abra cada PNG com a ferramenta Read** e confira contra G1–G17, as regras da personalidade e a assinatura do README do DS. Confira também a hierarquia (a ação principal salta aos olhos?) e o celular (nada cortado ou espremido).
-3. Corrija o que cair num clichê, rode `npm run build` e tire as capturas de novo. No máximo duas rodadas.
+3. Corrija o que cair num clichê, rode `npm run build` e tire as capturas de novo com `--saida .esteira/capturas/rodada-2`. No máximo duas rodadas.
 
 `ok: false` (ex.: nenhum Chrome ou Edge na máquina) → diga isso, faça a autocrítica lendo o código das telas e registre que não houve captura.
 
@@ -130,12 +133,14 @@ Na spec da story, troque o conteúdo de `## Design` (o comentário e o `_Pendent
 | Estado | URL |
 |---|---|
 | Vazio | `/timer?estado=vazio` |
+| Carregando | Não se aplica: <motivo> (só quando o estado não existe nesta tela) |
 
 ### Componentes do DS
 <lista>. Novos: <nenhum, ou o componente e o motivo>.
 
 ### Mocks
 `src/lib/mocks/<dominio>.ts` — <o que simulam>. O /esteira:dev troca por dados reais.
+<Story de conteúdo: "Sem mocks: página de conteúdo fixo." e uma tabela `Afirmação do texto | Onde no código` com cada afirmação e o arquivo que a sustenta, mais as divergências encontradas.>
 
 ### Autocrítica visual
 <uma linha por achado e o que mudou, ex.: "G5 — /timer — grade de 3 cards de resumo → virou uma linha de totais"; ou "Nenhum clichê encontrado". Clichê mantido de propósito: o item e o motivo do discovery. Sem captura: diga isso.>

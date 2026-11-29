@@ -79,6 +79,22 @@ export function openGate(opts) {
   if (paths.length === 0) return { ok: false, error: "Todos os caminhos estão no .gitignore: nada para commitar." };
 
   const baseBranch = defaultBranch(cwd);
+
+  // Outra execução da mesma etapa (ex.: o piloto no GitHub Actions) já empurrou este branch com trabalho que não
+  // está aqui: para antes de trocar de branch ou commitar, em vez de falhar no push com um commit local divergente.
+  if (git(cwd, "remote", "get-url", "origin").ok && git(cwd, "fetch", "--quiet", "origin", `refs/heads/${branch}`).ok) {
+    const remoteTip = git(cwd, "rev-parse", "FETCH_HEAD").out;
+    const hasLocal = git(cwd, "rev-parse", "--verify", "--quiet", `refs/heads/${branch}`).ok;
+    if (!hasLocal || !git(cwd, "merge-base", "--is-ancestor", remoteTip, `refs/heads/${branch}`).ok) {
+      const open = gh(cwd, "pr", "list", "--head", branch, "--state", "open", "--json", "number,url");
+      const pr = open.ok ? JSON.parse(open.out || "[]")[0] : null;
+      return {
+        ...base, committed: false, baseBranch, ...(pr ? { url: pr.url } : {}),
+        reason: `O branch ${branch} já existe no GitHub com commits que não estão aqui (outra execução desta etapa, como o piloto, chegou antes)${pr ? `: PR ${pr.url}` : ""}. Nada foi commitado nem empurrado. Revise o que já está lá antes de refazer.`,
+      };
+    }
+  }
+
   const current = git(cwd, "branch", "--show-current").out;
   if (current !== branch) {
     const exists = git(cwd, "rev-parse", "--verify", "--quiet", `refs/heads/${branch}`).ok;

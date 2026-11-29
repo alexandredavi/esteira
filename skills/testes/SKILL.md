@@ -23,6 +23,7 @@ Story pedida: `$ARGUMENTS`
    - `blocking: true` → mostre o `reason` e pergunte.
 3. No branch, a spec precisa ter `status: dev`. Se não tiver, o dev não terminou: pare e explique.
 4. `node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs tests`, que é idempotente e garante Playwright e rastreabilidade.
+5. A story tem `acceptanceTests: true` em `stories[]` → **os testes de aceite já existem** (escritos por outra execução, como o piloto). Não reescreva: confira o arquivo `e2e/<n>-*.spec.ts` contra a spec (um `test` por AC, ID e título exatos, as regras do passo 1), rode o passo 2 e **pule o passo 3** (nada a atualizar no PR). Se a conferência achar AC faltando ou teste errado, corrija só isso e aí rode o passo 3.
 
 Leia com a ferramenta **Read**: a spec inteira (os ACs em Gherkin e o **Plano de testes** da Técnica), `e2e/support.ts` e o código das telas da story, para conhecer os textos, rótulos e papéis usados nos seletores.
 

@@ -26,7 +26,8 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs $ARGUMENTS .
 - `github` — `"ok"` ou o motivo de não conseguir ler issues/PRs
 - `summary` — contagem de épicos e stories por estágio
 - `stories[]` — `number`, `title`, `stage` (`backlog` → `design-review` → `design-approved` → `spec-review` → `ready-for-dev` → `in-review` → `done`), `pr` (o PR de gate ou de dev aberto)
-- `next` — `action` (`run` | `merge` | `setup`), `command`, `reason`
+- `piloto` — `true` quando o piloto automático está instalado no branch padrão
+- `next` — `action` (`run` | `merge` | `wait` | `setup`), `command`, `reason`
 
 Não reinterprete o estado por conta própria: o script é a fonte da verdade. Se ele falhar, mostre o erro e pare.
 
@@ -50,6 +51,7 @@ Responda em PT-BR, curto, neste formato:
 ```
 
 - `action: "merge"` → o próximo passo é **seu merge** (é o gate humano): no PR indicado (mostre o link) ou, sem GitHub, do `next.branch` no branch padrão. Depois do merge, o comando seguinte destrava.
+- `action: "wait"` → **o piloto cuida desta etapa** no GitHub Actions (dev e testes depois do merge da spec). Diga para acompanhar a aba Actions e o PR `feat/<n>-…`, e que o `next.command` (`--local`) é só para quando o piloto não rodou ou falhou: rodar os dois ao mesmo tempo duplica o trabalho.
 - `action: "setup"` → explique o que configurar (`gh auth login`, criar o repo no GitHub e o remoto) antes de seguir.
 - Se houver stories, liste até 5 abaixo da tabela com `#número título — estágio`, priorizando as que estão em review e prontas para dev.
 

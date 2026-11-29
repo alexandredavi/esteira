@@ -197,3 +197,46 @@ test("revisão F6: reabrir um gate com caminho ignorado não deixa stash nem ind
   assert.equal(sh(dir, "stash", "list"), "");
   assert.equal(sh(dir, "log", "-1", "--format=%s"), "v2");
 });
+
+test("retro 2026-11-29: branch já existe no GitHub com trabalho de outra execução → não commita nem empurra", () => {
+  const { dir, root, bare } = productRepo();
+  // Outra execução (ex.: o piloto) já empurrou feat/10-x.
+  const outro = join(root, "outro");
+  execFileSync("git", ["clone", "-q", bare, outro]);
+  sh(outro, "config", "user.email", "bot@example.com");
+  sh(outro, "config", "user.name", "bot");
+  sh(outro, "switch", "-q", "-c", "feat/10-x");
+  writeFileSync(join(outro, "a.txt"), "do piloto\n");
+  sh(outro, "add", "a.txt");
+  sh(outro, "commit", "-q", "-m", "piloto");
+  sh(outro, "push", "-q", "origin", "feat/10-x");
+  const remotoAntes = sh(dir, "ls-remote", "origin", "refs/heads/feat/10-x");
+
+  process.env.ESTEIRA_FAKE_GH_PRS = JSON.stringify([{ number: 42, url: "https://github.com/fake/produto/pull/42" }]);
+  try {
+    const path = writeArtifact(dir, "src/app/x.ts");
+    const r = openGate({ cwd: dir, stage: "dev", branch: "feat/10-x", title: "feat(#10): x", paths: path });
+    assert.equal(r.ok, true, r.error);
+    assert.equal(r.opened, false);
+    assert.equal(r.committed, false);
+    assert.equal(r.url, "https://github.com/fake/produto/pull/42");
+    assert.match(r.reason, /feat\/10-x/);
+    assert.equal(sh(dir, "branch", "--show-current"), "main", "não deveria trocar de branch");
+    assert.equal(sh(dir, "rev-list", "--count", "HEAD"), "1", "não deveria commitar");
+    assert.equal(sh(dir, "ls-remote", "origin", "refs/heads/feat/10-x"), remotoAntes);
+  } finally {
+    delete process.env.ESTEIRA_FAKE_GH_PRS;
+  }
+});
+
+test("retro 2026-11-29: branch remoto que já está no local (rodar o gate de novo) segue normal", () => {
+  const { dir } = productRepo();
+  const path = writeArtifact(dir, "src/app/x.ts");
+  const r1 = openGate({ cwd: dir, stage: "dev", branch: "feat/10-x", title: "v1", paths: path });
+  assert.equal(r1.opened, true, r1.error ?? r1.reason);
+  writeFileSync(join(dir, path), "v2\n");
+  const r2 = openGate({ cwd: dir, stage: "dev", branch: "feat/10-x", title: "v2", paths: path });
+  assert.equal(r2.ok, true, r2.error);
+  assert.equal(r2.committed, true);
+  assert.equal(r2.opened, true);
+});
