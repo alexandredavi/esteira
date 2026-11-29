@@ -2,7 +2,7 @@
 name: release
 description: Etapa de release da esteira. Instala o release-please (versão e CHANGELOG.md a partir dos Conventional Commits dos PRs), mostra o Release PR aberto com o que entra na próxima versão e devolve à pessoa o merge do Release PR, que é o gate que cria a tag e a release. Use quando a pessoa disser "/esteira:release", "lançar uma versão", "gerar o changelog", ou quando o /esteira:status indicar esta etapa.
 argument-hint: ""
-allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(gh pr list *) Bash(gh pr view *) Bash(gh release list *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/release-check.mjs *) Bash(git log *) Bash(git tag --sort*) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(gh pr list *) PowerShell(gh pr view *) PowerShell(gh release list *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/release-check.mjs *) PowerShell(git log *) PowerShell(git tag --sort*) Read Glob Grep Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) Write
+allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(gh pr list *) Bash(gh pr view *) Bash(gh release list *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/release-check.mjs *) Bash(git log *) Bash(git tag --sort*) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(gh pr list *) PowerShell(gh pr view *) PowerShell(gh release list *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/release-check.mjs *) PowerShell(git log *) PowerShell(git tag --sort*) Read Glob Grep Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) Write ToolSearch mcp__ccd_pr__get_status mcp__ccd_pr__bind_pr mcp__ccd_pr__unbind_pr mcp__ccd_pr__set_monitor Bash(git rev-parse HEAD) PowerShell(git rev-parse HEAD)
 ---
 
 # /esteira:release
@@ -34,6 +34,8 @@ Se `changed` não estiver vazio, abra o gate:
 ```
 node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs --stage release --branch chore/release-please --allow-missing --title "chore(release): release-please com changelog em PT-BR" --paths .github/workflows/release-please.yml,release-please-config.json,.release-please-manifest.json --summary "<resumo sem aspas duplas, crases nem $>"
 ```
+
+**Auto-fix:** com `opened: true`, leia `${CLAUDE_PLUGIN_ROOT}/instrucoes/auto-fix.md` com a ferramenta **Read** e siga: ele liga o Auto-fix do app desktop do Claude Code neste PR (fora do app, só uma linha avisando que não está disponível) e diz o que fazer quando o app avisar de CI vermelho ou comentário.
 
 **Configurações do repo:** rode `node ${CLAUDE_PLUGIN_ROOT}/scripts/release-check.mjs .`. Ele confere, sem mudar nada:
 

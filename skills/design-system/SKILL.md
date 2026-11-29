@@ -2,7 +2,7 @@
 name: design-system
 description: Etapa de Design System da esteira. A partir do discovery aprovado, define a identidade visual (direção de arte, assinatura, cores em tokens oklch claro/escuro, tipografia, raio), aplica no tema do shadcn em globals.css, verifica o contraste WCAG, gera a vitrine /design e docs/design/README.md, faz a autocrítica visual contra o guia anti-genérico, e abre o PR de gate. Use quando a pessoa disser "/esteira:design-system", "criar o design system", "definir a identidade visual", ou quando o /esteira:status indicar esta etapa.
 argument-hint: "[orientação de marca, opcional — ex.: 'verde, sóbrio, cantos retos']"
-allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/contrast.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) Bash(npx shadcn@4.23.1 view *) Bash(npx shadcn@4.23.1 search *) Bash(npx shadcn@4.23.1 info *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/contrast.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) PowerShell(npx shadcn@4.23.1 view *) PowerShell(npx shadcn@4.23.1 search *) PowerShell(npx shadcn@4.23.1 info *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs *) Read Write Edit Glob Grep AskUserQuestion Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *)
+allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/contrast.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) Bash(npx shadcn@4.23.1 view *) Bash(npx shadcn@4.23.1 search *) Bash(npx shadcn@4.23.1 info *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/contrast.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) PowerShell(npx shadcn@4.23.1 view *) PowerShell(npx shadcn@4.23.1 search *) PowerShell(npx shadcn@4.23.1 info *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs *) Read Write Edit Glob Grep AskUserQuestion Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) ToolSearch mcp__ccd_pr__get_status mcp__ccd_pr__bind_pr mcp__ccd_pr__unbind_pr mcp__ccd_pr__set_monitor Bash(git rev-parse HEAD) PowerShell(git rev-parse HEAD) Bash(npm ci) PowerShell(npm ci) Bash(npx playwright install chromium) PowerShell(npx playwright install chromium) Bash(CI=1 npm run test:e2e)
 ---
 
 # /esteira:design-system
@@ -25,6 +25,7 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .
 ```
 
 - `sync` com `blocking: true` → mostre o `reason` e pergunte antes de seguir.
+- **`node_modules` deste diretório**: tente ler `node_modules/next/package.json` com **Read**. Se não existir (comum num git worktree), rode `npm ci` com a ferramenta Bash e timeout de 600000 ms antes de qualquer `npm run`. Lint e typecheck até passam usando o `node_modules` de um diretório pai, mas o `next build` (Turbopack) falha com "Could not find the Next.js package".
 - `artifacts.app.merged` é `false` → falta o app. Mostre o `next` (`/esteira:setup`) e **pare**.
 - `artifacts.discovery.merged` é `false` → a identidade depende do discovery. Mostre o `next` e pare.
 - `artifacts.designSystem.merged` é `true` → já aprovado. Mostre o `next` e pare.
@@ -89,7 +90,7 @@ npm run typecheck
 npm run build
 ```
 
-Os três precisam passar.
+Os três precisam passar. Se o produto já tem testes (raro nesta etapa, mas acontece ao revisar o DS depois de outras stories), rode também o que o CI roda, depois do `build` e com timeout de 600000 ms: `npm run test --if-present` e, se existir `playwright.config.ts`, `npx playwright install chromium` e `CI=1 npm run test:e2e` (o `CI=1` faz o Playwright usar `next start`, como no CI). Mudar `globals.css` ou o layout pode quebrar um teste de aceite: corrija o DS, não o teste.
 
 **Comando negado pelo ambiente** (permissão recusada, sem `node_modules`, sem rede): **não pare no meio.** Termine a vitrine e o `docs/design/README.md` (passo 5), faça a autocrítica lendo o código da vitrine (passo 6, sem captura) e registre o diário. Diga claramente, no fechamento, no README e no diário, o que **não foi verificado**. Não abra o gate (passo 7) sem os três verdes: diga o que falta para a pessoa rodar.
 
@@ -112,6 +113,8 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs --stage design-system --branch desig
 ```
 
 `<globals.css>` é o caminho do `components.json` (ex.: `src/app/globals.css`). Leia o JSON: `opened: true` → link. `opened: false` → `reason`. `ok: false` → `error`.
+
+**Auto-fix:** com `opened: true`, leia `${CLAUDE_PLUGIN_ROOT}/instrucoes/auto-fix.md` com a ferramenta **Read** e siga: ele liga o Auto-fix do app desktop do Claude Code neste PR (fora do app, só uma linha avisando que não está disponível) e diz o que fazer quando o app avisar de CI vermelho ou comentário.
 
 ## 8. Fechar
 

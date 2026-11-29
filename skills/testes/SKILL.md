@@ -2,7 +2,7 @@
 name: testes
 description: Etapa de testes de aceite da esteira. Para uma story implementada (PR de dev aberto), transforma cada critério de aceite Gherkin em um teste Playwright com o ID AC-<issue>.<n> no título, roda os testes e a rastreabilidade até ficarem verdes e atualiza o mesmo PR. Use quando a pessoa disser "/esteira:testes", "escrever os testes de aceite da story #N", "o CI está vermelho na rastreabilidade", ou quando o /esteira:status indicar esta etapa.
 argument-hint: "[número da story — padrão: a que está em review]"
-allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) Bash(npx playwright install chromium) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) PowerShell(npx playwright install chromium) Bash(git rm *) PowerShell(git rm *) Read Write Edit Glob Grep Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *)
+allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) Bash(npx playwright install chromium) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) PowerShell(npx playwright install chromium) Bash(git rm *) PowerShell(git rm *) Read Write Edit Glob Grep Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) ToolSearch mcp__ccd_pr__get_status mcp__ccd_pr__bind_pr mcp__ccd_pr__unbind_pr mcp__ccd_pr__set_monitor Bash(git rev-parse HEAD) PowerShell(git rev-parse HEAD) Bash(npm ci) PowerShell(npm ci) Bash(CI=1 npm run test:e2e)
 ---
 
 # /esteira:testes
@@ -22,8 +22,9 @@ Story pedida: `$ARGUMENTS`
    - `ok: false` (o branch não existe) → a story ainda não foi implementada. Diga para rodar `/esteira:dev <n>` e pare.
    - `blocking: true` → mostre o `reason` e pergunte.
 3. No branch, a spec precisa ter `status: dev`. Se não tiver, o dev não terminou: pare e explique.
-4. `node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs tests`, que é idempotente e garante Playwright e rastreabilidade.
-5. A story tem `acceptanceTests: true` em `stories[]` → **os testes de aceite já existem** (escritos por outra execução, como o piloto). Não reescreva: confira o arquivo `e2e/<n>-*.spec.ts` contra a spec (um `test` por AC, ID e título exatos, as regras do passo 1), rode o passo 2 e **pule o passo 3** (nada a atualizar no PR). Se a conferência achar AC faltando ou teste errado, corrija só isso e aí rode o passo 3.
+4. **`node_modules` deste diretório**: tente ler `node_modules/next/package.json` com **Read**. Se não existir (comum num git worktree), rode `npm ci` com a ferramenta Bash e timeout de 600000 ms. Lint e typecheck até passam usando o `node_modules` de um diretório pai, mas o `next build` (Turbopack) falha com "Could not find the Next.js package".
+5. `node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs tests`, que é idempotente e garante Playwright e rastreabilidade.
+6. A story tem `acceptanceTests: true` em `stories[]` → **os testes de aceite já existem** (escritos por outra execução, como o piloto). Não reescreva: confira o arquivo `e2e/<n>-*.spec.ts` contra a spec (um `test` por AC, ID e título exatos, as regras do passo 1), rode o passo 2 e **pule o passo 3** (nada a atualizar no PR). Se a conferência achar AC faltando ou teste errado, corrija só isso e aí rode o passo 3.
 
 Leia com a ferramenta **Read**: a spec inteira (os ACs em Gherkin e o **Plano de testes** da Técnica), `e2e/support.ts` e o código das telas da story, para conhecer os textos, rótulos e papéis usados nos seletores.
 
@@ -55,10 +56,13 @@ Regras:
 Rode com a ferramenta **Bash** (o primeiro `install` baixa o Chromium; timeout de 600000 ms):
 
 ```
+npm run build
 npx playwright install chromium
-npm run test:e2e
+CI=1 npm run test:e2e
 npm run trace
 ```
+
+Rode a suíte inteira, não só o arquivo desta story: o CI do PR roda todas. O `CI=1` faz o Playwright subir o app com `next start` (o build de antes), como no CI. Sem ele, usa `next dev`, que dá falha falsa por corrida (ex.: um `page.reload()` que acontece antes de a action gravar). Depois de mudar código do app, rode o `build` de novo antes dos testes. No GitHub Actions (piloto) o `CI` já vem definido: rode `npm run test:e2e` sem o prefixo.
 
 - **Teste falhou porque o app não cumpre o AC** → é bug da implementação. Corrija o código do app (o mesmo PR) e registre a correção para o resumo.
 - **Teste falhou por causa do teste** (seletor ou tempo) → corrija o teste.
@@ -73,6 +77,8 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs --stage dev --branch feat/<n>-<slug>
 ```
 
 O gate faz o commit no mesmo branch e o push. O PR já existe, então ele só é atualizado (`existed: true`).
+
+**Auto-fix:** com `opened: true`, leia `${CLAUDE_PLUGIN_ROOT}/instrucoes/auto-fix.md` com a ferramenta **Read** e siga: ele liga o Auto-fix do app desktop do Claude Code neste PR (fora do app, só uma linha avisando que não está disponível) e diz o que fazer quando o app avisar de CI vermelho ou comentário.
 
 ## 4. Fechar
 
