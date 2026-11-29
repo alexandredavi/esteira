@@ -143,7 +143,7 @@ Na spec da story, troque o conteúdo de `## Design` (o comentário e o `_Pendent
 <Story de conteúdo: "Sem mocks: página de conteúdo fixo." e uma tabela `Afirmação do texto | Onde no código` com cada afirmação e o arquivo que a sustenta, mais as divergências encontradas.>
 
 ### Autocrítica visual
-<uma linha por achado e o que mudou, ex.: "G5 — /timer — grade de 3 cards de resumo → virou uma linha de totais"; ou "Nenhum clichê encontrado". Clichê mantido de propósito: o item e o motivo do discovery. Sem captura: diga isso.>
+<uma linha por achado e o que mudou, ex.: "G5 — /timer — grade de 3 cards de resumo → virou uma linha de totais"; ou "Nenhum clichê encontrado". Clichê mantido de propósito: o item e o motivo (do discovery ou uma escolha registrada no README do DS aprovado). Sem captura: diga isso.>
 ```
 
 Não mexa nas seções Produto e Técnica. No frontmatter da spec, troque `status: backlog` por `status: design` (acrescente a linha se ela não existir): é como o git registra que o protótipo foi aprovado quando o PR é mergeado.
