@@ -28,6 +28,7 @@ export function pilotoCheck(opts = {}) {
   const secrets = (json(gh(cwd, "secret", "list", "--json", "name")) ?? []).map((s) => s.name);
   const variables = json(gh(cwd, "variable", "list", "--json", "name,value")) ?? [];
   const automerge = variables.some((v) => v.name === "ESTEIRA_AUTOMERGE" && String(v.value).trim() === "dev");
+  const specManual = variables.some((v) => v.name === "ESTEIRA_PILOTO_SPEC" && String(v.value).trim() === "manual");
   const hasClaude = secrets.includes("ANTHROPIC_API_KEY") || secrets.includes("CLAUDE_CODE_OAUTH_TOKEN");
 
   // Ruleset (rules/branches) ou proteção clássica, ambas com "pull request obrigatório".
@@ -79,6 +80,13 @@ export function pilotoCheck(opts = {}) {
       atual: automerge ? "ligado (ESTEIRA_AUTOMERGE=dev): o piloto mergeia o PR da story sem bloqueio no review e com o CI verde" : "desligado: o merge do PR da story é seu",
       comoCorrigir: "Para ligar: Settings → Secrets and variables → Actions → Variables → New repository variable ESTEIRA_AUTOMERGE = dev. Para desligar, apague a variável. A label esteira:segurar num PR impede o merge dele.",
     },
+    {
+      id: "spec-automatica",
+      // Informativo: com o piloto v9, o merge do protótipo dispara a spec no Actions. O merge do PR da spec é sempre da pessoa.
+      ok: true,
+      atual: specManual ? "desligada (ESTEIRA_PILOTO_SPEC=manual): rode /esteira:spec à mão" : "ligada: o merge do protótipo dispara a spec e o parecer no Actions; o merge do PR da spec é seu",
+      comoCorrigir: "Para desligar: Settings → Secrets and variables → Actions → Variables → New repository variable ESTEIRA_PILOTO_SPEC = manual. Para ligar de novo, apague a variável. Para rodar à mão: Run workflow no esteira-piloto com a story e etapa spec (ou /esteira:piloto <n> spec).",
+    },
   ];
   if (automerge) {
     checks.push(
@@ -97,7 +105,7 @@ export function pilotoCheck(opts = {}) {
       },
     );
   }
-  return { ok: true, repo: repo.nameWithOwner, automerge, allOk: checks.every((c) => c.ok), checks };
+  return { ok: true, repo: repo.nameWithOwner, automerge, specAutomatica: !specManual, allOk: checks.every((c) => c.ok), checks };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

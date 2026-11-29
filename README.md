@@ -24,12 +24,13 @@ Os comandos ficam sob o namespace do plugin: `/esteira:status`, `/esteira:discov
 | `/esteira:backlog` | Épicos e stories com critérios em Gherkin, no GitHub Projects | Issues + `docs/specs/` |
 | `/esteira:design-system` | Identidade, tokens oklch claro/escuro, contraste WCAG verificado, vitrine `/design` | `globals.css` + `docs/design/` |
 | `/esteira:prototipo` | Telas navegáveis com o DS, PR com preview | Código + preview |
-| `/esteira:spec` | Seção Técnica: modelo de dados, regras, contratos, troca dos mocks, plano de testes por AC; registra os padrões de código novos | `docs/specs/<issue>-<slug>.md` + `docs/arquitetura.md` |
+| `/esteira:spec` | Seção Técnica: modelo de dados, regras, contratos, troca dos mocks, plano de testes por AC; registra os padrões de código novos. Com o piloto, roda no Actions depois do merge do protótipo (sem perguntas: as escolhas vão marcadas para "Decisões e riscos"); o merge do PR da spec é sempre seu | `docs/specs/<issue>-<slug>.md` + `docs/arquitetura.md` |
 | `/esteira:dev` | Implementa a Técnica: schema + migração, regras com testes de unidade, server actions, mocks → dados reais | PR `Closes #<issue>` |
 | `/esteira:testes` | Cada AC em Gherkin vira um teste Playwright com o ID no título; a rastreabilidade do CI exige todos | `e2e/<issue>-<slug>.spec.ts` |
 | `/esteira:review` | Revisão numa sessão nova, sem contexto de quem escreveu, com o checklist do revisor (spec × código, dados, segurança, testes, DS, consistência com o código que já existe) + CI e rastreabilidade; achado Importante vira issue; fecha com um veredito de máquina (`bloqueia=sim/nao`). Com o piloto, roda no Actions; o merge é seu ou, com `ESTEIRA_AUTOMERGE=dev`, do piloto | Comentário de review no PR |
 | `/esteira:deploy` | Migração do banco no build da Vercel (só com `ESTEIRA_MIGRATE=1`), runbook, estado dos deploys e rollback | `docs/deploy.md` |
 | `/esteira:release` | release-please: versão e changelog em PT-BR a partir dos títulos dos PRs; o merge do Release PR é seu | `CHANGELOG.md` + tag |
+| `/esteira:piloto` | Piloto automático no GitHub Actions. Merge do protótipo → spec + parecer (o merge da spec é seu; `ESTEIRA_PILOTO_SPEC=manual` desliga). Merge da spec → dev, testes e review, e o merge com `ESTEIRA_AUTOMERGE=dev`. Cada etapa numa sessão nova | `.github/workflows/esteira-piloto.yml` |
 | `/esteira:status` | Status: o que está em cada etapa e o próximo passo | — |
 | `/esteira:retro` | Roda **no repo da esteira**: lê o diário das execuções, agrupa os problemas recorrentes e abre um PR com as correções, cada uma com prova (teste ou eval) | PR no repo `esteira` |
 

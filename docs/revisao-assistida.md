@@ -10,6 +10,8 @@ A primeira versão deste desenho previa **gates que se aprovam sozinhos**: auto-
 
 **Atualização (2026-11-29, piloto v8):** o Alexandre decidiu tirar o review manual do PR de código e deixar a IA seguir nessa etapa. O merge automático voltou **só para o gate de código**, opcional: com a variável `ESTEIRA_AUTOMERGE=dev`, o piloto mergeia o PR da story quando o review não aponta bloqueio e o CI está verde. A spec e as outras etapas continuam com o merge humano. Detalhes em [Merge automático do PR de código](#merge-automático-do-pr-de-código).
 
+**Atualização (piloto v9):** a spec também roda no piloto, depois do merge do protótipo, e o parecer do gate de spec sai no mesmo job. O merge do PR da spec continua da pessoa: o piloto não tem passo de merge na etapa `spec`, nem com `ESTEIRA_AUTOMERGE=dev`. As escolhas que a spec fez sem consulta levam a marca `(escolha do piloto)`, e o parecer lista todas em "O que só você decide". `ESTEIRA_PILOTO_SPEC=manual` desliga.
+
 ## O formato do parecer
 
 Vale para todas as etapas. O checklist da etapa é a fonte única: o que o revisor humano já lia é o que o parecer percorre.

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { collect, nextStep, readSpecFrontmatter } from "./status.mjs";
@@ -337,3 +337,64 @@ test("retro 2026-11-29: checagens instaladas no produto (a spec não promete no 
   const soArquivo = repo({ files: [...PRODUCT, "eslint-rules/esteira-arch.mjs", "eslint.config.mjs"] });
   assert.equal(collect(soArquivo).checagens.camadas, false, "a regra só vale registrada no eslint.config.mjs");
 });
+
+// Spec pelo piloto (v9): com o protótipo aprovado, o piloto escreve a spec no Actions; o merge do PR da spec é da pessoa.
+const WF = (f) => readFileSync(new URL(`../templates/app/workflows/${f}`, import.meta.url), "utf8");
+const comPilotoInstalado = (gh, conteudo) => {
+  const dir = repo({ files: PILOTO, gh });
+  writeFileSync(join(dir, ".github/workflows/esteira-piloto.yml"), conteudo);
+  execFileSync("git", ["commit", "-qam", "piloto"], { cwd: dir, stdio: "ignore" });
+  return dir;
+};
+const semGithubWorkflow = (fn) => {
+  const antes = process.env.GITHUB_WORKFLOW;
+  delete process.env.GITHUB_WORKFLOW;
+  try { return fn(); } finally { if (antes === undefined) delete process.env.GITHUB_WORKFLOW; else process.env.GITHUB_WORKFLOW = antes; }
+};
+
+test("piloto v9: story com protótipo aprovado → esperar o piloto escrever a spec, não rodar /esteira:spec", () => semGithubWorkflow(() => {
+  const gh = { issues: [story(12, ["design:approved"])], prs: [] };
+  const s = collect(comPilotoInstalado(gh, WF("esteira-piloto.yml")));
+  assert.equal(s.pilotoSpec, true);
+  assert.equal(s.rodandoNoPiloto, false);
+  assert.equal(s.next.action, "wait");
+  assert.equal(s.next.story, 12);
+  assert.equal(s.next.command, "/esteira:spec 12 --local");
+  assert.match(s.next.reason, /piloto/);
+  assert.match(s.next.reason, /merge do PR da spec continua sendo seu/);
+}));
+
+test("piloto v9: dentro do próprio piloto, a spec roda (e o status avisa que ninguém responde)", () => {
+  const antes = process.env.GITHUB_WORKFLOW;
+  process.env.GITHUB_WORKFLOW = "esteira-piloto";
+  try {
+    const s = collect(comPilotoInstalado({ issues: [story(12, ["design:approved"])], prs: [] }, WF("esteira-piloto.yml")));
+    assert.equal(s.rodandoNoPiloto, true);
+    assert.equal(s.next.action, "run");
+    assert.equal(s.next.command, "/esteira:spec 12");
+  } finally {
+    if (antes === undefined) delete process.env.GITHUB_WORKFLOW; else process.env.GITHUB_WORKFLOW = antes;
+  }
+});
+
+test("piloto v9: ESTEIRA_PILOTO_SPEC=manual ou um piloto v8 (sem a etapa spec) → /esteira:spec à mão", () => semGithubWorkflow(() => {
+  const manual = { issues: [story(12, ["design:approved"])], prs: [], variables: [{ name: "ESTEIRA_PILOTO_SPEC", value: "manual" }] };
+  let s = collect(comPilotoInstalado(manual, WF("esteira-piloto.yml")));
+  assert.equal(s.pilotoSpec, false);
+  assert.equal(s.next.action, "run");
+  assert.equal(s.next.command, "/esteira:spec 12");
+
+  s = collect(comPilotoInstalado({ issues: [story(12, ["design:approved"])], prs: [] }, WF("legacy/esteira-piloto-v8.yml")));
+  assert.equal(s.piloto, true);
+  assert.equal(s.pilotoSpec, false);
+  assert.equal(s.next.command, "/esteira:spec 12");
+}));
+
+test("piloto v9: PR da spec aberto → o merge é da pessoa, mesmo com o piloto e o merge automático", () => semGithubWorkflow(() => {
+  const gate = { number: 70, url: "u70", headRefName: "docs/spec-12-x", body: "<!-- esteira:gate stage=spec stories=12 -->", files: [{ path: "docs/specs/12-x.md" }] };
+  const gh = { issues: [story(12, ["design:approved"])], prs: [gate], variables: [{ name: "ESTEIRA_AUTOMERGE", value: "dev" }] };
+  const s = collect(comPilotoInstalado(gh, WF("esteira-piloto.yml")));
+  assert.equal(s.stories[0].stage, "spec-review");
+  assert.equal(s.next.action, "merge");
+  assert.equal(s.next.command, "/esteira:spec 12");
+}));

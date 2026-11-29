@@ -28,6 +28,7 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs $ARGUMENTS .
 - `stories[]` — `number`, `title`, `stage` (`backlog` → `design-review` → `design-approved` → `spec-review` → `ready-for-dev` → `in-review` → `done`), `pr` (o PR de gate ou de dev aberto)
 - `piloto` — `true` quando o piloto automático está instalado no branch padrão
 - `automerge` — `true` quando, além disso, o merge automático do PR da story está ligado (`ESTEIRA_AUTOMERGE=dev`)
+- `pilotoSpec` — `true` quando o piloto também escreve a spec depois do merge do protótipo (piloto v9, sem `ESTEIRA_PILOTO_SPEC=manual`)
 - `stories[].review` (story em review) — o veredito do review da esteira para o commit atual do PR (`{ bloqueia }`), ou `null` se esse commit ainda não foi revisado
 - `next` — `action` (`run` | `merge` | `wait` | `github`), `command`, `reason`. O próximo passo é sempre o `next.command`. Não confunda o comando `/esteira:setup` (a etapa que monta o app) com conectar o GitHub (`action: "github"`).
 
@@ -53,7 +54,7 @@ Responda em PT-BR, curto, neste formato:
 ```
 
 - `action: "merge"` → o próximo passo é **seu merge** (é o gate humano): no PR indicado (mostre o link) ou, sem GitHub, do `next.branch` no branch padrão. Depois do merge, o comando seguinte destrava.
-- `action: "wait"` → **o piloto cuida desta etapa** no GitHub Actions (dev, testes e review depois do merge da spec, e o merge com `automerge`). Diga para acompanhar a aba Actions e o PR `feat/<n>-…`, e que o `next.command` é só para quando o piloto não rodou ou falhou: rodar os dois ao mesmo tempo duplica o trabalho.
+- `action: "wait"` → **o piloto cuida desta etapa** no GitHub Actions: a spec e o parecer depois do merge do protótipo (com `pilotoSpec`), ou dev, testes e review depois do merge da spec (e o merge com `automerge`). Diga para acompanhar a aba Actions e o PR (`docs/spec-<n>-…` ou `feat/<n>-…`), e que o `next.command` é só para quando o piloto não rodou ou falhou: rodar os dois ao mesmo tempo duplica o trabalho. O PR da spec o piloto **nunca** mergeia: quando ele aparecer, o `next` vira `merge` e a decisão é da pessoa.
 - Story em review com o piloto instalado: **não há review manual**. O review é do piloto (`/esteira:piloto <n> review` para rodar de novo depois de uma correção). `action: "merge"` com `command: null` → o review liberou o PR e o merge é seu.
 - `action: "github"` → não há comando: explique o que configurar (`gh auth login`, criar o repo no GitHub e o remoto) antes de seguir para o backlog.
 - `action: "run"` com `github` diferente de `"ok"` (antes do backlog) → o próximo passo **continua** sendo o `next.command`. Setup, discovery e PRD funcionam sem GitHub: o gate vira um branch local. Acrescente uma linha avisando que o GitHub será necessário a partir do backlog. Não trate isso como erro nem como contradição.

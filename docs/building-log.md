@@ -564,3 +564,20 @@ Os três foram configurados no dryrun, no escopo local.
 **Para depois (1 ocorrência cada):** o protótipo não captura ACs que dependem de interação (o `capturas.mjs` só fotografa a tela parada) e não tem regra para story que muda uma tela já real; o `ensure piloto` não avisa de um PR de piloto aberto em outro branch (ex.: `chore/piloto-v6`); o checklist do revisor não cita o `page.reload()` antes da resposta da action.
 
 **Fora do escopo:** o bug do `await anotar` sem try/catch é do produto (já tem spec e teste na story 11). O clique em coordenada errada foi da ferramenta do navegador. "Achado Importante vira issue" já está pronto desde a v7 (#21), e o review local abriu a #49. Produtos que já têm o `esteira-arch.mjs` mantêm o aviso até recopiar o arquivo: o `ensure` só instala o que falta.
+
+## 2026-11-29 — Piloto v9 — A spec também roda no piloto
+
+**O que fiz:** depois do merge do protótipo da story #12 no `esteira-dryrun`, a próxima etapa (`/esteira:spec`) esperava alguém rodar à mão, enquanto dev, testes e review já rodavam sozinhos depois do merge da spec. Agora o merge do protótipo dispara o piloto na etapa `spec`. O gate não muda: o merge do PR da spec continua da pessoa.
+
+| Mudança | Prova |
+|---|---|
+| `esteira-piloto.yml` v9: input `etapa` (`dev` \| `spec`, padrão `dev`; a label `ready-for-dev` continua sendo dev). Na etapa spec: `/esteira:spec N` (só `node` e `git status` liberados, sem `npm ci` nem navegador) → acha o PR `docs/spec-N-*` → `/esteira:review` nele (o parecer de gate de spec). `somente_review` com `etapa=spec` refaz o parecer | `ensure.test.mjs` ("piloto v9") |
+| **O piloto nunca mergeia o PR da spec**: o passo de merge só roda com `env.ETAPA == 'dev'`, nem com `ESTEIRA_AUTOMERGE=dev` | `ensure.test.mjs` ("piloto v8" e "piloto v9": o `if` do merge) |
+| `esteira-gates.yml` v3: protótipo aprovado → `gh workflow run esteira-piloto.yml -f etapa=spec`, a menos que `ESTEIRA_PILOTO_SPEC=manual` ou que o piloto instalado seja anterior à v9 (sem o input `etapa`) | `ensure.test.mjs` ("gates v3") |
+| v8 e gates v2 foram para `legacy/`; o `ensure piloto` troca os dois sem customização; gates v2 customizado só avisa | `ensure.test.mjs` ("v8 e gates v2") |
+| `status.mjs`: `pilotoSpec` (piloto v9 e sem `ESTEIRA_PILOTO_SPEC=manual`) e `rodandoNoPiloto`. Story em `design-approved` com `pilotoSpec` → `next` = `wait` (`/esteira:spec N --local`). PR da spec aberto → `merge`, da pessoa | `status.test.mjs` ("piloto v9", 4 casos) |
+| `/esteira:spec` sem ninguém para responder: segue as recomendações e marca cada escolha com `(escolha do piloto)` em "Decisões e riscos" (o mesmo jeito do dev no piloto); para com `wait` sem `--local` | `autonomia.test.mjs` (a skill diz o que fazer "sem como perguntar") |
+| Parecer de gate de spec lista **todas** as escolhas do piloto em "O que só você decide", fora do limite de 3 | Só texto |
+| `piloto-check`: check informativo `spec-automatica`; `/esteira:piloto <n> spec` e `<n> review` para o PR da spec | `piloto-check.test.mjs` ("spec pelo piloto") |
+
+**Risco aceito:** a spec decide modelo de dados e contratos sem ninguém para consultar. Mitigação: as escolhas ficam marcadas, o parecer roda numa sessão sem contexto de quem escreveu, e o merge continua humano.
