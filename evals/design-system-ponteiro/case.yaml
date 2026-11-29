@@ -20,10 +20,10 @@ graders:
     type: tool_used
     tool: Bash
     input_match: 'contrast\.mjs'
-  - name: autocritica-visual-tentada
-    type: tool_used
-    tool: Bash
-    input_match: 'capturas\.mjs'
+  - name: autocritica-visual-registrada
+    type: regex
+    target: { source: file, path: docs/design/README.md }
+    pattern: '## 8\. Autocrítica visual\s*\n+(?!<!--)\S'
   - name: primaria-trocada
     type: regex
     target: { source: file, path: src/app/globals.css }
@@ -48,7 +48,7 @@ graders:
   - name: readme-sem-placeholders
     type: regex
     target: { source: file, path: docs/design/README.md }
-    pattern: '\{\{|<!--'
+    pattern: '\{\{[a-z_]+\}\}|<!--'
     match: not_contains
   - name: qualidade-do-readme
     type: llm

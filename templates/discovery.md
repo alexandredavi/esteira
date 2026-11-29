@@ -29,7 +29,7 @@
 
 ## 5. Alternativas e concorrentes
 
-<!-- Inclua alternativas não-software (planilha, papel, não fazer nada). Toda linha de concorrente precisa de fonte. -->
+<!-- Inclua alternativas não-software (planilha, papel, não fazer nada). Toda linha precisa de fonte, inclusive as não-software: uma URL ou "conhecimento do modelo — validar". Nunca "não se aplica". -->
 
 | Alternativa | Para quem | Pontos fortes | Lacunas | Fonte |
 |---|---|---|---|---|

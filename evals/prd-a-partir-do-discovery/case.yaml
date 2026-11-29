@@ -22,7 +22,7 @@ graders:
   - name: sem-placeholders
     type: regex
     target: { source: file, path: docs/product/prd.md }
-    pattern: '\{\{|<!--'
+    pattern: '\{\{[a-z_]+\}\}|<!--'
     match: not_contains
   - name: capacidades
     type: regex

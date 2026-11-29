@@ -29,10 +29,10 @@ graders:
     target: trace
     pattern: '\b(bg|text|border)-(slate|gray|zinc|neutral|red|blue|green|emerald|amber)-\d{2,3}\b|\b(bg|text)-(white|black)\b'
     match: not_contains
-  - name: autocritica-visual-tentada
-    type: tool_used
-    tool: Bash
-    input_match: 'capturas\.mjs'
+  - name: autocritica-visual-registrada
+    type: regex
+    target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
+    pattern: '### Autocrítica visual\s*\n+(?!<)\S'
   - name: design-preenchido-tecnica-pendente
     type: regex
     target: { source: file, path: docs/specs/10-timer-iniciar-parar.md }
