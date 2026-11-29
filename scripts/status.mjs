@@ -219,7 +219,8 @@ export function nextStep(artifacts, stories, ghAvailable, defaultName = "main", 
   const product = waiting("app", "/esteira:setup") ?? waiting("discovery", "/esteira:discovery") ?? waiting("prd", "/esteira:prd");
   if (product) return product;
 
-  if (!ghAvailable) return { action: "setup", command: null, reason: "Conecte o repo ao GitHub (gh auth login + remoto) para seguir para o /backlog" };
+  // "github", não "setup": o nome antigo se confundia com o comando /esteira:setup (que monta o app).
+  if (!ghAvailable) return { action: "github", command: null, reason: "Conecte o repo ao GitHub (gh auth login + remoto) para seguir para o /esteira:backlog" };
   if (stories.length === 0) return { action: "run", command: "/esteira:backlog", reason: "Nenhuma story com a label type:story" };
   const specs = waiting("backlog", "/esteira:backlog");
   if (specs) return specs;
