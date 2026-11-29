@@ -2,7 +2,7 @@
 name: prototipo
 description: Etapa de protótipo da esteira. Para uma ou mais stories do backlog, constrói telas navegáveis no próprio app (Next.js + componentes e tokens do Design System), com dados mock e os estados vazio/carregando/erro, mapeia cada critério de aceite para onde ele aparece, faz a autocrítica visual com capturas de tela contra o guia anti-genérico, preenche a seção Design da spec e abre o PR de gate (o merge aplica design:approved). Use quando a pessoa disser "/esteira:prototipo", "prototipar a story #N", "fazer as telas", ou quando o /esteira:status indicar esta etapa.
 argument-hint: "[número(s) da(s) story(ies) — padrão: a próxima do backlog]"
-allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) Bash(npx shadcn@4.23.1 add *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) PowerShell(npx shadcn@4.23.1 add *) Bash(git rm *) PowerShell(git rm *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs *) Read Write Edit Glob Grep AskUserQuestion Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *)
+allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) Bash(npx shadcn@4.23.1 add *) Bash(npx shadcn@4.23.1 view *) Bash(npx shadcn@4.23.1 search *) Bash(npx shadcn@4.23.1 info *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) PowerShell(npx shadcn@4.23.1 add *) PowerShell(npx shadcn@4.23.1 view *) PowerShell(npx shadcn@4.23.1 search *) PowerShell(npx shadcn@4.23.1 info *) Bash(git rm *) PowerShell(git rm *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/capturas.mjs *) Read Write Edit Glob Grep AskUserQuestion Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *)
 ---
 
 # /esteira:prototipo
@@ -46,9 +46,20 @@ Antes de escrever código, monte e mostre:
 - **Estados**: `padrao`, `vazio`, `carregando` e `erro`, escolhidos pela URL com `?estado=<nome>`, para a pessoa revisora ver cada um no preview. Estado que **não se aplica** à tela (ex.: vazio numa página de texto fixo; carregando e erro numa página estática) fica fora, com o motivo na tabela de Estados da spec. Não invente um estado só para cumprir a lista.
 - **Ação principal**: a única coisa que cada tela pede primeiro (G8). O resto é secundário.
 - **Assinatura**: onde o elemento de assinatura do DS aparece nestas telas, se fizer sentido.
-- **Componentes**: os do DS que vai usar e os que faltam. Para os que faltam do catálogo do shadcn, use `npx shadcn@4.23.1 add <nome> -y`. Componente próprio só se nenhuma combinação servir, e isso precisa ser justificado.
+- **Componentes**: os do DS que vai usar e os que faltam. Para os que faltam do catálogo do shadcn, use `npx shadcn@4.23.1 add <nome> -y`. Componente próprio só se nenhuma combinação servir, e isso precisa ser justificado. Consulte o shadcn em vez de supor (veja "Consultar o shadcn", abaixo).
 
 Interativo: confirme o plano numa rodada rápida (AskUserQuestion). Sem como perguntar: siga.
+
+### Consultar o shadcn
+
+Componente **já instalado**: a API é o código em `src/components/ui/<nome>.tsx`. Leia com **Read**, que é o que vale. Para o resto, use a versão fixada da CLI, que responde no estilo do projeto:
+
+- `npx shadcn@4.23.1 info --json` → a base do projeto e os componentes já instalados.
+- `npx shadcn@4.23.1 search @shadcn -q <termo> --json` → acha um componente no catálogo antes de decidir criar um próprio.
+- `npx shadcn@4.23.1 view <nome>` → o código de um componente **ainda não instalado**, antes do `add`.
+- `npx shadcn@4.23.1 view <nome>-example` → exemplos de uso. A saída é longa: use só quando a API não bastar.
+
+Rode um comando por vez, com a ferramenta Bash e timeout de 120000 ms. Na primeira vez, o `npx` baixa o pacote. Sem rede ou com o comando negado, siga com o código instalado e diga o que não pôde consultar.
 
 ## 2. Construir
 
