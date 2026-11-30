@@ -148,7 +148,7 @@ Responda curto:
 - Tabelas novas e alteradas, regras de negócio e server actions
 - Decisões relevantes e os padrões novos ou trocados em `docs/arquitetura.md`
 - A verificação automática: "passou em tudo o que a máquina confere" ou os itens reprovados
-- Link do PR e: "**Revise e mergeie o PR. O merge é o gate**, e a story fica `ready-for-dev`. Para um parecer da IA sobre o que pede julgamento, rode `/fsf:review <PR>` numa sessão nova antes de decidir. Depois do merge, rode `/fsf:dev <n>`." Com o Mr. Whiz instalado (`Mr. Whiz: true` no status), troque as duas últimas frases por: "O Mr. Whiz dá o parecer no PR e, depois do seu merge, roda o dev sozinho."
+- Link do PR e: "**Revise e mergeie o PR. O merge é o gate**, e a story fica `ready-for-dev`. Para um parecer da IA sobre o que pede julgamento, rode `/fsf:review <PR>` numa sessão nova antes de decidir. Depois do merge, rode `/fsf:dev <n>`." Com o Mr. Whiz instalado (`whiz: true` no status), troque as duas últimas frases por: "O Mr. Whiz dá o parecer no PR e, depois do seu merge, roda o dev sozinho."
 - No Mr. Whiz (`rodandoNoWhiz: true`): liste as escolhas marcadas `(escolha do Mr. Whiz)` e termine com "O parecer vem a seguir, no mesmo job. **O merge do PR da spec é da pessoa**: o Mr. Whiz nunca o mergeia."
 
 Não rode a próxima etapa.

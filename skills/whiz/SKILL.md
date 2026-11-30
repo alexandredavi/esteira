@@ -72,7 +72,7 @@ Instala `.github/workflows/fsf-whiz.yml`. O `fsf-gates.yml` e o `ci.yml` do `/fs
 Se `changed` não estiver vazio, abra o gate:
 
 ```
-node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs --stage Mr. Whiz --branch chore/whiz --allow-missing --title "chore(Mr. Whiz): Mr. Whiz no GitHub Actions" --paths .github/workflows --summary "<resumo sem aspas duplas, crases nem $>"
+node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs --stage whiz --branch chore/whiz --allow-missing --title "chore(whiz): Mr. Whiz no GitHub Actions" --paths .github/workflows --summary "<resumo sem aspas duplas, crases nem $>"
 ```
 
 **Auto-fix:** com `opened: true`, leia `${CLAUDE_PLUGIN_ROOT}/instrucoes/auto-fix.md` com a ferramenta **Read** e siga: ele liga o Auto-fix do app desktop do Claude Code neste PR (fora do app, só uma linha avisando que não está disponível) e diz o que fazer quando o app avisar de CI vermelho ou comentário.
