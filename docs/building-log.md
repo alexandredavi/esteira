@@ -668,3 +668,13 @@ Até aqui só o dryrun foi montado com versões anteriores do plugin, então o c
 **O que mudou (versão 0.7.1):** o `gate.mjs` aceita em `--paths` um caminho que saiu do disco quando o git o conhece (no HEAD ou no index) e commita a remoção: `git add -A` para os que estão no disco, `git rm --cached` para os removidos (inclusive os que já saíram do index com `git rm`). Na revisão de um gate aberto a partir de outro branch, a remoção é refeita depois da troca de branch. Com `--allow-missing` (dev, testes, deploy), um caminho removido também fica na lista. Caminho que nunca foi rastreado continua sendo erro. A migração saiu na 0.7.0, mas a correção vale para qualquer etapa que apaga arquivo (o dev e os testes usam `git rm`).
 
 **Prova:** `gate.test.mjs`, 4 testes "caminho removido" (remoção no commit e no push, pasta inteira removida e remoção já no stage, caminho nunca rastreado e `--allow-missing`, revisão a partir da main sem stash).
+
+## 2026-11-30 — Mr. Whiz — o workflow fsf-whiz.yml não era válido
+
+**O que deu errado:** depois do merge da migração no dryrun (PR 66), o GitHub marcou o `fsf-whiz.yml` como "workflow file issue" em todo push, e o Mr. Whiz não rodava. A troca de nome (piloto → Mr. Whiz) tinha virado o id do job `piloto:` em `Mr. Whiz:`, e o GitHub não aceita espaço nem ponto num id de job. A mesma troca quebrou mais dois lugares: o `/fsf:whiz` abria o gate com `--stage Mr. Whiz` (o stage virava "Mr." e o marcador não casava com o `fsf-gates`), e o `/fsf:spec` procurava `Mr. Whiz: true` no status, cuja chave é `whiz`.
+
+**O que mudou (versão 0.7.2):** o id do job é `whiz`, o gate do Mr. Whiz usa `--stage whiz` (com o checklist `templates/gates/whiz.md`) e a spec procura `whiz: true`.
+
+**Prova:** `workflows.test.mjs`: todo id de job dos templates de workflow é válido, e todo `--stage` dos comandos de gate das skills é uma palavra que o `fsf-gates` reconhece e tem checklist. Os dois testes falham com os arquivos antigos.
+
+**Limite:** o `ensure` só cria workflow que falta, então um produto já montado com o `fsf-whiz.yml` quebrado precisa trocar a linha à mão (no dryrun, foi um PR próprio).

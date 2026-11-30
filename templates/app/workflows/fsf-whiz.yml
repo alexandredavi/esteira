@@ -74,7 +74,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  Mr. Whiz:
+  whiz:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.label.name == 'ready-for-dev' && contains(github.event.issue.labels.*.name, 'type:story'))
