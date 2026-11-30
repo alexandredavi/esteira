@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openGate, gateMarker, parseGateMarker, buildBody } from "./gate.mjs";
@@ -340,4 +340,75 @@ test("retro 2026-11-29 (2): main local à frente de origin (commit não empurrad
   const r = openGate({ cwd: dir, stage: "discovery", branch: "docs/discovery", title: "docs(discovery): x", paths: path, stories: "" });
   assert.equal(r.ok, true, r.error);
   assert.equal(sh(dir, "merge-base", "--is-ancestor", "main", "HEAD"), "");
+});
+
+// Caminho removido do disco em --paths (visto na migração esteira → fsf da 0.6.0): o gate commita a remoção.
+function comArquivoRastreado(dir, path = ".github/workflows/esteira-gates.yml") {
+  mkdirSync(join(dir, path, ".."), { recursive: true });
+  writeFileSync(join(dir, path), "name: velho\n");
+  sh(dir, "add", "-A");
+  sh(dir, "commit", "-q", "-m", "produto antigo");
+  if (sh(dir, "remote") !== "") sh(dir, "push", "-q", "origin", "main");
+  return path;
+}
+
+test("caminho removido: caminho removido do disco entra no commit como remoção", () => {
+  const { dir, bare } = productRepo();
+  const velho = comArquivoRastreado(dir);
+  rmSync(join(dir, velho));
+  const novo = writeArtifact(dir, ".github/workflows/fsf-gates.yml");
+  const r = openGate({ cwd: dir, stage: "setup", branch: "chore/fsf", title: "chore: migra", paths: `${novo},${velho}` });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.committed, true);
+  assert.deepEqual(r.paths, [novo, velho]);
+  const mudou = sh(dir, "show", "--name-status", "--format=", "HEAD").split("\n").sort();
+  assert.deepEqual(mudou, [`A\t${novo}`, `D\t${velho}`]);
+  assert.equal(sh(dir, "status", "--porcelain"), "");
+  const remoto = execFileSync("git", ["ls-tree", "-r", "--name-only", "chore/fsf"], { cwd: bare, encoding: "utf8" });
+  assert.doesNotMatch(remoto, /esteira-gates/, "a remoção foi empurrada");
+  assert.match(remoto, /fsf-gates/);
+});
+
+test("caminho removido: pasta inteira removida (scripts/esteira) e remoção já no stage (git rm)", () => {
+  const { dir } = productRepo({ remote: false });
+  comArquivoRastreado(dir, "scripts/esteira/migrate.mjs");
+  const outro = comArquivoRastreado(dir, "eslint-rules/esteira-ds.mjs");
+  rmSync(join(dir, "scripts/esteira"), { recursive: true });
+  sh(dir, "rm", "-q", outro);
+  const novo = writeArtifact(dir, "scripts/fsf/migrate.mjs");
+  const r = openGate({ cwd: dir, stage: "setup", branch: "chore/fsf", title: "t", paths: `${novo},scripts/esteira,${outro}` });
+  assert.equal(r.ok, true, r.error);
+  const mudou = sh(dir, "show", "--name-status", "--format=", "HEAD").split("\n").sort();
+  assert.deepEqual(mudou, [`A\t${novo}`, `D\t${outro}`, "D\tscripts/esteira/migrate.mjs"]);
+});
+
+test("caminho removido: caminho que nunca foi rastreado continua sendo erro; --allow-missing mantém o removido", () => {
+  const { dir } = productRepo({ remote: false });
+  const velho = comArquivoRastreado(dir);
+  rmSync(join(dir, velho));
+  const r = openGate({ cwd: dir, stage: "setup", branch: "chore/fsf", title: "t", paths: `${velho},nunca-existiu.md` });
+  assert.equal(r.ok, false);
+  assert.match(r.error, /não encontrados: nunca-existiu\.md$/);
+  const ok = openGate({ cwd: dir, stage: "setup", branch: "chore/fsf", title: "t", paths: `${velho},nunca-existiu.md`, "allow-missing": true });
+  assert.equal(ok.ok, true, ok.error);
+  assert.deepEqual(ok.paths, [velho]);
+  assert.equal(sh(dir, "show", "--name-status", "--format=", "HEAD"), `D\t${velho}`);
+});
+
+test("caminho removido: revisar o gate a partir da main mantém a remoção e não deixa stash", () => {
+  const { dir } = productRepo({ remote: false });
+  const velho = comArquivoRastreado(dir);
+  const novo = writeArtifact(dir, ".github/workflows/fsf-gates.yml");
+  openGate({ cwd: dir, stage: "setup", branch: "chore/fsf", title: "v1", paths: novo });
+  sh(dir, "switch", "-q", "main");
+  rmSync(join(dir, velho));
+  mkdirSync(join(dir, ".github/workflows"), { recursive: true });
+  writeFileSync(join(dir, novo), "name: v2\n");
+  const r = openGate({ cwd: dir, stage: "setup", branch: "chore/fsf", title: "v2", paths: `${novo},${velho}` });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(sh(dir, "branch", "--show-current"), "chore/fsf");
+  assert.equal(existsSync(join(dir, velho)), false);
+  assert.equal(readFileSync(join(dir, novo), "utf8"), "name: v2\n");
+  assert.equal(sh(dir, "show", "--name-status", "--format=", "HEAD").split("\n").sort().join(","), `D\t${velho},M\t${novo}`);
+  assert.equal(sh(dir, "stash", "list"), "");
 });

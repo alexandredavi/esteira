@@ -660,3 +660,11 @@ Até aqui só o dryrun foi montado com versões anteriores do plugin, então o c
 - Skills: saíram os ramos de spec sem `status` (anterior à F3), `docs/arquitetura.md` ausente, `migracoes` não instalado e Mr. Whiz anterior à v7/v9.
 
 **Limite:** o dryrun, montado com os nomes antigos, não é mais migrado pelo plugin: os arquivos dele precisam ser trocados à mão (ou o produto recriado).
+
+## 2026-11-29 — Migração no dryrun — o gate não aceitava arquivo removido
+
+**O que deu errado:** no `esteira-dryrun`, o `/fsf:setup` (0.6.0) migrou tudo (29 arquivos alterados, 7 removidos, lint e typecheck passando) e parou no gate: `Arquivos não encontrados: .github/workflows/esteira-gates.yml, …`. O `migrar.mjs` devolve em `paths` os arquivos que apagou, e o `gate.mjs` exigia que todo caminho existisse no disco. Tirar os removidos da lista não servia: os workflows `esteira-*` ficariam vivos no main, ao lado dos `fsf-*`.
+
+**O que mudou (versão 0.7.1):** o `gate.mjs` aceita em `--paths` um caminho que saiu do disco quando o git o conhece (no HEAD ou no index) e commita a remoção: `git add -A` para os que estão no disco, `git rm --cached` para os removidos (inclusive os que já saíram do index com `git rm`). Na revisão de um gate aberto a partir de outro branch, a remoção é refeita depois da troca de branch. Com `--allow-missing` (dev, testes, deploy), um caminho removido também fica na lista. Caminho que nunca foi rastreado continua sendo erro. A migração saiu na 0.7.0, mas a correção vale para qualquer etapa que apaga arquivo (o dev e os testes usam `git rm`).
+
+**Prova:** `gate.test.mjs`, 4 testes "caminho removido" (remoção no commit e no push, pasta inteira removida e remoção já no stage, caminho nunca rastreado e `--allow-missing`, revisão a partir da main sem stash).
