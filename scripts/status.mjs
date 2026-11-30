@@ -10,7 +10,6 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseGateMarker } from "./gate.mjs";
-import { temLegado } from "./migrar.mjs";
 
 // Etapa do PR de gate aberto → estágio da story enquanto o PR não é mergeado.
 const GATE_REVIEW_STAGE = { prototipo: "design-review", spec: "spec-review" };
@@ -72,7 +71,6 @@ export function readSpecFrontmatter(text) {
     if (raw == null) return null;
     return raw.replace(/\s+#.*$/, "").trim().replace(/^(["'])(.*)\1$/, "$2").trim() || null;
   };
-  // status ausente (specs anteriores à F3) = null: quem lê usa o estágio da story pelas labels.
   return { issue: field("issue") ? Number(field("issue")) : null, slug: field("slug"), status: field("status") };
 }
 
@@ -150,13 +148,13 @@ function linkedIssues(pr) {
 // Identidade git do Mr. Whiz (fsf-whiz.yml): um commit dela no PR = o PR veio do Mr. Whiz, que revisa no fim do job.
 export const WHIZ_EMAIL = "fsf-whiz@users.noreply.github.com";
 // PRs abertos antes do nome Mr. Whiz trazem a identidade antiga do piloto.
-export const WHIZ_EMAIL_ANTIGO = "esteira-piloto@users.noreply.github.com";
+
 
 // Veredito do /fsf:review para o commit atual do PR: <!-- fsf:review sha=<commit> bloqueia=<sim|nao> -->.
 // Vale o review mais recente com o marcador do headRefOid; null = esse commit ainda não foi revisado.
 export function reviewVerdict(pr) {
   if (!pr?.headRefOid) return null;
-  const re = /<!-- (?:fsf|esteira):review sha=([0-9a-f]{7,40}) bloqueia=(sim|nao) -->/;
+  const re = /<!-- fsf:review sha=([0-9a-f]{7,40}) bloqueia=(sim|nao) -->/;
   const reviews = [...(pr.reviews ?? [])].sort((a, b) => String(a.submittedAt ?? "").localeCompare(String(b.submittedAt ?? "")));
   let verdict = null;
   for (const r of reviews) {
@@ -166,7 +164,7 @@ export function reviewVerdict(pr) {
   return verdict;
 }
 
-const fromWhiz = (pr) => (pr.commits ?? []).some((c) => (c.authors ?? []).some((a) => (a.email ?? "").toLowerCase() === WHIZ_EMAIL || (a.email ?? "").toLowerCase() === WHIZ_EMAIL_ANTIGO));
+const fromWhiz = (pr) => (pr.commits ?? []).some((c) => (c.authors ?? []).some((a) => (a.email ?? "").toLowerCase() === WHIZ_EMAIL));
 
 function pendingStagePr(prs, path) {
   return prs.find((pr) => (pr.files ?? []).some((f) => (f.path ?? f) === path || (f.path ?? f).startsWith(path)));
@@ -222,14 +220,11 @@ export function collect(cwd) {
   // Merge automático do PR da story (Mr. Whiz v8): variável do repo FSF_AUTOMERGE=dev.
   const vars = gh.available ? gh.variables ?? [] : [];
   const automerge = whiz && vars.some((v) => v.name === "FSF_AUTOMERGE" && String(v.value).trim() === "dev");
-  // Spec pelo Mr. Whiz (v9): o fsf-gates dispara a etapa spec quando o protótipo é aprovado. Desliga com a variável
-  // FSF_WHIZ_SPEC=manual; um Mr. Whiz anterior à v9 (sem o passo da spec) também não a roda.
-  const whizSpec = whiz && (readAt(cwd, def.ref, ".github/workflows/fsf-whiz.yml") ?? "").includes("prompt: \"/fsf:spec ")
-    && !vars.some((v) => v.name === "FSF_WHIZ_SPEC" && String(v.value).trim() === "manual");
+  // Spec pelo Mr. Whiz: o fsf-gates dispara a etapa spec quando o protótipo é aprovado. Desliga com a variável
+  // FSF_WHIZ_SPEC=manual.
+  const whizSpec = whiz && !vars.some((v) => v.name === "FSF_WHIZ_SPEC" && String(v.value).trim() === "manual");
   // Esta execução é o próprio Mr. Whiz (GitHub Actions): ninguém responde, e a etapa segue sem esperar por ele.
   const rodandoNoWhiz = process.env.GITHUB_WORKFLOW === "fsf-whiz";
-  // Produto montado quando o plugin se chamava "esteira": a migração vem antes de qualquer etapa.
-  const legado = existsSync(join(cwd, "package.json")) && temLegado(cwd);
 
   const count = (stage) => stories.filter((s) => s.stage === stage).length;
   const summary = {
@@ -247,22 +242,7 @@ export function collect(cwd) {
   return {
     cwd, defaultBranch: def.name, comparedTo: def.ref, fetched: def.fetched,
     github: gh.available ? "ok" : gh.reason, artifacts, summary, stories, specs: listSpecs(cwd, def.ref), whiz, automerge, whizSpec, rodandoNoWhiz,
-    checagens: checagensInstaladas(cwd),
-    legado,
-    next: legado
-      ? { action: "run", command: "/fsf:setup", reason: "O app foi montado quando o plugin se chamava esteira: rode /fsf:setup para migrar os arquivos, comandos e variáveis para fsf antes de seguir." }
-      : nextStep(artifacts, stories, gh.available, def.name, { whiz: whiz && !rodandoNoWhiz, automerge, whizSpec: whizSpec && !rodandoNoWhiz }),
-  };
-}
-
-// Checagens da fábrica que o CI do produto já faz (produtos antigos as ganham no próximo /fsf:dev, pelo ensure).
-// A spec usa isso para não escrever "O CI barra" no docs/arquitetura.md sobre algo que ainda não está instalado.
-export function checagensInstaladas(cwd) {
-  const ler = (rel) => (existsSync(join(cwd, rel)) ? readFileSync(join(cwd, rel), "utf8") : null);
-  return {
-    camadas: ler("eslint-rules/fsf-arch.mjs") !== null && /fsf-arch/.test(ler("eslint.config.mjs") ?? ""),
-    migracoes: ler("scripts/fsf/migracoes.mjs") !== null,
-    regras: /\bparseRegras\b/.test(ler("scripts/fsf/traceability.mjs") ?? ""),
+    next: nextStep(artifacts, stories, gh.available, def.name, { whiz: whiz && !rodandoNoWhiz, automerge, whizSpec: whizSpec && !rodandoNoWhiz }),
   };
 }
 

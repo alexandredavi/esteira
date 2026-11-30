@@ -32,7 +32,6 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .
   - `design` → protótipo aprovado: siga.
   - `backlog` → falta o protótipo. Diga para rodar `/fsf:prototipo <n>` e pare.
   - `spec`, `dev` ou `done` → esta etapa já passou. Diga isso e pare.
-  - `status` ausente (`null`, spec anterior à fábrica F3) → use o estágio da story em `stories[]`: `design-approved` vale como `design`.
 - Se a story estiver em `spec-review` em `stories[]` → já há PR aberto. Para revisar: `node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs . --to docs/spec-<n>-<slug>`, ajuste e rode o passo 4 de novo.
 
 ### Sem como perguntar (o Mr. Whiz)
@@ -50,8 +49,7 @@ Leia com a ferramenta **Read**:
 - `docs/product/prd.md` (regras de negócio da capacidade).
 - O código do protótipo citado na seção Design: rotas, `src/lib/types/*` e `src/lib/mocks/*`.
 - `src/db/schema.ts`, se já existir, e a seção Técnica das outras specs com status `spec`, `dev` ou `done`, para manter o modelo de dados coerente entre stories.
-- `docs/arquitetura.md`: as camadas e os **padrões em vigor** no código (formato de resultado do domínio, como a action avisa a tela, de onde vêm os tipos, como a tela mostra erro). Se não existir (produto anterior a ele), crie-o com a ferramenta Write a partir de `${CLAUDE_PLUGIN_ROOT}/templates/arquitetura.md` e preencha "Padrões desta aplicação" com o que o código e as "Notas de implementação" das specs já mostram. O template diz o que o lint e o CI barram; confira no `checagens` do `status.mjs` do passo 0 e **não afirme o que o produto ainda não faz**: com `camadas: false`, troque "(impostas pelo lint: `fsf-arch/camadas`)" por "(o lint `fsf-arch/camadas` chega no próximo `/fsf:dev`)"; com `migracoes: false` ou `regras: false`, troque o "O CI barra (…)" da linha correspondente por "O CI passa a barrar no próximo `/fsf:dev` (…)". O `ensure` do dev instala essas checagens.
-- `AGENTS.md` (regras da versão do Next instalada).
+- `docs/arquitetura.md`: as camadas e os **padrões em vigor** no código (formato de resultado do domínio, como a action avisa a tela, de onde vêm os tipos, como a tela mostra erro).- `AGENTS.md` (regras da versão do Next instalada).
 
 ## 1. Desenhar
 

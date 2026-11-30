@@ -32,7 +32,6 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .
   - `spec` → spec técnica aprovada: siga.
   - `backlog` ou `design` → falta etapa anterior. Diga qual (`/fsf:prototipo` ou `/fsf:spec`) e pare.
   - `dev` ou `done` → já implementada. Diga isso e pare.
-  - `status` ausente (`null`, spec anterior à fábrica F3) → use o estágio da story em `stories[]`: `ready-for-dev` vale como `spec`.
 - Story em `in-review` em `stories[]` → o PR de dev já existe. Para continuar nele: `node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs . --to feat/<n>-<slug>`.
 
 Leia com a ferramenta **Read**: a spec inteira (Produto, Design e **Técnica**), `AGENTS.md`, `docs/arquitetura.md` (as camadas e os padrões em vigor), o código do protótipo citado na seção Design, `src/db/schema.ts` e `src/lib/domain/` (o que já existe), e `docs/design/README.md`. Antes de criar uma action, um `error.tsx` ou uma função de domínio, abra um que já exista no produto e siga o mesmo jeito.
@@ -46,7 +45,7 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs db
 node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs tests
 ```
 
-O `db` só é necessário se a Técnica tiver modelo de dados. O `tests` vale sempre, porque instala Vitest, Playwright, a rastreabilidade, a checagem de migrações e a regra de lint das camadas (`eslint-rules/fsf-arch.mjs`). Os dois são idempotentes. Guarde os `paths` que eles devolvem: vão para o PR. `notes` não vazias → mostre no final.
+O `db` só é necessário se a Técnica tiver modelo de dados. O `tests` vale sempre, porque instala Vitest, Playwright, a rastreabilidade e a checagem de migrações. Os dois são idempotentes. Guarde os `paths` que eles devolvem: vão para o PR. `notes` não vazias → mostre no final.
 
 ## 2. Implementar, nesta ordem
 

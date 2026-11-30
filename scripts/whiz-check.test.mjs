@@ -102,13 +102,3 @@ test("spec pelo Mr. Whiz: ligada por padrão; FSF_WHIZ_SPEC=manual desliga (só 
   assert.equal(r.allOk, true);
   assert.match(r.checks.find((c) => c.id === "spec-automatica").atual, /desligada/);
 });
-
-test("secret e variável com o nome antigo (esteira): o check manda recriar com o nome novo", () => {
-  secrets("ANTHROPIC_API_KEY", "ESTEIRA_PILOTO_TOKEN");
-  process.env.FSF_FAKE_GH_VARIABLES = JSON.stringify([{ name: "ESTEIRA_AUTOMERGE", value: "dev" }]);
-  process.env.FSF_FAKE_GH_API = JSON.stringify({ "repos/{owner}/{repo}/rules/branches/main": [] });
-  const c = whizCheck({ cwd: "." }).checks.find((x) => x.id === "nomes-antigos");
-  assert.equal(c.ok, false);
-  assert.match(c.comoCorrigir, /ESTEIRA_PILOTO_TOKEN → FSF_WHIZ_TOKEN/);
-  assert.match(c.comoCorrigir, /ESTEIRA_AUTOMERGE → FSF_AUTOMERGE/);
-});

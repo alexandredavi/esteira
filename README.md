@@ -17,14 +17,6 @@ Na linha de produção trabalha o **Mr. Whiz**, o piloto automático: depois que
 
 Os comandos ficam sob o namespace do plugin: `/fsf:status`, `/fsf:discovery` etc.
 
-### Vindo da esteira
-
-O plugin se chamava **esteira** (`/esteira:*`), e o Mr. Whiz era o **piloto** (`/esteira:piloto`). Para trocar:
-
-1. Troque o plugin: `/plugin uninstall esteira@esteira`, `/plugin marketplace remove esteira`, `/plugin marketplace add alexandredavi/fantastic-software-factory` e `/plugin install fsf@fsf`. Reinicie a sessão.
-2. Em cada produto, rode `/fsf:setup`: ele migra workflows, scripts, regras de lint e a pasta `.esteira/` para os nomes novos e abre um PR.
-3. Renomeie à mão, no GitHub Actions, `ESTEIRA_PILOTO_TOKEN` → `FSF_WHIZ_TOKEN`, `ESTEIRA_AUTOMERGE` → `FSF_AUTOMERGE` e `ESTEIRA_PILOTO_SPEC` → `FSF_WHIZ_SPEC`, e na Vercel `ESTEIRA_MIGRATE` → `FSF_MIGRATE`. O `/fsf:whiz` aponta o que ainda tiver o nome antigo.
-
 ## Etapas
 
 | Comando | O que faz | Artefato |

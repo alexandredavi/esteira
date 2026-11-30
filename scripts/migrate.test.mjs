@@ -39,7 +39,3 @@ test("revisão F4: a migração usa o driver com transação e um advisory lock"
   assert.match(src, /pg_advisory_lock/);
   assert.match(src, /pg_advisory_unlock/);
 });
-
-test("ESTEIRA_MIGRATE=1, o nome antigo, continua migrando (produto migrado antes de renomear na Vercel)", () => {
-  assert.equal(shouldMigrate({ DATABASE_URL: "postgres://x", ESTEIRA_MIGRATE: "1" }, repo()).run, true);
-});
