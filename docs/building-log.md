@@ -648,10 +648,23 @@ O `whiz-check` aponta secret ou variável do Actions com o nome antigo.
 
 **Limite:** secrets e variáveis do GitHub e da Vercel não são renomeados por script: o secret não pode ser lido. Até ser migrado, um produto continua com o workflow antigo, que instala `esteira@esteira`, e esse plugin não existe mais no marketplace: o piloto antigo falha até alguém rodar o `/fsf:setup`. O repositório do plugin no GitHub virou `alexandredavi/fantastic-software-factory` (o GitHub redireciona o endereço antigo, inclusive o `plugin_marketplaces` dos workflows antigos).
 
+## 2026-11-29 — Sem migração de produtos antigos
+
+Até aqui só o dryrun foi montado com versões anteriores do plugin, então o caminho de atualização de produto antigo saiu (versão 0.7.0). As migrações de banco (`migrate.mjs` no build e `migracoes.mjs` no CI) continuam.
+
+- Saíram `templates/app/workflows/legacy/`, `templates/app/fsf/legacy/` e `templates/app/eslint-rules/legacy/`, e o `scripts/migrar.mjs` (esteira → fsf) com o passo de migração do `/fsf:setup` e a seção "Vindo da esteira" do README.
+- `ensure.mjs`: `upgradeWorkflow`/`upgradeCi`/`upgradeGates`/`upgradeScript`/`upgradeTraceability` viraram `installWorkflow`, que só cria o que falta e nunca sobrescreve. Fica o aviso de plugin mais velho que o workflow do produto. O `ensure` não recusa mais produto "legado" e não instala mais a regra de camadas nem o `docs/arquitetura.md`: o `/fsf:setup` já instala os dois.
+- `status.mjs`: saíram `legado` e `checagens`; `whizSpec` não procura mais o passo da spec no workflow (todo Mr. Whiz instalado já tem a etapa spec). O PR do Mr. Whiz é reconhecido só pelo e-mail novo.
+- Nomes antigos no produto: saíram o marcador `esteira:gate`/`esteira:review`, a marca `-- esteira: destrutiva`, o `ESTEIRA_MIGRATE` e o aviso de secret/variável com o nome antigo no `whiz-check`. Fica a leitura das issues antigas do diário ("Diário da esteira"), que é histórico deste repo, não do produto.
+- `fsf-gates.yml`: saiu a checagem de Mr. Whiz anterior à v9.
+- Skills: saíram os ramos de spec sem `status` (anterior à F3), `docs/arquitetura.md` ausente, `migracoes` não instalado e Mr. Whiz anterior à v7/v9.
+
+**Limite:** o dryrun, montado com os nomes antigos, não é mais migrado pelo plugin: os arquivos dele precisam ser trocados à mão (ou o produto recriado).
+
 ## 2026-11-29 — Migração no dryrun — o gate não aceitava arquivo removido
 
 **O que deu errado:** no `esteira-dryrun`, o `/fsf:setup` (0.6.0) migrou tudo (29 arquivos alterados, 7 removidos, lint e typecheck passando) e parou no gate: `Arquivos não encontrados: .github/workflows/esteira-gates.yml, …`. O `migrar.mjs` devolve em `paths` os arquivos que apagou, e o `gate.mjs` exigia que todo caminho existisse no disco. Tirar os removidos da lista não servia: os workflows `esteira-*` ficariam vivos no main, ao lado dos `fsf-*`.
 
-**O que mudou (versão 0.6.1):** o `gate.mjs` aceita em `--paths` um caminho que saiu do disco quando o git o conhece (no HEAD ou no index) e commita a remoção: `git add -A` para os que estão no disco, `git rm --cached` para os removidos (inclusive os que já saíram do index com `git rm`). Na revisão de um gate aberto a partir de outro branch, a remoção é refeita depois da troca de branch. Com `--allow-missing` (dev, testes, deploy), um caminho removido também fica na lista. Caminho que nunca foi rastreado continua sendo erro.
+**O que mudou (versão 0.7.1):** o `gate.mjs` aceita em `--paths` um caminho que saiu do disco quando o git o conhece (no HEAD ou no index) e commita a remoção: `git add -A` para os que estão no disco, `git rm --cached` para os removidos (inclusive os que já saíram do index com `git rm`). Na revisão de um gate aberto a partir de outro branch, a remoção é refeita depois da troca de branch. Com `--allow-missing` (dev, testes, deploy), um caminho removido também fica na lista. Caminho que nunca foi rastreado continua sendo erro. A migração saiu na 0.7.0, mas a correção vale para qualquer etapa que apaga arquivo (o dev e os testes usam `git rm`).
 
-**Prova:** `gate.test.mjs`, 4 testes "migração 0.6.0" (remoção no commit e no push, pasta inteira removida e remoção já no stage, caminho nunca rastreado e `--allow-missing`, revisão a partir da main sem stash).
+**Prova:** `gate.test.mjs`, 4 testes "caminho removido" (remoção no commit e no push, pasta inteira removida e remoção já no stage, caminho nunca rastreado e `--allow-missing`, revisão a partir da main sem stash).

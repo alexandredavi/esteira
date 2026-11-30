@@ -40,7 +40,6 @@ test("marcador de gate ida e volta", () => {
   assert.equal(gateMarker("spec", [12, 13]), "<!-- fsf:gate stage=spec stories=12,13 -->");
   assert.deepEqual(parseGateMarker(`texto\n${gateMarker("spec", [12, 13])}`), { stage: "spec", stories: [12, 13] });
   assert.deepEqual(parseGateMarker(gateMarker("discovery", [])), { stage: "discovery", stories: [] });
-  assert.deepEqual(parseGateMarker("<!-- esteira:gate stage=spec stories=7 -->"), { stage: "spec", stories: [7] }, "PR aberto antes do nome novo");
   assert.equal(parseGateMarker("sem marcador"), null);
 });
 
@@ -343,7 +342,7 @@ test("retro 2026-11-29 (2): main local à frente de origin (commit não empurrad
   assert.equal(sh(dir, "merge-base", "--is-ancestor", "main", "HEAD"), "");
 });
 
-// Migração esteira → fsf (0.6.0): o migrar.mjs apaga os arquivos esteira-* e devolve os caminhos deles em paths.
+// Caminho removido do disco em --paths (visto na migração esteira → fsf da 0.6.0): o gate commita a remoção.
 function comArquivoRastreado(dir, path = ".github/workflows/esteira-gates.yml") {
   mkdirSync(join(dir, path, ".."), { recursive: true });
   writeFileSync(join(dir, path), "name: velho\n");
@@ -353,7 +352,7 @@ function comArquivoRastreado(dir, path = ".github/workflows/esteira-gates.yml") 
   return path;
 }
 
-test("migração 0.6.0: caminho removido do disco entra no commit como remoção", () => {
+test("caminho removido: caminho removido do disco entra no commit como remoção", () => {
   const { dir, bare } = productRepo();
   const velho = comArquivoRastreado(dir);
   rmSync(join(dir, velho));
@@ -370,7 +369,7 @@ test("migração 0.6.0: caminho removido do disco entra no commit como remoção
   assert.match(remoto, /fsf-gates/);
 });
 
-test("migração 0.6.0: pasta inteira removida (scripts/esteira) e remoção já no stage (git rm)", () => {
+test("caminho removido: pasta inteira removida (scripts/esteira) e remoção já no stage (git rm)", () => {
   const { dir } = productRepo({ remote: false });
   comArquivoRastreado(dir, "scripts/esteira/migrate.mjs");
   const outro = comArquivoRastreado(dir, "eslint-rules/esteira-ds.mjs");
@@ -383,7 +382,7 @@ test("migração 0.6.0: pasta inteira removida (scripts/esteira) e remoção já
   assert.deepEqual(mudou, [`A\t${novo}`, `D\t${outro}`, "D\tscripts/esteira/migrate.mjs"]);
 });
 
-test("migração 0.6.0: caminho que nunca foi rastreado continua sendo erro; --allow-missing mantém o removido", () => {
+test("caminho removido: caminho que nunca foi rastreado continua sendo erro; --allow-missing mantém o removido", () => {
   const { dir } = productRepo({ remote: false });
   const velho = comArquivoRastreado(dir);
   rmSync(join(dir, velho));
@@ -396,7 +395,7 @@ test("migração 0.6.0: caminho que nunca foi rastreado continua sendo erro; --a
   assert.equal(sh(dir, "show", "--name-status", "--format=", "HEAD"), `D\t${velho}`);
 });
 
-test("migração 0.6.0: revisar o gate a partir da main mantém a remoção e não deixa stash", () => {
+test("caminho removido: revisar o gate a partir da main mantém a remoção e não deixa stash", () => {
   const { dir } = productRepo({ remote: false });
   const velho = comArquivoRastreado(dir);
   const novo = writeArtifact(dir, ".github/workflows/fsf-gates.yml");

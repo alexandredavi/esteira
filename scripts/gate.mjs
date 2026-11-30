@@ -51,7 +51,7 @@ export function gateMarker(stage, stories) {
 }
 
 export function parseGateMarker(body) {
-  const m = /<!-- (?:fsf|esteira):gate stage=([\w-]+)(?: stories=([\d,]+))? -->/.exec(body ?? "");
+  const m = /<!-- fsf:gate stage=([\w-]+)(?: stories=([\d,]+))? -->/.exec(body ?? "");
   if (!m) return null;
   return { stage: m[1], stories: m[2] ? m[2].split(",").map(Number) : [] };
 }

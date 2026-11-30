@@ -31,7 +31,7 @@ Pare aqui.
 
 ## `<número> spec` — escrever a spec no Actions
 
-Para quando o Mr. Whiz não rodou a spec sozinho (merge do protótipo antes do Mr. Whiz v9, `FSF_WHIZ_SPEC=manual`, ou uma falha).
+Para quando o Mr. Whiz não rodou a spec sozinho (`FSF_WHIZ_SPEC=manual` ou uma falha).
 
 1. `node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .`: a story precisa estar `design-approved` em `stories[]`, ou ter `status: design` em `specs[]`. Se não estiver, diga qual etapa falta (ou que a spec já passou) e pare.
    `node ${CLAUDE_PLUGIN_ROOT}/scripts/whiz-check.mjs .`: se `main-exige-pr` ou `sem-bypass` falharem, **não dispare**. Explique o risco e o `comoCorrigir`.
@@ -67,7 +67,7 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .
 node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs Mr. Whiz
 ```
 
-Instala `.github/workflows/fsf-whiz.yml` e atualiza o `fsf-gates.yml` (passa a disparar o Mr. Whiz quando um protótipo é aprovado, na etapa spec, e quando uma spec é aprovada, na etapa dev) e o `ci.yml` (aceita `workflow_dispatch`, porque o PR aberto pelo Mr. Whiz não dispara o CI sozinho). Workflows customizados **não** são sobrescritos: os `notes` dizem o que acrescentar à mão. Se um `note` diz que o workflow do produto é **mais novo que o deste plugin**, pare: mostre o aviso e peça para a pessoa atualizar o plugin e reiniciar a sessão. Não siga com os scripts de outro lugar.
+Instala `.github/workflows/fsf-whiz.yml`. O `fsf-gates.yml` e o `ci.yml` do `/fsf:setup` já disparam o Mr. Whiz (protótipo aprovado → etapa spec; spec aprovada → etapa dev) e aceitam `workflow_dispatch`. Workflows que já existem **não** são sobrescritos. Se um `note` diz que o workflow do produto é **mais novo que o deste plugin**, pare: mostre o aviso e peça para a pessoa atualizar o plugin e reiniciar a sessão. Não siga com os scripts de outro lugar.
 
 Se `changed` não estiver vazio, abra o gate:
 

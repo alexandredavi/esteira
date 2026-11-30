@@ -18,8 +18,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-// A marca antiga (`-- esteira: destrutiva`), de antes do nome Fantastic Software Factory, continua valendo.
-const MARCA = /^\s*--\s*(?:fsf|esteira):\s*destrutiva\s*[—-]\s*\S/i;
+const MARCA = /^\s*--\s*fsf:\s*destrutiva\s*[—-]\s*\S/i;
 
 const REGRAS = [
   { re: /\bDROP\s+TABLE\b/i, motivo: "apaga uma tabela" },

@@ -60,7 +60,6 @@ test("comentário com DROP não conta; a marca de destrutiva só vale na primeir
   assert.deepEqual(motivos(`-- antes: DROP TABLE "x"\nALTER TABLE "tarefas" ADD COLUMN "a" text;`), []);
   const marcada = `-- fsf: destrutiva — a coluna dia não é lida desde a #16\nALTER TABLE "tarefas" DROP COLUMN "dia";`;
   assert.equal(analisarSql(marcada).destrutivaAprovada, true);
-  assert.equal(analisarSql(`-- esteira: destrutiva — marca de antes do nome novo\nDROP TABLE "x";`).destrutivaAprovada, true);
   assert.equal(analisarSql(`ALTER TABLE "tarefas" DROP COLUMN "dia";\n-- fsf: destrutiva — tarde demais`).destrutivaAprovada, false);
   assert.equal(analisarSql(`-- fsf: destrutiva\nDROP TABLE "x";`).destrutivaAprovada, false, "sem motivo não vale");
 });
