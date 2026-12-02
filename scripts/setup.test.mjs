@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mergeGitignore, patchEslintConfig, patchEslintArch, addScripts, setup, missingParts, SETUP_PATHS } from "./setup.mjs";
+import { mergeGitignore, patchEslintConfig, patchEslintArch, addScripts, setup, missingParts, packageName, patchTurbopackRoot, SETUP_PATHS } from "./setup.mjs";
+import { nomeDoProduto } from "./lib.mjs";
 import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 const NEXT_ESLINT = `import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
@@ -98,6 +99,88 @@ test("dry-run F6: nome do pacote vem da pasta do repo (não 'app' do diretório 
   assert.equal(packageName("fsf-dryrun"), "fsf-dryrun");
   assert.equal(packageName("Meu Produto!"), "meu-produto");
   assert.equal(packageName("___"), "app");
+});
+
+const comDiscovery = (dir, conteudo) => {
+  mkdirSync(join(dir, "docs/product"), { recursive: true });
+  writeFileSync(join(dir, "docs/product/discovery.md"), conteudo);
+  return dir;
+};
+
+test("nome do produto: vem do título do discovery, ou da linha Escolhido; placeholder não conta", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fsf-nome-"));
+  assert.equal(nomeDoProduto(dir), null);
+  comDiscovery(dir, "# Discovery — Tempo Certo\n\n## 7. Nome\n\n**Escolhido:** Outro\n");
+  assert.equal(nomeDoProduto(dir), "Tempo Certo");
+  comDiscovery(dir, "# Discovery — {{nome_do_produto}}\n\n**Escolhido:** **Ritmo** — curto e fácil de falar.\n");
+  assert.equal(nomeDoProduto(dir), "Ritmo");
+  comDiscovery(dir, "# Discovery\n\n**Escolhido:** Tempo.io (domínio livre)\n");
+  assert.equal(nomeDoProduto(dir), "Tempo.io");
+  assert.equal(packageName("Tempo Certo"), "tempo-certo");
+  assert.equal(packageName("Ação Já"), "acao-ja");
+});
+
+test("setup antes do discovery deixou o nome da pasta no package.json: o setup troca pelo nome do produto", () => {
+  const dir = halfApp();
+  const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+  pkg.name = packageName(basename(dir));
+  writeFileSync(join(dir, "package.json"), JSON.stringify(pkg));
+  comDiscovery(dir, "# Discovery — Ritmo\n");
+  assert.ok(missingParts(dir).includes("nome do produto no package.json"));
+  const r = setup({ cwd: dir, "skip-install": true });
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(r.nome, { pacote: "ritmo", origem: "discovery" });
+  assert.equal(JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).name, "ritmo");
+  assert.ok(!missingParts(dir).includes("nome do produto no package.json"));
+});
+
+test("nome escolhido à mão no package.json não é trocado pelo do discovery", () => {
+  const dir = comDiscovery(halfApp(), "# Discovery — Ritmo\n");
+  assert.ok(!missingParts(dir).includes("nome do produto no package.json"));
+  const r = setup({ cwd: dir, "skip-install": true });
+  assert.equal(r.nome.pacote, "p");
+});
+
+test("--nome vence o discovery", () => {
+  const dir = comDiscovery(halfApp(), "# Discovery — Ritmo\n");
+  const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ ...pkg, name: "app" }));
+  assert.equal(setup({ cwd: dir, "skip-install": true, nome: "Compasso" }).nome.pacote, "compasso");
+});
+
+const NEXT_CONFIG = `import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  /* config options here */
+  reactCompiler: true,
+  turbopack: {
+    rules: {
+      "*.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
+      },
+    },
+  },
+};
+
+export default nextConfig;
+`;
+
+test("turbopack.root: entra no bloco turbopack que o create-next-app 16 gera, ou num bloco novo; idempotente", () => {
+  const out = patchTurbopackRoot(NEXT_CONFIG);
+  assert.match(out, /turbopack: \{\n    root: process\.cwd\(\),[^\n]*\n    rules: \{/);
+  assert.equal(patchTurbopackRoot(out), out);
+  const semBloco = patchTurbopackRoot(`import type { NextConfig } from "next";\n\nconst nextConfig: NextConfig = {\n  /* config options here */\n};\n\nexport default nextConfig;\n`);
+  assert.match(semBloco, /const nextConfig: NextConfig = \{\n  turbopack: \{\n    root: process\.cwd\(\),/);
+  assert.equal(patchTurbopackRoot(semBloco), semBloco);
+  assert.throws(() => patchTurbopackRoot("module.exports = config;"), /turbopack\.root/);
+});
+
+test("setup grava turbopack.root no next.config.ts do app", () => {
+  const dir = halfApp();
+  writeFileSync(join(dir, "next.config.ts"), NEXT_CONFIG);
+  setup({ cwd: dir, "skip-install": true });
+  assert.match(readFileSync(join(dir, "next.config.ts"), "utf8"), /root: process\.cwd\(\)/);
 });
 
 test("revisão F6: ao retomar, o pacote 'app' também ganha o nome do repo", () => {

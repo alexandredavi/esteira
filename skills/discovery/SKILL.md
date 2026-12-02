@@ -1,8 +1,8 @@
 ---
 name: discovery
-description: Primeira etapa da fábrica. Transforma uma ideia bruta de produto em docs/product/discovery.md (problema, personas, jobs to be done, concorrentes com fonte, proposta de valor, nome, premissas) e abre o PR de gate. Use quando a pessoa disser "/fsf:discovery", "tenho uma ideia de produto", "vamos fazer o discovery", ou quando o /fsf:status indicar esta etapa.
+description: Primeira etapa da fábrica, antes do app e do repositório. Transforma uma ideia bruta de produto em docs/product/discovery.md (problema, personas, jobs to be done, concorrentes com fonte, proposta de valor, nome, premissas), cria o repositório no GitHub com o nome escolhido e abre o PR de gate. Use quando a pessoa disser "/fsf:discovery", "tenho uma ideia de produto", "vamos fazer o discovery", ou quando o /fsf:status indicar esta etapa.
 argument-hint: "<ideia do produto em uma ou duas frases>"
-allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Read Write Edit Glob Grep WebSearch WebFetch AskUserQuestion Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) ToolSearch mcp__ccd_pr__get_status mcp__ccd_pr__bind_pr mcp__ccd_pr__unbind_pr mcp__ccd_pr__set_monitor Bash(git rev-parse HEAD) PowerShell(git rev-parse HEAD)
+allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/repo.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/repo.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Read Write Edit Glob Grep WebSearch WebFetch AskUserQuestion Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) ToolSearch mcp__ccd_pr__get_status mcp__ccd_pr__bind_pr mcp__ccd_pr__unbind_pr mcp__ccd_pr__set_monitor Bash(git rev-parse HEAD) PowerShell(git rev-parse HEAD)
 ---
 
 # /fsf:discovery
@@ -26,10 +26,11 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .
 
 O `sync` volta para o branch padrão e traz o que foi mergeado no GitHub (só se não houver mudanças não commitadas). Se ele responder `blocking: true`, mostre o `reason` e pergunte antes de seguir. Com `synced: false` e `blocking: false` (ex.: não é repo git), siga normalmente.
 
-O discovery **não depende de nenhuma etapa anterior**, nem do `/fsf:setup`: ele pode vir antes do app. Se o `next` do status apontar para outra etapa (ex.: `/fsf:setup`), ignore e siga.
+O discovery é a **primeira etapa** da fábrica e **não depende de nada**: roda numa pasta vazia, sem git, sem GitHub e sem o app. Dele sai o nome do produto, e só então o repositório é criado (passo 5), com esse nome. O `/fsf:setup` vem depois e usa o mesmo nome no app. Se o `next` do status apontar para outra etapa, ignore e siga.
 
-- `artifacts.discovery.merged` é `true` → o discovery já está aprovado. Diga isso, mostre o `next` e **pare**.
-- `artifacts.discovery.pendingPr` existe → já há um PR aguardando merge. Mostre o link e pergunte se a pessoa quer **revisar o arquivo existente**. Se sim, rode `node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs . --to docs/discovery` para voltar ao branch do PR, edite o arquivo e rode o passo 5 de novo, que atualiza o mesmo PR. Se não, pare.
+- `artifacts.discovery.merged` é `true` → o discovery já está aprovado. Diga isso, mostre o `next` e **pare**. Exceção: sem git (`defaultBranch` é `null`), `merged` só quer dizer que o arquivo está no disco. Nesse caso, pule para o passo 5 (repositório) e o 6 (gate), sem refazer a entrevista.
+- `artifacts.discovery.pendingPr` existe → já há um PR aguardando merge. Mostre o link e pergunte se a pessoa quer **revisar o arquivo existente**. Se sim, rode `node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs . --to docs/discovery` para voltar ao branch do PR, edite o arquivo e rode o passo 6 de novo, que atualiza o mesmo PR. Se não, pare.
+- `docs/product/discovery.md` já existe no disco, mas não está mergeado nem em PR (ex.: o discovery foi feito antes do repositório existir) → não refaça a entrevista: pule para o passo 5 (repositório) e o 6 (gate).
 - Se `$ARGUMENTS` estiver vazio, peça a ideia em uma ou duas frases e espere.
 
 ## 1. Entrevista (uma rodada)
@@ -55,6 +56,8 @@ Proponha **5 nomes próprios** curtos (de preferência até 2 sílabas e fáceis
 - Interativo: a pessoa escolhe (AskUserQuestion, com a sua recomendação primeiro).
 - Não interativo: escolha o melhor e registre como premissa.
 
+O nome escolhido dá nome ao repositório no GitHub (`tempo-certo` para "Tempo Certo") e ao pacote do app. Escreva-o no título do arquivo (`# Discovery — <Nome>`) e na linha **Escolhido:** da seção Nome, sem mais nada na mesma linha: é de lá que os scripts da fábrica leem o nome.
+
 ## 4. Escrever o artefato
 
 Leia o template `${CLAUDE_PLUGIN_ROOT}/templates/discovery.md` com a ferramenta **Read** (não use `cat`: o plugin fica fora do diretório de trabalho). Escreva `docs/product/discovery.md` no repo do produto, criando as pastas se preciso:
@@ -68,7 +71,11 @@ Leia o template `${CLAUDE_PLUGIN_ROOT}/templates/discovery.md` com a ferramenta 
 
 Conteúdo enxuto: o arquivo inteiro deve caber em ~2 telas.
 
-## 5. Abrir o gate
+## 5. Repositório
+
+Agora que o produto tem nome, o repositório pode nascer. Leia `${CLAUDE_PLUGIN_ROOT}/instrucoes/repositorio.md` com a ferramenta **Read** e siga: sem remoto no GitHub, ele pergunta o dono e a visibilidade e cria o repo `<dono>/<slug-do-nome>` (com `git init` e o primeiro commit no `main`). Com o repo já ligado, não faz nada. Nada daqui trava a etapa: sem repositório, o gate do passo 6 fica local.
+
+## 6. Abrir o gate
 
 Rode com a ferramenta **Bash**, com um resumo de 2 a 4 frases **sem aspas duplas, crases nem `$`**:
 
@@ -84,7 +91,7 @@ O script cria o branch, faz commit, push e abre o PR com o checklist do revisor.
 
 **Auto-fix:** com `opened: true`, leia `${CLAUDE_PLUGIN_ROOT}/instrucoes/auto-fix.md` com a ferramenta **Read** e siga: ele liga o Auto-fix do app desktop do Claude Code neste PR (fora do app, só uma linha avisando que não está disponível) e diz o que fazer quando o app avisar de CI vermelho ou comentário.
 
-## 6. Fechar
+## 7. Fechar
 
 Antes de responder, registre o **Diário da execução** (última seção deste arquivo).
 
@@ -93,7 +100,8 @@ Responda curto:
 - **Nome escolhido** e a **proposta de valor** (uma frase)
 - Personas (uma linha cada)
 - Quantas premissas ficaram para validar
-- Link do PR e: "**Revise e mergeie o PR. O merge é o gate.** Depois, rode `/fsf:prd`."
+- `Repositório: <url>` (ou a linha do motivo de não ter sido criado, conforme `instrucoes/repositorio.md`)
+- Link do PR e: "**Revise e mergeie o PR. O merge é o gate.** Depois, rode `/fsf:setup`, que monta o app com o nome do produto (ou o que o `/fsf:status` indicar)."
 
 Não rode a próxima etapa.
 

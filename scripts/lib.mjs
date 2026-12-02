@@ -22,6 +22,15 @@ export function gh(cwd, ...args) {
   appendFileSync(log, JSON.stringify(args) + "\n");
   const [a, b] = args;
   if (a === "--version") return { ok: true, out: "gh version 2.0.0 (fake)" };
+  if (a === "repo" && b === "view" && args[2] && !args[2].startsWith("-")) {
+    // Repo pelo nome (repo.mjs confere se já existe): só existe com FSF_FAKE_GH_REPO_EXISTS=1.
+    return process.env.FSF_FAKE_GH_REPO_EXISTS === "1" ? { ok: true, out: JSON.stringify({ nameWithOwner: args[2] }) } : { ok: false, out: "", err: `GraphQL: Could not resolve to a Repository with the name '${args[2]}'.` };
+  }
+  if (a === "repo" && b === "create") {
+    // --remote origin: o gh real liga o remoto; aqui ele aponta para FSF_FAKE_GH_REMOTE (um repo bare dos testes).
+    if (args.includes("--remote") && process.env.FSF_FAKE_GH_REMOTE) run("git", ["remote", "add", "origin", process.env.FSF_FAKE_GH_REMOTE], cwd);
+    return { ok: true, out: `https://github.com/${args[2]}` };
+  }
   if (a === "repo" && b === "view") {
     return { ok: true, out: JSON.stringify({ nameWithOwner: "fake/produto", visibility: process.env.FSF_FAKE_GH_VISIBILITY ?? "PUBLIC", defaultBranchRef: { name: "main" } }) };
   }
@@ -64,6 +73,28 @@ export function parseArgs(argv) {
     } else args._.push(a);
   }
   return args;
+}
+
+/** Nome válido de pacote npm e de repositório no GitHub ("Tempo Certo" → "tempo-certo"). */
+export function slug(nome) {
+  const n = String(nome).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, "-").replace(/^[._-]+|[._-]+$/g, "");
+  return n || "app";
+}
+
+/**
+ * Nome do produto escolhido no discovery (docs/product/discovery.md): o título "# Discovery — <Nome>" do template,
+ * ou a linha "**Escolhido:** <Nome>" da seção Nome. null quando não há discovery ou o nome ainda é o placeholder.
+ */
+export function nomeDoProduto(cwd) {
+  const arquivo = join(cwd, "docs", "product", "discovery.md");
+  if (!existsSync(arquivo)) return null;
+  const texto = readFileSync(arquivo, "utf8").replace(/^﻿/, "");
+  const limpa = (s) => (s ?? "").replace(/[*_`"]/g, "").split(/\s+[—–-]\s+|\s*\(|[:.;,](?=\s|$)/)[0].trim();
+  const titulo = limpa(/^#\s+Discovery\s*[—–-]\s*(.+)$/m.exec(texto)?.[1]);
+  const escolhido = limpa(/\*\*Escolhido:?\*\*:?\s*(.+)$/m.exec(texto)?.[1]);
+  const valido = (n) => n && !/[{}<>]/.test(n) ? n : null;
+  return valido(titulo) ?? valido(escolhido);
 }
 
 export const list = (v) => (typeof v === "string" ? v.split(",").map((s) => s.trim()).filter(Boolean) : []);

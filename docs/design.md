@@ -380,7 +380,7 @@ Formato de cada episódio: **uso da etapa + 2–4 min de anatomia** da skill (pr
 Não decididos na sessão de design; resolver durante F0–F6 e registrar no building-log:
 
 - ~~Granularidade do protótipo~~ → **resolvido na F2**: uma story por padrão; `/fsf:prototipo 10 11` cobre várias num PR só (marcador `stories=10,11`).
-- ~~Onde nasce o app~~ → **resolvido na F2**: `/fsf:setup` (Ep0) monta Next.js + shadcn com versões fixadas (create-next-app 16.4.6, shadcn 4.23.1); o status pede o setup antes de tudo.
+- ~~Onde nasce o app~~ → **resolvido na F2**: `/fsf:setup` (Ep0) monta Next.js + shadcn com versões fixadas (create-next-app 16.4.6, shadcn 4.23.1); o status pede o setup logo depois do discovery (desde a 0.8.0; antes, o setup vinha primeiro e o app e o repositório nasciam com o nome da pasta, antes de o produto ter nome).
 - ~~Onde o discovery busca concorrentes~~ → **resolvido na F1**: o subagente `fsf:pm` usa WebSearch/WebFetch; sem web, marca a fonte como "conhecimento do modelo — validar" e nunca inventa URL.
 - Issues órfãs se o PR do backlog for fechado sem merge (as issues são criadas antes do PR, porque os números entram nos IDs dos ACs).
 - ~~Formato do check de rastreabilidade~~ → **resolvido na F3**: script Node sem dependências copiado para o produto (`scripts/fsf/traceability.mjs`, via `ensure tests`). Exige teste para todo AC das specs com `status: dev|done`; `test.skip` não conta.

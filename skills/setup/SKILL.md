@@ -1,7 +1,7 @@
 ---
 name: setup
-description: Monta o app do produto no repo (Next.js App Router + TypeScript + Tailwind + shadcn/ui), liga a regra de lint do Design System, adiciona os workflows de CI e de labels dos gates e abre o PR de gate. Use quando a pessoa disser "/fsf:setup", "montar o app", "criar o projeto Next", ou quando o /fsf:status indicar esta etapa (episódio 0).
-allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/setup.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/setup.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) Read Glob Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) Write ToolSearch mcp__ccd_pr__get_status mcp__ccd_pr__bind_pr mcp__ccd_pr__unbind_pr mcp__ccd_pr__set_monitor Bash(git rev-parse HEAD) PowerShell(git rev-parse HEAD)
+description: Monta o app do produto no repo (Next.js App Router + TypeScript + Tailwind + shadcn/ui), com o nome do produto que saiu do discovery, liga a regra de lint do Design System, adiciona os workflows de CI e de labels dos gates e abre o PR de gate. Vem depois do /fsf:discovery. Use quando a pessoa disser "/fsf:setup", "montar o app", "criar o projeto Next", ou quando o /fsf:status indicar esta etapa.
+allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/repo.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/repo.mjs *) AskUserQuestion Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/setup.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/setup.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) Read Glob Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) Write ToolSearch mcp__ccd_pr__get_status mcp__ccd_pr__bind_pr mcp__ccd_pr__unbind_pr mcp__ccd_pr__set_monitor Bash(git rev-parse HEAD) PowerShell(git rev-parse HEAD)
 ---
 
 # /fsf:setup
@@ -22,6 +22,12 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .
 
 - `artifacts.app.merged` é `true` → o app já está montado. Mostre o `next` e **pare**.
 - `artifacts.app.pendingPr` ou `pendingBranch` → o setup já está aguardando merge. Mostre e pare.
+- `artifacts.discovery.merged` é `false` → o setup vem **depois** do discovery: o app e o repositório levam o nome do produto, que nasce no discovery. Diga isso e mostre o `next` (rodar `/fsf:discovery`, ou mergear o PR ou o branch dele) e **pare**. Não monte o app com o nome da pasta.
+
+Logo em seguida, **antes de montar**, confira o repositório:
+
+- `defaultBranch` é `null` (pasta sem git) ou `github` diferente de `"ok"` (sem remoto no GitHub ou `gh` sem login) → avise já, em uma linha: "Sem repositório no GitHub: o gate do setup vai ficar num branch local, sem PR." Então leia `${CLAUDE_PLUGIN_ROOT}/instrucoes/repositorio.md` com a ferramenta **Read** e siga: ele oferece criar o repo com o nome do produto (`nome` no JSON do status).
+- Se o repositório foi criado agora, rode o `status.mjs` de novo. Com `artifacts.discovery.merged` agora `false` (o discovery tinha sido feito antes do repo e ficou só no disco), diga que o discovery precisa entrar pelo PR dele: rode `/fsf:discovery`, que só abre o gate, sem refazer a entrevista. Mostre isso e **pare**.
 
 ## 1. Montar
 
@@ -31,11 +37,13 @@ Rode com a ferramenta **Bash**, com **timeout de 600000 ms** (leva de 1 a 3 minu
 node ${CLAUDE_PLUGIN_ROOT}/scripts/setup.mjs
 ```
 
-O script gera o Next.js num diretório temporário e mescla no repo **sem sobrescrever** o que já existe. Depois instala as dependências, roda o shadcn (`init` + componentes base), registra a regra `fsf-ds/no-raw-styles` no ESLint e cria `.github/workflows/ci.yml` e `.github/workflows/fsf-gates.yml`.
+O script gera o Next.js num diretório temporário e mescla no repo **sem sobrescrever** o que já existe. O `package.json` leva o nome do produto, lido do `docs/product/discovery.md` (`nome.pacote` na saída), e o `next.config.ts` ganha o `turbopack.root`, para o build não escolher outra pasta como raiz quando há um `package-lock.json` acima do repo. Depois instala as dependências, roda o shadcn (`init` + componentes base), registra a regra `fsf-ds/no-raw-styles` no ESLint e cria `.github/workflows/ci.yml` e `.github/workflows/fsf-gates.yml`.
 
 - `ok: false` com `resumable: true` → algo falhou no meio (rede, npm, shadcn). Mostre o `error` e diga que **rodar `/fsf:setup` de novo retoma de onde parou**: o script só completa o que falta. Não abra o gate.
 - `ok: false` sem `resumable` → mostre o `error` e pare.
 - `resumed: true` → o setup completou um app que tinha ficado pela metade. Diga isso e siga normalmente.
+- `nome.origem` é `"pasta"` → não achou o nome do produto no discovery e usou o da pasta. Diga isso no fechamento.
+- `notes` → mostre cada uma (ex.: o `turbopack.root` que precisa entrar à mão).
 - `already: true` → o app já está montado e completo. Se o artefato `app` ainda não estiver mergeado, siga para o passo 2 (verificar) e o passo 3 (gate), usando os `paths` da saída. Senão, diga isso e pare.
 
 ## 2. Verificar
@@ -68,6 +76,7 @@ Antes de responder, registre o **Diário da execução** (última seção deste 
 
 Responda curto:
 
+- Nome do pacote (`nome.pacote`) e, se foi criado agora, `Repositório: <url>`
 - Versões (`versions`) e componentes do shadcn instalados
 - Resultado de lint, typecheck e build
 - Link do PR e: "**Revise e mergeie o PR. O merge é o gate.**"
