@@ -12,7 +12,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { parseArgs, print } from "./lib.mjs";
+import { nomeDoProduto, parseArgs, print, slug } from "./lib.mjs";
 
 export const VERSIONS = { "create-next-app": "16.4.6", shadcn: "4.23.1" };
 export const UI_COMPONENTS = ["button", "card", "input", "label", "badge", "table", "dialog", "select", "textarea", "sonner", "skeleton", "separator", "tabs", "alert", "dropdown-menu", "tooltip"];
@@ -61,10 +61,42 @@ export function patchEslintArch(src) {
   return registerEslintBlock(src, { file: "fsf-arch.mjs", ident: "fsfArch", entry: "...fsfArch", label: "a regra de camadas" });
 }
 
-/** Nome de pacote npm válido a partir do nome da pasta do repo. */
-export function packageName(dir) {
-  const n = String(dir).toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^[._-]+|[._-]+$/g, "");
-  return n || "app";
+/** Nome de pacote npm válido ("Tempo Certo" → "tempo-certo"). */
+export const packageName = slug;
+
+/**
+ * Nome do pacote: o do produto (--nome, ou o escolhido no discovery); sem discovery, o da pasta do repo.
+ * origem diz de onde veio, para a skill avisar quando caiu na pasta.
+ */
+export function nomeDoPacote(cwd, nome) {
+  if (typeof nome === "string" && nome.trim()) return { nome: packageName(nome), origem: "argumento" };
+  const doProduto = nomeDoProduto(cwd);
+  if (doProduto) return { nome: packageName(doProduto), origem: "discovery" };
+  return { nome: packageName(basename(cwd)), origem: "pasta" };
+}
+
+// O package.json ainda tem um nome provisório: "app" (o diretório temporário do create-next-app) ou o da pasta,
+// de um setup feito antes do discovery. Um nome escolhido à mão não é trocado.
+const nomeProvisorio = (cwd, atual) => atual === "app" || atual === packageName(basename(cwd));
+
+/**
+ * turbopack.root no next.config: sem ele, um package-lock.json fora do projeto (ex.: no diretório home) faz o
+ * Next escolher a pasta errada como raiz e avisar no build. process.cwd() é a pasta do app quando o next roda
+ * pelos scripts do npm (local, CI e Vercel), e funciona nos dois carregadores do next.config.ts (ESM nativo e
+ * CommonJS), ao contrário de __dirname e import.meta.url.
+ */
+export function patchTurbopackRoot(src) {
+  if (/turbopack\s*:\s*\{[^}]*\broot\s*:/.test(src)) return src;
+  const linha = "root: process.cwd(), // fsf: a raiz é o app, mesmo com outro package-lock.json acima da pasta";
+  const bloco = /turbopack\s*:\s*\{/.exec(src);
+  if (bloco) {
+    const at = bloco.index + bloco[0].length;
+    return src.slice(0, at) + `\n    ${linha}` + src.slice(at);
+  }
+  const m = /const nextConfig(?::\s*NextConfig)?\s*=\s*\{/.exec(src) ?? /export default\s*(?:\(\s*)?\{/.exec(src);
+  if (!m) throw new Error("Não reconheci o next.config para adicionar turbopack.root.");
+  const at = m.index + m[0].length;
+  return src.slice(0, at) + `\n  turbopack: {\n    ${linha}\n  },` + src.slice(at);
 }
 
 export function addScripts(pkg) {
@@ -112,6 +144,8 @@ export function missingParts(cwd) {
   const missing = [];
   const pkg = readJson(join(cwd, "package.json"));
   if (!pkg) return ["app"];
+  const produto = nomeDoProduto(cwd);
+  if (produto && pkg.name !== packageName(produto) && nomeProvisorio(cwd, pkg.name)) missing.push("nome do produto no package.json");
   if (!pkg.scripts?.typecheck) missing.push("typecheck");
   if (!existsSync(join(cwd, "eslint-rules/fsf-ds.mjs"))) missing.push("regra do DS");
   const eslint = join(cwd, "eslint.config.mjs");
@@ -163,9 +197,23 @@ export function setup(opts = {}) {
 
   // 3. Script de typecheck (idempotente).
   const pkgJson = addScripts(JSON.parse(readFileSync(pkgPath, "utf8")));
-  // O create-next-app gerou numa pasta temporária "app": o pacote leva o nome do repo (vai para a release).
-  if (pkgJson.name === "app") pkgJson.name = packageName(basename(cwd));
+  // O create-next-app gerou numa pasta temporária "app": o pacote leva o nome do produto, escolhido no discovery
+  // (vai para a release), e não o da pasta.
+  const nome = nomeDoPacote(cwd, opts.nome);
+  if (nomeProvisorio(cwd, pkgJson.name) && pkgJson.name !== nome.nome) {
+    pkgJson.name = nome.nome;
+    const de = { discovery: "do produto, escolhido no discovery", argumento: "do --nome", pasta: "da pasta: não há discovery" }[nome.origem];
+    steps.push(`package.json com o nome ${nome.nome} (${de})`);
+  }
   writeFileSync(pkgPath, JSON.stringify(pkgJson, null, 2) + "\n");
+
+  // 3b. turbopack.root no next.config.ts (idempotente; formato desconhecido vira aviso, não falha).
+  const notes = [];
+  const ncPath = join(cwd, "next.config.ts");
+  if (existsSync(ncPath)) {
+    try { writeFileSync(ncPath, patchTurbopackRoot(readFileSync(ncPath, "utf8"))); }
+    catch (err) { notes.push(`${err.message} Adicione turbopack: { root: process.cwd() } à mão.`); }
+  }
 
   // 4. Regras de lint do Design System e das camadas (idempotente).
   writeIfMissing(cwd, "eslint-rules/fsf-ds.mjs", readFileSync(join(TEMPLATES, "eslint-rules/fsf-ds.mjs"), "utf8"));
@@ -199,7 +247,10 @@ export function setup(opts = {}) {
     steps.push(`shadcn@${VERSIONS.shadcn} init + ${UI_COMPONENTS.length} componentes`);
   }
 
-  return { ok: true, already: false, resumed, versions: VERSIONS, steps, paths: pathsIn(cwd), components: UI_COMPONENTS };
+  return {
+    ok: true, already: false, resumed, versions: VERSIONS, steps, paths: pathsIn(cwd), components: UI_COMPONENTS,
+    nome: { pacote: pkgJson.name, origem: nome.origem }, ...(notes.length ? { notes } : {}),
+  };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

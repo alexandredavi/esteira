@@ -1,5 +1,5 @@
 ---
 type: regex
-pattern: '/fsf:setup'
+pattern: '/fsf:discovery'
 match: contains
 ---

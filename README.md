@@ -21,8 +21,8 @@ Os comandos ficam sob o namespace do plugin: `/fsf:status`, `/fsf:discovery` etc
 
 | Comando | O que faz | Artefato |
 |---|---|---|
-| `/fsf:setup` | Monta o app: Next.js + shadcn/ui + regras de lint do DS e das camadas + workflows de CI e de labels | App + `.github/workflows/` + `docs/arquitetura.md` |
-| `/fsf:discovery` | Ideia → problema, persona, concorrentes, proposta de valor | `docs/product/discovery.md` |
+| `/fsf:discovery` | Ideia → problema, persona, concorrentes, proposta de valor e **nome do produto**; cria o repositório no GitHub com esse nome (pergunta dono e visibilidade). É a primeira etapa: roda numa pasta vazia, sem git | `docs/product/discovery.md` + repositório |
+| `/fsf:setup` | Monta o app com o nome do produto: Next.js + shadcn/ui + regras de lint do DS e das camadas + workflows de CI e de labels | App + `.github/workflows/` + `docs/arquitetura.md` |
 | `/fsf:prd` | Visão e escopo do MVP | `docs/product/prd.md` |
 | `/fsf:backlog` | Épicos e stories com critérios em Gherkin, no GitHub Projects | Issues + `docs/specs/` |
 | `/fsf:design-system` | Identidade, tokens oklch claro/escuro, contraste WCAG verificado, vitrine `/design` | `globals.css` + `docs/design/` |

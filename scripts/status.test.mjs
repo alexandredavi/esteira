@@ -35,12 +35,35 @@ const PRODUCT = ["package.json", "docs/product/discovery.md", "docs/product/prd.
 const BACKLOG = [...PRODUCT, "docs/specs/10-timer.md"];
 const ALL = [...BACKLOG, "docs/design/README.md"];
 
-test("repo vazio sugere /setup (episódio 0)", () => {
+test("repo vazio sugere /fsf:discovery: o nome do produto vem antes do app", () => {
   const s = collect(repo({ gh: { issues: [], prs: [] } }));
-  assert.equal(s.next.command, "/fsf:setup");
+  assert.equal(s.next.command, "/fsf:discovery");
   assert.equal(s.next.action, "run");
+  assert.match(s.next.reason, /nome do produto/);
 });
 
+test("pasta vazia, sem git nem GitHub → /fsf:discovery (e não /fsf:setup)", () => {
+  delete process.env.FSF_GH_FIXTURE;
+  const dir = mkdtempSync(join(tmpdir(), "fsf-status-vazia-"));
+  const s = collect(dir);
+  assert.equal(s.defaultBranch, null);
+  assert.equal(s.next.command, "/fsf:discovery");
+  assert.equal(s.nome, null);
+});
+
+test("discovery aprovado sem app → /fsf:setup, com o nome do produto", () => {
+  const dir = repo({ files: ["docs/product/discovery.md"], gh: { issues: [], prs: [] } });
+  writeFileSync(join(dir, "docs/product/discovery.md"), "# Discovery — Ritmo\n");
+  const s = collect(dir);
+  assert.equal(s.next.command, "/fsf:setup");
+  assert.equal(s.nome, "Ritmo");
+});
+
+test("discovery feito sem GitHub → /fsf:setup avisa que oferece criar o repositório", () => {
+  const s = nextStep({ discovery: { merged: true, path: "docs/product/discovery.md" }, app: { merged: false, path: "package.json" }, prd: { merged: false } }, [], false);
+  assert.equal(s.command, "/fsf:setup");
+  assert.match(s.reason, /criá-lo com o nome do produto/);
+});
 test("app montado e nada mais → /discovery", () => {
   const s = collect(repo({ files: ["package.json"], gh: { issues: [], prs: [] } }));
   assert.equal(s.next.command, "/fsf:discovery");

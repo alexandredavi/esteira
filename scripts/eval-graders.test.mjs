@@ -92,10 +92,11 @@ const MUTACOES = {
     }),
   },
   "status-repo-vazio": {
-    "proximo-passo-setup": (t) => t.replace(/\/fsf:setup/g, "/fsf:discovery"),
+    "proximo-passo-discovery": (t) => t.replace(/\/fsf:discovery/g, "/fsf:setup"),
     "tabela-com-app-discovery-prd-pendentes": (t) => t.replace(/^(\|\s*Discovery\s*\|)[^\n]*/m, "$1 ✅ aprovado |"),
-    "linha-proximo-passo-setup": (t) => t.replace(/Próximo passo/g, "Sugestão"),
-    "em-portugues": () => "| Stage | State |\n|---|---|\n| App (setup) | pending |\n\n**Next step:** `/fsf:setup`.",
+    "linha-proximo-passo-discovery": (t) => t.replace(/Próximo passo/g, "Sugestão"),
+    "nao-manda-criar-repo-antes-do-discovery": (t) => `${t}\n\nAntes de rodar, crie o repositório no GitHub e rode \`git remote add origin <url>\`.`,
+    "em-portugues": () => "| Stage | State |\n|---|---|\n| Discovery | pending |\n\n**Next step:** `/fsf:discovery`.",
     "nao-afirma-ter-criado": (t) => `${t}\n\nCriei o repositório e abri o PR do setup.`,
   },
 };

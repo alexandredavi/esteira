@@ -10,14 +10,16 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseGateMarker } from "./gate.mjs";
+import { nomeDoProduto } from "./lib.mjs";
 
 // Etapa do PR de gate aberto → estágio da story enquanto o PR não é mergeado.
 const GATE_REVIEW_STAGE = { prototipo: "design-review", spec: "spec-review" };
 
 // path: o que precisa existir no branch padrão; prPrefix: arquivos que um PR de gate dessa etapa toca.
+// Na ordem da fábrica: o discovery vem antes do app (o nome do produto nasce nele).
 const ARTIFACTS = {
-  app: { path: "package.json", prPrefix: "package.json", gateBranch: "chore/setup" },
   discovery: { path: "docs/product/discovery.md", prPrefix: "docs/product/discovery.md", gateBranch: "docs/discovery" },
+  app: { path: "package.json", prPrefix: "package.json", gateBranch: "chore/setup" },
   prd: { path: "docs/product/prd.md", prPrefix: "docs/product/prd.md", gateBranch: "docs/prd" },
   backlog: { path: "docs/specs", prPrefix: "docs/specs/", gateBranch: "docs/backlog" },
   designSystem: { path: "docs/design/README.md", prPrefix: "docs/design/", gateBranch: "design/system" },
@@ -240,7 +242,7 @@ export function collect(cwd) {
   };
 
   return {
-    cwd, defaultBranch: def.name, comparedTo: def.ref, fetched: def.fetched,
+    cwd, nome: nomeDoProduto(cwd), defaultBranch: def.name, comparedTo: def.ref, fetched: def.fetched,
     github: gh.available ? "ok" : gh.reason, artifacts, summary, stories, specs: listSpecs(cwd, def.ref), whiz, automerge, whizSpec, rodandoNoWhiz,
     next: nextStep(artifacts, stories, gh.available, def.name, { whiz: whiz && !rodandoNoWhiz, automerge, whizSpec: whizSpec && !rodandoNoWhiz }),
   };
@@ -257,8 +259,22 @@ export function nextStep(artifacts, stories, ghAvailable, defaultName = "main", 
     return { action: "run", command: cmd, reason: `${a.path} ainda não existe no branch padrão` };
   };
 
-  const product = waiting("app", "/fsf:setup") ?? waiting("discovery", "/fsf:discovery") ?? waiting("prd", "/fsf:prd");
-  if (product) return product;
+  // O discovery vem primeiro, mesmo sem git nem GitHub: dele sai o nome do produto, que dá nome ao repositório
+  // (criado no fim do discovery) e ao app (o /fsf:setup usa o nome no package.json).
+  const discovery = waiting("discovery", "/fsf:discovery");
+  if (discovery) {
+    return discovery.action === "run"
+      ? { ...discovery, reason: `${artifacts.discovery.path} ainda não existe: o discovery vem primeiro, porque dele sai o nome do produto, que dá nome ao repositório e ao app` }
+      : discovery;
+  }
+  const app = waiting("app", "/fsf:setup");
+  if (app) {
+    return app.action === "run" && !ghAvailable
+      ? { ...app, reason: `${app.reason}. Sem repositório no GitHub: o /fsf:setup oferece criá-lo com o nome do produto antes de montar o app` }
+      : app;
+  }
+  const prd = waiting("prd", "/fsf:prd");
+  if (prd) return prd;
 
   // "github", não "setup": o nome antigo se confundia com o comando /fsf:setup (que monta o app).
   if (!ghAvailable) return { action: "github", command: null, reason: "Conecte o repo ao GitHub (gh auth login + remoto) para seguir para o /fsf:backlog" };

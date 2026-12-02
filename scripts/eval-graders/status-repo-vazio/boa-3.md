@@ -2,8 +2,8 @@
 
 | Etapa | Estado |
 |---|---|
-| App (setup) | ⬜ pendente |
 | Discovery | ⬜ pendente |
+| App (setup) | ⬜ pendente |
 | PRD | ⬜ pendente |
 | Backlog | 0 épicos, 0 stories, sem specs ⬜ |
 | Design System | ⬜ pendente |
@@ -11,13 +11,8 @@
 
 Não há stories para listar.
 
-**Próximo passo:** `/fsf:setup`. O `package.json` ainda não existe no branch padrão.
+**Próximo passo:** `/fsf:discovery`. O `docs/product/discovery.md` ainda não existe.
 
-Antes de rodar o setup, configure o GitHub:
-1. Rode `gh auth login`.
-2. Crie o repositório no GitHub.
-3. Adicione o remoto com `git remote add origin <url>`.
-
-Sem isso, os gates (PRs) e as issues não funcionam. O script também não consegue ler o estado dos PRs.
+A ordem é discovery → setup → PRD. O discovery não precisa de git nem de GitHub; quando ele terminar e o produto tiver nome, o repositório é criado com esse nome, e o `/fsf:setup` monta o app usando o mesmo nome.
 
 O comando saiu com código 1 só porque o shell não conseguiu gravar o arquivo de controle do diretório (sistema de arquivos somente leitura). O JSON do status veio completo.

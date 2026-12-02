@@ -2,8 +2,8 @@
 
 | Etapa | Estado |
 |---|---|
-| App (setup) | ⬜ pendente |
 | Discovery | ⬜ pendente |
+| App (setup) | ⬜ pendente |
 | PRD | ⬜ pendente |
 | Backlog | 0 épicos, 0 stories, sem specs |
 | Design System | ⬜ pendente |
@@ -11,12 +11,9 @@
 
 O Mr. Whiz não está instalado.
 
-**Próximo passo:** `/fsf:setup`. O motivo é que o `package.json` ainda não existe no branch padrão.
+**Próximo passo:** `/fsf:discovery`. O `docs/product/discovery.md` ainda não existe, e o discovery vem primeiro porque dele sai o nome do produto, que dá nome ao repositório e ao app.
 
-Antes de rodar, resolva o GitHub, porque a fábrica usa PRs de gate e issues:
-1. Rode `gh auth login`.
-2. Crie o repositório no GitHub.
-3. Adicione o remoto com `git remote add origin <url>`.
+O GitHub ainda não está ligado, e tudo bem: o discovery roda sem git. No fim dele, com o nome escolhido, a fábrica oferece criar o repositório no GitHub. O GitHub só vira obrigatório a partir do backlog.
 
 O comando terminou com código 1 por causa de um erro do shell, `Read-only file system`, ao gravar o arquivo de cwd do sandbox. O script imprimiu o JSON completo antes disso, então o estado acima é confiável.
 
