@@ -33,6 +33,18 @@ test("auto-fix.md: liga com auto_fix e address_comments, pula fora do app e trat
   }
 });
 
+// Retro 2026-12-02 (prd, backlog, whiz): o auto-fix.md mandava desligar o PR antigo antes de ligar o novo, o que
+// pedia aprovação a mais para PRs já mergeados, e não dizia o que fazer quando o app recusa o set_monitor.
+test("auto-fix.md: liga o PR novo direto, sem desligar PR antigo mergeado, e orienta quando o app recusa", () => {
+  const md = read("instrucoes/auto-fix.md");
+  const passo3 = md.slice(md.indexOf("3. Chame `mcp__ccd_pr__get_status`"), md.indexOf("4. Chame `mcp__ccd_pr__set_monitor`"));
+  assert.match(passo3, /mergeado ou fechado/, "PR antigo mergeado: só ligar o novo");
+  assert.match(passo3, /só se o `bind_pr` recusar/, "unbind só quando o app exigir");
+  assert.doesNotMatch(passo3, /→ `mcp__ccd_pr__unbind_pr` com a url do PR antigo e depois/, "unbind antes de todo bind");
+  assert.match(md, /Auto-fix: não liguei no <url> \(<motivo>\)/, "linha pronta para a recusa");
+  assert.match(md, /[Nn]ão tente de novo/);
+});
+
 test("protótipo, dev, testes e design-system rodam os testes de aceite com CI=1 (next start) e liberam o comando", () => {
   for (const s of ["prototipo", "dev", "testes", "design-system"]) {
     assert.match(read(`skills/${s}/SKILL.md`), /CI=1 npm run test:e2e/, s);

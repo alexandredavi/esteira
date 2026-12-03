@@ -14,10 +14,12 @@ O Auto-fix é do **app desktop do Claude Code**: o app acorda esta sessão quand
 2. Carregue as ferramentas com a ferramenta **ToolSearch**, numa chamada só: `select:mcp__ccd_pr__get_status,mcp__ccd_pr__bind_pr,mcp__ccd_pr__set_monitor,mcp__ccd_pr__unbind_pr`. Se `mcp__ccd_pr__bind_pr` e `mcp__ccd_pr__set_monitor` não vierem (CLI no terminal, outro cliente), pule o resto e diga, no fechamento, uma linha: `Auto-fix: indisponível fora do app desktop do Claude Code; acompanhe o CI no PR.`
 3. Chame `mcp__ccd_pr__get_status`.
    - Nenhum PR ligado → `mcp__ccd_pr__bind_pr` com a `url` do JSON do gate.
-   - Ligado a **outro** PR (ex.: a mesma sessão já abriu o gate da etapa anterior) → `mcp__ccd_pr__unbind_pr` com a url do PR antigo e depois `mcp__ccd_pr__bind_pr` com a `url` do gate.
+   - Ligado a **outro** PR (ex.: a mesma sessão já abriu o gate da etapa anterior, quase sempre já mergeado ou fechado) → `mcp__ccd_pr__bind_pr` com a `url` do gate, direto. Não desligue o PR antigo: um PR mergeado ou fechado não acorda a sessão, e desligar pede uma aprovação a mais. Use o `mcp__ccd_pr__unbind_pr` (com a url do PR antigo, e depois o `bind_pr` de novo) só se o `bind_pr` recusar por causa do PR antigo.
    - Já ligado a este PR → siga.
 4. Chame `mcp__ccd_pr__set_monitor` com `url` (a do gate), `auto_fix: true` e `address_comments: true`.
-5. No fechamento, uma linha: `Auto-fix: ligado no <url>; esta sessão é acordada se o CI falhar ou chegar comentário.` Se o app recusar (ex.: o PR não foi aberto pela conta do `gh`), mostre o motivo nessa linha.
+5. No fechamento, uma linha: `Auto-fix: ligado no <url>; esta sessão é acordada se o CI falhar ou chegar comentário.`
+
+**O app recusou** (`bind_pr` ou `set_monitor` negado pelas permissões da sessão, PR aberto por outra conta do `gh`): é esperado em alguns modos de permissão e não é erro da etapa. Não tente de novo nem peça a aprovação de outro jeito. No fechamento, a linha fica: `Auto-fix: não liguei no <url> (<motivo>). Para ligar, use o controle de Auto-fix do PR no app do Claude Code.`
 
 Não ligue o merge automático (`set_auto_merge`): o merge do gate é da pessoa.
 

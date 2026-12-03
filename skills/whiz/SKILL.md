@@ -64,7 +64,7 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .
 ### 2. Instalar
 
 ```
-node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs Mr. Whiz
+node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs whiz
 ```
 
 Instala `.github/workflows/fsf-whiz.yml`. O `fsf-gates.yml` e o `ci.yml` do `/fsf:setup` já disparam o Mr. Whiz (protótipo aprovado → etapa spec; spec aprovada → etapa dev) e aceitam `workflow_dispatch`. Workflows que já existem **não** são sobrescritos. Se um `note` diz que o workflow do produto é **mais novo que o deste plugin**, pare: mostre o aviso e peça para a pessoa atualizar o plugin e reiniciar a sessão. Não siga com os scripts de outro lugar.
@@ -121,6 +121,7 @@ Responda curto:
   3. o PR fica com o review comentado, esperando o **seu merge** ou, com `FSF_AUTOMERGE=dev`, o Mr. Whiz mergeia sozinho (sem bloqueio no review e com o CI verde).
   4. Com "Bloqueia": corrija no PR com `/fsf:dev <story>` e peça o review de novo com `/fsf:whiz <story> review`.
 - Como acompanhar: `/fsf:whiz status`. Para disparar à mão: `/fsf:whiz <story>` (dev) ou `/fsf:whiz <story> spec`.
+- **Stories aprovadas antes da instalação.** Confira `stories[]` do status do passo 1: a story `design-approved` (sem PR de spec) ou `ready-for-dev` (sem PR de código) teve o merge **antes** de o Mr. Whiz existir no repo, e o Mr. Whiz nunca vai disparar sozinho para ela. Liste cada uma com o comando: `/fsf:whiz <n> spec` (design-approved) ou `/fsf:whiz <n>` (ready-for-dev). Não dispare sem a pessoa pedir.
 
 Não dispare o Mr. Whiz sem a pessoa pedir.
 
@@ -132,7 +133,7 @@ Faça sempre, **antes da resposta final**, inclusive quando a etapa parou por er
 2. Rode:
 
    ```
-   node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs registrar --etapa Mr. Whiz --resultado <ok|parcial|falhou> [--story <n>]
+   node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs registrar --etapa whiz --resultado <ok|parcial|falhou> [--story <n>]
    ```
 
    Os fatos (o resultado de cada script da fábrica nesta execução) entram sozinhos.

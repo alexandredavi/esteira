@@ -16,6 +16,15 @@ test("protótipo: tela que já é real ganha a simulação só com ?estado=, e a
   assert.match(md, /navegador limpo \(sem localStorage/);
 });
 
+// Retro 2026-12-02: ?estado=erro lançava erro para mostrar o error.tsx, e o capturas.mjs reprovou pelo console
+// (React #441). O estado de erro reusa o aviso do error.tsx num componente, sem lançar.
+test("protótipo: o estado de erro reusa o componente do error.tsx, sem lançar erro", () => {
+  const linha = read("skills/prototipo/SKILL.md").split("\n").find((l) => l.startsWith("- **Estados**: o estado vem de")) ?? "";
+  assert.match(linha, /Nunca lance erro/);
+  assert.match(linha, /error\.tsx/);
+  assert.match(linha, /componente/);
+});
+
 test("teste mais rígido que o AC: o protótipo registra, a spec decide e o dev ajusta só aquela asserção", () => {
   const linha = read("skills/prototipo/SKILL.md").split("\n").find((l) => l.includes("**Teste mais rígido que o AC**")) ?? "";
   assert.ok(linha.includes("só com `?estado=`") && linha.includes(AJUSTE), "protótipo: novidade só no preview e o ajuste registrado na spec");
