@@ -301,7 +301,7 @@ export function nextStep(artifacts, stories, ghAvailable, defaultName = "main", 
   if (ready && whiz) {
     return {
       action: "wait", command: `/fsf:dev ${ready.number} --local`, story: ready.number,
-      reason: `O Mr. Whiz roda o dev e os testes da story #${ready.number} no GitHub Actions quando a spec é mergeada: acompanhe a aba Actions e o PR feat/${ready.number}-*. Rode o dev aqui (com --local) só se o Mr. Whiz não rodou ou falhou.`,
+      reason: `O Mr. Whiz roda o dev e os testes da story #${ready.number} no GitHub Actions quando a spec é mergeada: acompanhe a aba Actions e o PR feat/${ready.number}-*. Se a spec foi aprovada antes de o Mr. Whiz ser instalado, ele nunca vai disparar sozinho: dispare no Actions com /fsf:whiz ${ready.number}. Rode o dev aqui (com --local) só se o Mr. Whiz falhou.`,
     };
   }
   if (ready) return { action: "run", command: `/fsf:dev ${ready.number}`, reason: `Story #${ready.number} está pronta para desenvolvimento`, story: ready.number };
@@ -309,7 +309,7 @@ export function nextStep(artifacts, stories, ghAvailable, defaultName = "main", 
   if (designed && whizSpec) {
     return {
       action: "wait", command: `/fsf:spec ${designed.number} --local`, story: designed.number,
-      reason: `O Mr. Whiz escreve a spec da story #${designed.number} no GitHub Actions quando o protótipo é mergeado e dá o parecer no PR docs/spec-${designed.number}-*: acompanhe a aba Actions. O merge do PR da spec continua sendo seu. Rode a spec aqui (com --local) só se o Mr. Whiz não rodou ou falhou.`,
+      reason: `O Mr. Whiz escreve a spec da story #${designed.number} no GitHub Actions quando o protótipo é mergeado e dá o parecer no PR docs/spec-${designed.number}-*: acompanhe a aba Actions. O merge do PR da spec continua sendo seu. Se o protótipo foi aprovado antes de o Mr. Whiz ser instalado, ele nunca vai disparar sozinho: dispare no Actions com /fsf:whiz ${designed.number} spec. Rode a spec aqui (com --local) só se o Mr. Whiz falhou.`,
     };
   }
   if (designed) return { action: "run", command: `/fsf:spec ${designed.number}`, reason: `Story #${designed.number} tem protótipo aprovado e falta a spec técnica`, story: designed.number };

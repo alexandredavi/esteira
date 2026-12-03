@@ -14,6 +14,19 @@ export const metadata: Metadata = { title: "Design System" };
 
 const PRODUCT = "{{nome_do_produto}}";
 const ASSINATURA = "{{descricao_da_assinatura}}";
+// Textos e valores da vitrine: o /fsf:design-system troca cada marcador por um texto do domínio do produto
+// (o título de uma tela de verdade, um valor quebrado plausível), nunca por texto de template (G14, G16).
+const TEXTO = {
+  titulo: "{{titulo_de_pagina}}",
+  subtitulo: "{{subtitulo_de_secao}}",
+  corrido: "{{texto_corrido_com_acentos}}",
+  valor: "{{valor_do_dominio}}",
+  rotulo: "{{rotulo_do_campo}}",
+  placeholder: "{{placeholder_do_campo}}",
+  info: "{{mensagem_informativa}}",
+  erroTitulo: "{{titulo_do_erro}}",
+  erro: "{{mensagem_de_erro}}",
+};
 
 // Assinatura: o elemento visual que é só deste produto (docs/design/README.md, seção Direção de arte).
 // O /fsf:design-system troca este bloco pela assinatura de verdade, com dados realistas do domínio.
@@ -63,11 +76,11 @@ function Showcase({ theme }: { theme: "claro" | "escuro" }) {
         <Separator />
 
         <div className="flex flex-col gap-2">
-          <p className="font-heading text-3xl font-semibold tracking-tight">Título de página</p>
-          <p className="font-heading text-xl font-medium">Subtítulo de seção</p>
-          <p className="text-base">Texto corrido com acentuação: ação, atenção, último lançamento às 08:45.</p>
+          <p className="font-heading text-3xl font-semibold tracking-tight">{TEXTO.titulo}</p>
+          <p className="font-heading text-xl font-medium">{TEXTO.subtitulo}</p>
+          <p className="text-base">{TEXTO.corrido}</p>
           <p className="text-sm text-muted-foreground">Texto de apoio em muted-foreground.</p>
-          <p className="text-2xl font-semibold tabular-nums">01:23:45 · R$ 1.234,56</p>
+          <p className="text-2xl font-semibold tabular-nums">{TEXTO.valor}</p>
         </div>
 
         <Separator />
@@ -96,8 +109,8 @@ function Showcase({ theme }: { theme: "claro" | "escuro" }) {
               <CardDescription>Superfície com card e card-foreground.</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-2">
-              <Label htmlFor={`campo-${theme}`}>Campo</Label>
-              <Input id={`campo-${theme}`} placeholder="Digite algo" />
+              <Label htmlFor={`campo-${theme}`}>{TEXTO.rotulo}</Label>
+              <Input id={`campo-${theme}`} placeholder={TEXTO.placeholder} />
             </CardContent>
             <CardFooter>
               <Button size="sm">Salvar</Button>
@@ -106,11 +119,11 @@ function Showcase({ theme }: { theme: "claro" | "escuro" }) {
           <div className="flex flex-col gap-3">
             <Alert>
               <AlertTitle>Informação</AlertTitle>
-              <AlertDescription>Mensagem neutra para a pessoa.</AlertDescription>
+              <AlertDescription>{TEXTO.info}</AlertDescription>
             </Alert>
             <Alert variant="destructive">
-              <AlertTitle>Algo deu errado</AlertTitle>
-              <AlertDescription>Mensagem de erro com o token destructive.</AlertDescription>
+              <AlertTitle>{TEXTO.erroTitulo}</AlertTitle>
+              <AlertDescription>{TEXTO.erro}</AlertDescription>
             </Alert>
           </div>
         </div>

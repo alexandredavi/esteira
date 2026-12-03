@@ -257,6 +257,9 @@ test("retro 2026-11-29: com o Mr. Whiz instalado, story pronta para dev → espe
     assert.equal(s.next.story, 12);
     assert.equal(s.next.command, "/fsf:dev 12 --local");
     assert.match(s.next.reason, /Mr. Whiz/);
+    // Retro 2026-12-02: spec aprovada antes de o Mr. Whiz ser instalado → disparo à mão no Actions.
+    assert.match(s.next.reason, /antes de o Mr\. Whiz ser instalado/);
+    assert.match(s.next.reason, /\/fsf:whiz 12[^ ]/);
     // Dentro do próprio Mr. Whiz (GitHub Actions), o dev segue normalmente.
     process.env.GITHUB_WORKFLOW = "fsf-whiz";
     const noWhiz = collect(repo({ files: [...ALL, ".github/workflows/fsf-whiz.yml"], gh }));
@@ -371,6 +374,9 @@ test("Mr. Whiz v9: story com protótipo aprovado → esperar o Mr. Whiz escrever
   assert.equal(s.next.command, "/fsf:spec 12 --local");
   assert.match(s.next.reason, /Mr. Whiz/);
   assert.match(s.next.reason, /merge do PR da spec continua sendo seu/);
+  // Retro 2026-12-02: protótipo aprovado antes de o Mr. Whiz ser instalado nunca dispara a spec sozinho.
+  assert.match(s.next.reason, /antes de o Mr\. Whiz ser instalado/);
+  assert.match(s.next.reason, /\/fsf:whiz 12 spec/);
 }));
 
 test("Mr. Whiz v9: dentro do próprio Mr. Whiz, a spec roda (e o status avisa que ninguém responde)", () => {
