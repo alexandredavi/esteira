@@ -104,6 +104,10 @@ export function installWorkflow(current, latest) {
   if (noProduto != null && doPlugin != null && noProduto > doPlugin) {
     return { action: "warn", note: `O ${latest} do produto é a v${noProduto}, mais nova que a v${doPlugin} deste plugin: não mexi. Atualize o plugin (/plugin update fsf@fsf e reinicie a sessão) antes de rodar esta etapa de novo.` };
   }
+  // Produto com a versão antiga: o ensure não sobrescreve (o arquivo pode ter mudança da pessoa), mas diz como atualizar.
+  if (noProduto != null && doPlugin != null && noProduto < doPlugin) {
+    return { action: "outdated", note: `O ${latest} do produto é a v${noProduto}; este plugin traz a v${doPlugin}. Não sobrescrevi: para atualizar, copie templates/app/workflows/${latest} do plugin por cima de .github/workflows/${latest} (secrets e variáveis ficam no GitHub, não no arquivo), confira no diff que nada seu se perdeu e abra um PR só com ele.` };
+  }
   return { action: "keep" };
 }
 
@@ -161,7 +165,7 @@ export function ensure(feature, opts = {}) {
     const abs = join(cwd, rel);
     const r = installWorkflow(existsSync(abs) ? readFileSync(abs, "utf8") : null, latest);
     if (r.action === "create") write(rel, r.content);
-    if (r.action === "warn") notes.push(r.note);
+    if (r.action === "warn" || r.action === "outdated") notes.push(r.note);
   };
   if (feature === "tests" || feature === "whiz") install(".github/workflows/ci.yml", "ci.yml");
   if (feature === "whiz") {

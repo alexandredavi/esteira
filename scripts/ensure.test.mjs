@@ -42,6 +42,18 @@ test("workflow: cria quando falta e nunca sobrescreve o do produto", () => {
   assert.equal(installWorkflow(CI + "\n  extra:\n    runs-on: x\n", "ci.yml").action, "keep");
 });
 
+test("workflow do Mr. Whiz antigo no produto: não sobrescreve, mas diz como atualizar; mais novo: avisa do plugin velho", () => {
+  const atual = readFileSync(new URL("../templates/app/workflows/fsf-whiz.yml", import.meta.url), "utf8");
+  const v = Number(/\(v(\d+)\)/.exec(atual)[1]);
+  const velho = installWorkflow(atual.replace(`(v${v})`, `(v${v - 1})`), "fsf-whiz.yml");
+  assert.equal(velho.action, "outdated");
+  assert.match(velho.note, new RegExp(`v${v - 1}; este plugin traz a v${v}`));
+  assert.match(velho.note, /copie templates\/app\/workflows\/fsf-whiz\.yml do plugin por cima de \.github\/workflows\/fsf-whiz\.yml/);
+  const novo = installWorkflow(atual.replace(`(v${v})`, `(v${v + 1})`), "fsf-whiz.yml");
+  assert.equal(novo.action, "warn");
+  assert.equal(installWorkflow(atual, "fsf-whiz.yml").action, "keep");
+});
+
 test("ensure db: arquivos, script, next.config e .gitignore; sem rota de reset enquanto não há testes", () => {
   const dir = app();
   const r = ensure("db", { cwd: dir, "skip-install": true });
