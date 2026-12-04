@@ -15,12 +15,14 @@ Story pedida: `$ARGUMENTS`
 
 > **Nunca edite os arquivos do plugin** (tudo em `${CLAUDE_PLUGIN_ROOT}`: scripts, templates e skills). Se um script da fábrica falhar, mostre o erro e pare: quem corrige o plugin é quem o mantém, não a etapa.
 
+> **Parar antes do fim**: se esta etapa parar sem atualizar o PR (pré-checagem, comando negado, erro), a resposta final começa com `Parei: <motivo em uma frase>`. Para ler ou listar arquivos, use **Read**, **Glob** e **Grep**: `ls`, `cat`, `find` e `gh` não estão liberados no Mr. Whiz. No Mr. Whiz (`rodandoNoWhiz: true` no status) ninguém lê a conversa: a frase vai para o resumo do job, e o diário é registrado com `--resultado falhou` mesmo numa parada da pré-checagem.
+
 ## 0. Pré-checagem
 
 1. Rode `node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .` com a ferramenta **Bash**. A story é o número em `$ARGUMENTS`, ou a story em `in-review` em `stories[]`.
 2. Vá para o branch do PR de dev: `node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs . --to feat/<n>-<slug>`.
    - `ok: false` (o branch não existe) → a story ainda não foi implementada. Diga para rodar `/fsf:dev <n>` e pare.
-   - `blocking: true` → mostre o `reason` e pergunte.
+   - `blocking: true` → mostre o `reason` e pergunte. No Mr. Whiz (`rodandoNoWhiz: true`), não há a quem perguntar: pare com o `reason`.
 3. No branch, a spec precisa ter `status: dev`. Se não tiver, o dev não terminou: pare e explique.
 4. **`node_modules` deste diretório**: tente ler `node_modules/next/package.json` com **Read**. Se não existir (comum num git worktree), rode `npm ci` com a ferramenta Bash e timeout de 600000 ms. Lint e typecheck até passam usando o `node_modules` de um diretório pai, mas o `next build` (Turbopack) falha com "Could not find the Next.js package". Se o `npm ci` falhar ou não puder rodar (sem `package-lock.json`, sem rede, comando negado), **não pare**: siga a etapa e trate como "comando negado pelo ambiente" na verificação.
 5. `node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs tests`, que é idempotente e garante Playwright e rastreabilidade.
@@ -96,7 +98,7 @@ Não rode a próxima etapa.
 
 ## Diário da execução
 
-Faça sempre, **antes da resposta final**, inclusive quando a etapa parou por erro, por falha de um script da fábrica ou no meio do caminho. Só pule quando a pré-checagem parou sem fazer nada (ex.: etapa já aprovada, falta uma etapa anterior). O diário é como a fábrica aprende: ele vai para uma issue pública do repo da fábrica, e o `/fsf:retro` transforma os problemas recorrentes em melhorias.
+Faça sempre, **antes da resposta final**, inclusive quando a etapa parou por erro, por falha de um script da fábrica ou no meio do caminho. Só pule quando a pré-checagem parou sem fazer nada (ex.: etapa já aprovada, falta uma etapa anterior) **fora do Mr. Whiz**: no Mr. Whiz (`rodandoNoWhiz: true`) registre também essa parada, com `--resultado falhou`. O diário é como a fábrica aprende: ele vai para uma issue pública do repo da fábrica, e o `/fsf:retro` transforma os problemas recorrentes em melhorias.
 
 1. Escreva `.fsf/diario/relato.md` com a ferramenta **Write**, seguindo `${CLAUDE_PLUGIN_ROOT}/templates/diario.md` (troque os comentários pelo conteúdo). Seja concreto e honesto sobre os tropeços: "deu tudo certo" sem detalhe não ensina nada. **Nunca** escreva segredo, token, senha, URL de banco nem dado pessoal (o script também filtra, mas não conte com isso).
 2. Rode:

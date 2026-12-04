@@ -67,7 +67,7 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .
 node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs whiz
 ```
 
-Instala `.github/workflows/fsf-whiz.yml`. O `fsf-gates.yml` e o `ci.yml` do `/fsf:setup` já disparam o Mr. Whiz (protótipo aprovado → etapa spec; spec aprovada → etapa dev) e aceitam `workflow_dispatch`. Workflows que já existem **não** são sobrescritos. Se um `note` diz que o workflow do produto é **mais novo que o deste plugin**, pare: mostre o aviso e peça para a pessoa atualizar o plugin e reiniciar a sessão. Não siga com os scripts de outro lugar.
+Instala `.github/workflows/fsf-whiz.yml`. O `fsf-gates.yml` e o `ci.yml` do `/fsf:setup` já disparam o Mr. Whiz (protótipo aprovado → etapa spec; spec aprovada → etapa dev) e aceitam `workflow_dispatch`. Workflows que já existem **não** são sobrescritos. Se um `note` diz que o workflow do produto é **mais novo que o deste plugin**, pare: mostre o aviso e peça para a pessoa atualizar o plugin e reiniciar a sessão. Não siga com os scripts de outro lugar. Se um `note` diz que o workflow do produto é **mais velho** (ex.: v9 no produto, v10 no plugin), mostre o aviso e pergunte se pode atualizar: com o sim, leia `${CLAUDE_PLUGIN_ROOT}/templates/app/workflows/<arquivo>` com **Read**, grave por cima de `.github/workflows/<arquivo>` com **Write**, mostre o que muda e siga para o gate abaixo (o PR leva só `.github/workflows`).
 
 Se `changed` não estiver vazio, abra o gate:
 

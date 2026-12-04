@@ -2,7 +2,7 @@
 name: dev
 description: Etapa de desenvolvimento da fábrica. Para uma story com spec técnica aprovada, implementa conforme a seção Técnica (schema e migração, regras de negócio com testes de unidade, server actions, troca dos mocks do protótipo por dados reais), verifica lint/tipos/testes/build e abre o PR da story com "Closes #N". O CI fica vermelho na rastreabilidade até o /fsf:testes. Use quando a pessoa disser "/fsf:dev", "implementar a story #N", ou quando o /fsf:status indicar esta etapa.
 argument-hint: "[número da story — padrão: a próxima pronta para dev] [--local]"
-allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) Bash(npx shadcn@4.23.1 add *) Bash(npx shadcn@4.23.1 view *) Bash(npx shadcn@4.23.1 search *) Bash(npx shadcn@4.23.1 info *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) PowerShell(npx shadcn@4.23.1 add *) PowerShell(npx shadcn@4.23.1 view *) PowerShell(npx shadcn@4.23.1 search *) PowerShell(npx shadcn@4.23.1 info *) Bash(git rm *) PowerShell(git rm *) Read Write Edit Glob Grep Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) ToolSearch mcp__ccd_pr__get_status mcp__ccd_pr__bind_pr mcp__ccd_pr__unbind_pr mcp__ccd_pr__set_monitor Bash(git rev-parse HEAD) PowerShell(git rev-parse HEAD) Bash(npm ci) PowerShell(npm ci) Bash(npx playwright install chromium) PowerShell(npx playwright install chromium) Bash(CI=1 npm run test:e2e)
+allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) Bash(npm run *) Bash(npx shadcn@4.23.1 add *) Bash(npx shadcn@4.23.1 view *) Bash(npx shadcn@4.23.1 search *) Bash(npx shadcn@4.23.1 info *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs *) PowerShell(npm run *) PowerShell(npx shadcn@4.23.1 add *) PowerShell(npx shadcn@4.23.1 view *) PowerShell(npx shadcn@4.23.1 search *) PowerShell(npx shadcn@4.23.1 info *) Bash(git rm *) PowerShell(git rm *) Read Write Edit Glob Grep Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) PowerShell(node ${CLAUDE_PLUGIN_ROOT}/scripts/diario.mjs *) ToolSearch mcp__ccd_pr__get_status mcp__ccd_pr__bind_pr mcp__ccd_pr__unbind_pr mcp__ccd_pr__set_monitor Bash(git rev-parse HEAD) PowerShell(git rev-parse HEAD) Bash(npm ci) PowerShell(npm ci) Bash(npx playwright install chromium) PowerShell(npx playwright install chromium) Bash(CI=1 npm run test:e2e) Bash(npm install --ignore-scripts --save-exact *) PowerShell(npm install --ignore-scripts --save-exact *)
 ---
 
 # /fsf:dev
@@ -11,9 +11,11 @@ Você implementa a story **exatamente como a seção Técnica da spec aprovada d
 
 Story pedida: `$ARGUMENTS`
 
-> **Execução:** rode cada comando sozinho, a partir do diretório atual do repo: sem `cd`, `&&`, `;` ou `mkdir` (a ferramenta Write já cria as pastas). Comandos compostos pedem aprovação e travam a etapa. Para mudar arquivo, use a ferramenta Edit ou Write, nunca `sed`, `awk` ou redirecionamento. Para apagar um arquivo, use `git rm <caminho>`: é o único comando de remoção liberado (`rm` e `Remove-Item` pedem aprovação).
+> **Execução:** rode cada comando sozinho, a partir do diretório atual do repo: sem `cd`, `&&`, `;` ou `mkdir` (a ferramenta Write já cria as pastas). Comandos compostos pedem aprovação e travam a etapa. Para mudar arquivo, use a ferramenta Edit ou Write, nunca `sed`, `awk` ou redirecionamento. Para apagar um arquivo, use `git rm <caminho>`: é o único comando de remoção liberado (`rm` e `Remove-Item` pedem aprovação). Para ler, listar ou procurar arquivos (inclusive em `node_modules/`), use as ferramentas **Read**, **Glob** e **Grep**: `ls`, `cat`, `find`, `head`, `gh` e `git log` não estão liberados e, no Mr. Whiz, são negados.
 
 > **Nunca edite os arquivos do plugin** (tudo em `${CLAUDE_PLUGIN_ROOT}`: scripts, templates e skills). Se um script da fábrica falhar, mostre o erro e pare: quem corrige o plugin é quem o mantém, não a etapa.
+
+> **Parar sem o PR**: sempre que esta etapa parar antes de abrir o PR (pré-checagem, comando negado, dependência, erro), a resposta final começa com `Parei: <motivo em uma frase>`. No Mr. Whiz (`rodandoNoWhiz: true` no status) ninguém lê a conversa: essa frase vai para o resumo do job, que fica vermelho sem o PR, e o diário é registrado com `--resultado falhou` mesmo numa parada da pré-checagem.
 
 ## 0. Pré-checagem
 
@@ -24,7 +26,7 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/sync.mjs .
 node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .
 ```
 
-- `sync` com `blocking: true` → mostre o `reason` e pergunte antes de seguir.
+- `sync` com `blocking: true` → mostre o `reason` e pergunte antes de seguir. No Mr. Whiz (`rodandoNoWhiz: true`), não há a quem perguntar: pare com o `reason`.
 - **`node_modules` deste diretório**: tente ler `node_modules/next/package.json` com **Read**. Se não existir (comum num git worktree), rode `npm ci` com a ferramenta Bash e timeout de 600000 ms antes do passo 1. Lint e typecheck até passam usando o `node_modules` de um diretório pai, mas o `next build` (Turbopack) falha com "Could not find the Next.js package". Se o `npm ci` falhar ou não puder rodar (sem `package-lock.json`, sem rede, comando negado), **não pare**: siga a etapa e trate como "comando negado pelo ambiente" na verificação.
 - Story: o número em `$ARGUMENTS`; ou, se o `next.command` for `/fsf:dev <n>`, esse `<n>`.
 - `next.action` = `wait` para esta story → **o Mr. Whiz já cuida dela** no GitHub Actions. Sem `--local` em `$ARGUMENTS`, diga isso, mostre o `next.reason` e **pare** (sem diário): rodar aqui ao mesmo tempo duplica o trabalho e os dois brigam pelo mesmo branch. Com `--local` (o Mr. Whiz não rodou ou falhou), siga.
@@ -36,6 +38,8 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs .
 
 Leia com a ferramenta **Read**: a spec inteira (Produto, Design e **Técnica**), `AGENTS.md`, `docs/arquitetura.md` (as camadas e os padrões em vigor), o código do protótipo citado na seção Design, `src/db/schema.ts` e `src/lib/domain/` (o que já existe), e `docs/design/README.md`. Antes de criar uma action, um `error.tsx` ou uma função de domínio, abra um que já exista no produto e siga o mesmo jeito.
 
+**Story que depende de outra**: se a Técnica usa algo que outra story cria (tabela, sessão, arquivo, tipo) e essa story ainda não está implementada (a spec dela não está em `dev` nem `done` em `specs[]`, e o que ela cria não existe no código), pare: diga `Parei: a #<n> depende da #<m>, que ainda não foi implementada. Rode /fsf:dev <m> primeiro.`, com o trecho da Técnica. Não implemente a outra story junto. A exceção é o que a própria Técnica manda criar na falta (ex.: "se ainda não existir, esta story o cria").
+
 ## 1. Preparar as camadas
 
 Rode com a ferramenta **Bash**, com **timeout de 600000 ms**, porque instala pacotes:
@@ -46,6 +50,14 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/ensure.mjs tests
 ```
 
 O `db` só é necessário se a Técnica tiver modelo de dados. O `tests` vale sempre, porque instala Vitest, Playwright, a rastreabilidade e a checagem de migrações. Os dois são idempotentes. Guarde os `paths` que eles devolvem: vão para o PR. `notes` não vazias → mostre no final.
+
+**Pacote que a Técnica pede e o `ensure` não instala** (ex.: a biblioteca de autenticação da primeira story com login): instale só os que a Técnica cita, um por comando, com versão exata, na Bash com timeout de 600000 ms:
+
+```
+npm install --ignore-scripts --save-exact <pacote>@<versão>
+```
+
+Sempre com `--ignore-scripts --save-exact`: é a única forma liberada no Mr. Whiz (o token está no ambiente e nenhum script de instalação roda com ele) e o lockfile fica reproduzível. Não use `npm i`, `npm add` nem `npx <pacote>` para instalar. Pacote que só funciona com script de instalação, ou comando negado → pare (`Parei: …`) e diga qual pacote e por quê.
 
 ## 2. Implementar, nesta ordem
 
@@ -123,7 +135,7 @@ Não rode a próxima etapa.
 
 ## Diário da execução
 
-Faça sempre, **antes da resposta final**, inclusive quando a etapa parou por erro, por falha de um script da fábrica ou no meio do caminho. Só pule quando a pré-checagem parou sem fazer nada (ex.: etapa já aprovada, falta uma etapa anterior). O diário é como a fábrica aprende: ele vai para uma issue pública do repo da fábrica, e o `/fsf:retro` transforma os problemas recorrentes em melhorias.
+Faça sempre, **antes da resposta final**, inclusive quando a etapa parou por erro, por comando negado, por falha de um script da fábrica ou no meio do caminho. Só pule quando a pré-checagem parou sem fazer nada (ex.: etapa já aprovada, falta uma etapa anterior) **fora do Mr. Whiz**: no Mr. Whiz (`rodandoNoWhiz: true`) registre também essa parada, com `--resultado falhou`, porque é o único rastro dela além do resumo do job. O diário é como a fábrica aprende: ele vai para uma issue pública do repo da fábrica, e o `/fsf:retro` transforma os problemas recorrentes em melhorias.
 
 1. Escreva `.fsf/diario/relato.md` com a ferramenta **Write**, seguindo `${CLAUDE_PLUGIN_ROOT}/templates/diario.md` (troque os comentários pelo conteúdo). Seja concreto e honesto sobre os tropeços: "deu tudo certo" sem detalhe não ensina nada. **Nunca** escreva segredo, token, senha, URL de banco nem dado pessoal (o script também filtra, mas não conte com isso).
 2. Rode:
